@@ -30,8 +30,9 @@ What is welcome, in rough order of how easy it is to merge:
 
 Out of scope: the WebGL renderer (`renderers/webgl*` in Three), and
 anything that needs a backend or platform that cannot be graded. Other
-wgpu backends are welcome in principle but only Vulkan on Linux has been
-run, so a PR for another one has to bring its own evidence.
+wgpu backends are welcome in principle but only Vulkan on Linux and Metal
+on macOS have been run, so a PR for another one has to bring its own
+evidence.
 
 ## Setting up
 

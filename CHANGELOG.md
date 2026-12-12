@@ -8,6 +8,16 @@ have their own sections after the release they ship with. The format follows [Ke
 
 ### Added
 
+- **Metal on Apple targets.** `renderer::BACKENDS` is `METAL` on macOS and
+  iOS, where there is no Vulkan driver to pick, and wgpu's `metal` feature is
+  enabled for those targets only; every other target builds exactly as before.
+  `cargo test --workspace` on an Apple M4: 97 of the 100 graded examples pass,
+  with the seven renderer gates; `webgpu_layers` (190),
+  `webgpu_lines_fat_raycasting` (240) and
+  `webgpu_materials_texture_manualmipmap` (116) miss the 100-pixel limit. The
+  external-device test and the `heli` demo take `BACKENDS` instead of naming
+  Vulkan.
+
 - **`webgpu_portal`** (graded, 77 of 100000; #351): a plane whose colour is
   `pass( scenePortal, camera ).context( { getUV: () => screenUV } )` — a
   second scene, with its own `backgroundNode`, rendered inside the main

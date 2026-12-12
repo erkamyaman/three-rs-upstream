@@ -101,6 +101,12 @@ wgpu = { version = "30.0.1", default-features = false, features = ["vulkan"] }
 pollster = "1.0"
 winit = "0.30.8"
 
+# Metal on macOS and iOS, where there is no Vulkan driver to select (see
+# `renderer::BACKENDS`). Features are additive, so this only adds the Metal
+# backend on Apple targets; elsewhere the build is unchanged.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+wgpu = { version = "30.0.1", default-features = false, features = ["metal"] }
+
 # `webgpu` is wgpu's `navigator.gpu` backend: it talks to the browser's own
 # WebGPU implementation through web-sys rather than to a driver.
 #

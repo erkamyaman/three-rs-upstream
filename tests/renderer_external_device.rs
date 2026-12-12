@@ -151,11 +151,11 @@ fn adopted_device_external_texture_and_in_place_update() {
     // The host's device: what a Smithay compositor would already have, with
     // its imported dmabufs and its scanout surfaces on it.
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-        backends: wgpu::Backends::VULKAN,
+        backends: three_rs::BACKENDS,
         ..wgpu::InstanceDescriptor::new_without_display_handle()
     });
     // The same adapter the rest of the suite grades on, chosen the same way.
-    let adapters = pollster::block_on(instance.enumerate_adapters(wgpu::Backends::VULKAN));
+    let adapters = pollster::block_on(instance.enumerate_adapters(three_rs::BACKENDS));
     let adapter = adapters
         .iter()
         .find(|a| a.get_info().device_type == wgpu::DeviceType::IntegratedGpu)

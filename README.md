@@ -23,7 +23,9 @@ a few more are ported but ignored because Three fails its own reference on
 the grading machine (the same table lists them), and the `webgpu_*` examples
 in the gallery below pass the grader. The rest (and Three's 600-odd examples
 overall) have not been attempted. The API follows Three's object model but is
-not stable. Vulkan on Linux is the only backend that has been run.
+not stable. Vulkan on Linux is the reference backend; Metal on macOS has
+been run once (Apple M4: 97 of the 100 graded examples pass, three miss
+by 116 to 240 pixels).
 
 [`docs/parity.md`](docs/parity.md) judges every three.js export, row by row,
 as present, partial or absent in the port, with the test or graded example
@@ -97,8 +99,8 @@ resolves to it, as in three's WebGPU renderer) and VSM, plus shadow
 opacity, skinned casters and custom `shadowNode` / `filterNode`.
 `RectAreaLight`, `IESSpotLight` and `ProjectorLight` are absent.
 
-**Renderer.** One `Renderer` on wgpu: Vulkan natively, the browser's
-WebGPU in the web shell. Render lists, instancing, morph targets, skinning
+**Renderer.** One `Renderer` on wgpu: Vulkan natively (Metal on Apple
+targets), the browser's WebGPU in the web shell. Render lists, instancing, morph targets, skinning
 and batching, render targets (MSAA, MRT, mip levels, red formats),
 `RenderPipeline`, `DirectRenderPipeline`, `PassNode` post-processing and
 `QuadMesh`, `PmremGenerator`, `CubeCamera` / `CubeRenderTarget`, mipmaps,
@@ -397,7 +399,8 @@ the resident totals).
 (For how to contribute, what is in scope, and the gates a change has to pass,
 see `CONTRIBUTING.md`.)
 
-Requires a Rust toolchain (1.90 or newer) and a Vulkan driver. `wgpu` comes
+Requires a Rust toolchain (1.90 or newer) and a Vulkan driver, or Metal on
+macOS. `wgpu` comes
 from crates.io, pinned to `30.0.1` in `Cargo.toml`; nothing else is unusual.
 
 ### wgpu versions
