@@ -2,6 +2,14 @@
 
 This matrix judges every exported name in three.js revision 5f610f5 (r187) — `src/`, the TSL exports and `examples/jsm` addons, 1317 rows — against three-rs `main` at 22d8630. A row counts as **Present** only when a QUnit port, a bit-exact oracle (the WGSL gates that diff generated shaders against three's own dumps count) or a graded e2e example verifies it, **Partial** when it exists but has a named gap or its only check is an ungraded example (a TSL function called by material or renderer code that graded examples render counts as verified), **Absent** when there is no definition (a name in a comment or TODO counts as Absent), and **N.A.** when it cannot apply to a native WebGPU port; coverage percentages leave N.A. rows out.
 
+## Changes since the snapshot
+
+This table preserves the upstream snapshot and its totals. The historical
+`BezierInterpolant` and `KeyframeTrack` rows below predate the playable
+[Bézier tracks](verification.md#play-a-clip). See
+`tests/animation_keyframe_track.rs` and `tests/animation_animation_mixer.rs`
+for the current checks. No new WebGPU page is counted for that change.
+
 ## Summary
 
 | area | rows | Present | Partial | Absent | N.A. | Present of applicable |
