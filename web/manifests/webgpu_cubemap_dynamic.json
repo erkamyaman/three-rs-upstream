@@ -1,0 +1,9 @@
+[
+  "examples/textures/cube/pisaHDR/nx.hdr",
+  "examples/textures/cube/pisaHDR/ny.hdr",
+  "examples/textures/cube/pisaHDR/nz.hdr",
+  "examples/textures/cube/pisaHDR/px.hdr",
+  "examples/textures/cube/pisaHDR/py.hdr",
+  "examples/textures/cube/pisaHDR/pz.hdr",
+  "examples/textures/uv_grid_opengl.jpg"
+]

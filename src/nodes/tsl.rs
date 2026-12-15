@@ -5921,7 +5921,7 @@ pub fn uniform_array_f32(values: &[f64]) -> UniformArray {
 
 impl UniformArray {
     /// `.element( i )` retaining all four packed components of a live array.
-    pub(crate) fn element_vec4(&self, index: NodeRef) -> NodeRef {
+    pub fn element_vec4(&self, index: NodeRef) -> NodeRef {
         NodeRef::new(Node::BufferElement {
             buffer: self.0.clone(),
             index,
