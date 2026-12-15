@@ -33,3 +33,6 @@ for (const height of [-2, -1, 0, 1, 2]) {
     for (const threshold of [0, 1, 44.9, 45.1, 90, 180]) emit('crease', height, gap, threshold);
   }
 }
+// Exercise every sRGB component before the sandbox writes its linear byte texture.
+for (let i = 0; i < 256; ++i) emit('sandboxRgba', (i << 16) | ((255 - i) << 8) | ((i * 73) & 255));
+for (const hex of [0xff0000, 0x0000ff, 0, 0xffffff]) emit('sandboxRgba', hex);

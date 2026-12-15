@@ -121,3 +121,14 @@ pub fn crease(height: f64, gap: f64, threshold: f64) -> Result<String, String> {
         words(wireframe_geometry(&source))
     ))
 }
+
+pub fn sandbox_rgba(hex: f64) -> Result<String, String> {
+    let color = three_rs::math::Color::from_hex(word(hex));
+    let byte = |v: f64| (v * 255.0).floor() as u8;
+    Ok(format!(
+        "{},{},{},255",
+        byte(color.r),
+        byte(color.g),
+        byte(color.b)
+    ))
+}

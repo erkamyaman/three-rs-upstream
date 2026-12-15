@@ -6,10 +6,10 @@ const read = name => readFileSync(path.join(process.argv[2], name), 'utf8');
 const lines = name => read(name).trim().split(/\r?\n/).map(line => JSON.parse(line));
 const original = JSON.parse(read('original.json'));
 const expected = ['seeded', 'uuid', 'randomFloat', 'randomInteger', 'randomSpread',
-  'normalized', 'denormalized', 'lodSweep', 'textureBytes', 'crease', 'urlBase', 'resolvePath'].sort();
+  'normalized', 'denormalized', 'lodSweep', 'textureBytes', 'crease', 'sandboxRgba', 'urlBase', 'resolvePath'].sort();
 const cases = lines('bridge/cases.jsonl');
 const inputs = lines('inputs.jsonl');
-assert.equal(inputs.length, 660, 'unexpected number of explicit inputs');
+assert.equal(inputs.length, 920, 'unexpected number of explicit inputs');
 assert.equal(original.passed, true);
 assert.deepEqual(original.missing, []);
 assert.equal(original.bridge, 'napi-rs');
