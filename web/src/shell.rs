@@ -761,15 +761,23 @@ async fn publish_graded_frame(example: &mut Example) -> Result<(), String> {
         .await
         .map_err(|error| format!("cannot read the graded frame back: {error}"))?;
 
+    let (rgba, tail) = pixels.as_chunks::<4>();
+    if rgba.is_empty()
+        || !tail.is_empty()
+        || rgba.len() as u64 != u64::from(width) * u64::from(height)
+    {
+        return Err("the graded frame is not a complete RGBA image".into());
+    }
+
     // A blank frame passes the reference comparator on both of these pages.
     // Mirror the native checks. Keep the original frame for the JPEG comparison.
     match example {
-        Example::ComputePoints(_) if !pixels.chunks_exact(4).any(|px| px[0] > 0) => {
+        Example::ComputePoints(_) if !rgba.iter().any(|px| px[0] > 0) => {
             return Err("compute_points drew no particles".into());
         }
         Example::StructDrawindirect(_) => {
-            let background = pixels.get(..4).ok_or("empty indirect frame")?;
-            if !pixels.chunks_exact(4).all(|px| px == background) {
+            let background = &rgba[0];
+            if !rgba.iter().all(|px| px == background) {
                 return Err("indirect draw ran before the kernels filled its arguments".into());
             }
             // The first render precedes the compute dispatch. The next render
@@ -784,10 +792,12 @@ async fn publish_graded_frame(example: &mut Example) -> Result<(), String> {
                 return Err("indirect frame dimensions changed".into());
             }
             let drawn = second
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .filter(|px| *px != background)
                 .count();
-            if drawn <= pixels.len() / 4 / 10 {
+            if drawn <= rgba.len() / 10 {
                 return Err(format!("indirect draw changed only {drawn} pixels"));
             }
         }
