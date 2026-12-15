@@ -22,6 +22,7 @@ path = "src/main.rs"
 
 [dependencies]
 three-rs = { path = ".." }
+zip.workspace = true
 # `SurfaceTarget::Canvas` needs wgpu here too, and the version is pinned to the
 # library's so that both halves of the page are the one wgpu.
 wgpu = { version = "30.0.1", default-features = false, features = ["std", "wgsl"] }
