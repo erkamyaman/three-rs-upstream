@@ -241,6 +241,9 @@ mod webgpu_sky;
 #[path = "../../examples/webgpu_tsl_halftone.rs"]
 #[allow(dead_code)]
 mod webgpu_tsl_halftone;
+#[path = "../../examples/webgpu_water.rs"]
+#[allow(dead_code)]
+mod webgpu_water;
 
 #[path = "../../examples/webgpu_postprocessing.rs"]
 #[allow(dead_code)]
@@ -5598,6 +5601,54 @@ fn webgpu_ocean() {
     );
 }
 
+/// Three's automated browser sweep skips this slow-loading page, but the
+/// pinned screenshot and the original comparator are both available.
+#[test]
+fn webgpu_water() {
+    use webgpu_water as example;
+    let name = "webgpu_water";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = example::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    example::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, example::animate, |app| {
+        app.renderer.device()
+    });
+    // A correctly lit pool without water should not pass this control.
+    let (_, _, before) = app.renderer.read_canvas_pixels().unwrap();
+    app.renderer.info_mut().auto_reset = false;
+    app.renderer.info_mut().reset();
+    example::set_color(&mut app, 0xff0000);
+    example::animate(&mut app);
+    assert_eq!(
+        app.renderer.info().build.total(),
+        0,
+        "tint rebuilt the pool"
+    );
+    let (_, _, tinted) = app.renderer.read_canvas_pixels().unwrap();
+    let changed = before
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(tinted.as_chunks::<4>().0)
+        .filter(|(a, b)| a != b)
+        .count();
+    assert!(changed > 1000, "water tint reached only {changed} pixels");
+}
+
 /// Issue #139's rung: `gears.glb` is three Draco-compressed meshes, and the
 /// outer hull's `maskNode` cuts an angular wedge out of it — in the shadow
 /// pass too — while its `outputNode` paints the exposed back faces a flat
@@ -7433,8 +7484,8 @@ fn steady_frame_builds_nothing() {
         ($module:ident, $textures:expr) => {
             rung!($module, $textures, 1)
         };
-        // `$steady_from`: the first frame index held to zero. 1 for every
-        // rung but one; see `webgpu_postprocessing_difference` below.
+        // `$steady_from` is the first zero-based frame held to zero builds.
+        // A second initialization frame needs an explicit reason below.
         ($module:ident, $textures:expr, $steady_from:expr) => {{
             rung!($module, $textures, $steady_from, $module::init())
         }};
@@ -7624,6 +7675,11 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_sky);
     rung!(webgpu_display_stereo);
     rung!(webgpu_ocean);
+    // Water2 adds the reflection target during material setup on frame
+    // one. Its world matrix is first current on frame two, when the
+    // reflected pool becomes visible and builds its pipelines. Frame
+    // three and the subsequent tint change must build nothing.
+    rung!(webgpu_water, 0, 2);
     rung!(webgpu_tsl_earth);
     rung!(webgpu_mirror);
     rung!(webgpu_refraction);
