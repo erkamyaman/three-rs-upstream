@@ -301,6 +301,11 @@ impl Object3D {
         self.on_after_render = Some(Box::new(hook));
     }
 
+    /// Whether this node selects children by camera distance.
+    pub fn is_lod(&self) -> bool {
+        self.payload.is_lod()
+    }
+
     /// `object.isMesh` — see [`Payload::is_mesh`].
     pub fn is_mesh(&self) -> bool {
         self.payload.is_mesh()

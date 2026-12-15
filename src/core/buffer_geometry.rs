@@ -527,11 +527,11 @@ impl BufferGeometry {
         self
     }
 
-    /// `BufferGeometry.setIndex( array )` — picks `Uint16` when it fits, the
-    /// same rule three.js uses.
+    /// `BufferGeometry.setIndex( array )`. Three's `arrayNeedsUint32` reserves
+    /// 0xffff for primitive restart, even when it is the largest index.
     pub fn set_index(&mut self, indices: &[u32]) {
         let max = indices.iter().copied().max().unwrap_or(0);
-        self.index = Some(if max > 65535 {
+        self.index = Some(if max >= u32::from(u16::MAX) {
             Index::U32(indices.to_vec())
         } else {
             Index::U16(indices.iter().map(|&i| i as u16).collect())

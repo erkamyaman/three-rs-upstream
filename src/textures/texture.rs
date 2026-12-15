@@ -759,7 +759,8 @@ impl Texture {
     /// destroying and re-creating it, so the texture, its view and the bind
     /// groups built from it survive. For an explicit mip chain, only level
     /// zero is replaced. Supply a full chain with [`Self::set_mipmaps`] if
-    /// the smaller levels also changed.
+    /// the smaller levels also changed. Call [`Self::set_needs_update`]
+    /// after replacing a same-layout chain on an uploaded texture.
     ///
     /// Unlike `Material::set_needs_update`, no separate call is needed: setting
     /// the data *is* the change, so this bumps the version itself. Panics if

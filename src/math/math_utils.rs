@@ -67,9 +67,9 @@ pub fn rand_float_spread(range: f64, random: impl FnOnce() -> f64) -> f64 {
 /// `generateUUID` consumes four draws, in little-endian word order.
 pub fn generate_uuid_with(mut random: impl FnMut() -> f64) -> String {
     let mut bytes = [0_u8; 16];
-    for chunk in bytes.chunks_exact_mut(4) {
+    for chunk in bytes.as_chunks_mut::<4>().0 {
         let word = (random() * f64::from(u32::MAX)) as u32;
-        chunk.copy_from_slice(&word.to_le_bytes());
+        *chunk = word.to_le_bytes();
     }
     bytes[6] = bytes[6] & 0x0f | 0x40;
     bytes[8] = bytes[8] & 0x3f | 0x80;
