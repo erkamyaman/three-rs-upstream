@@ -97,6 +97,26 @@ pub(crate) fn brdf_blinn_phong(light_direction: NodeRef) -> NodeRef {
     f.mul(0.25).mul(d_blinn_phong(shininess(), dot_nh))
 }
 
+/// The projection applied to a spot light's direct contribution.
+#[derive(Clone, Debug)]
+pub enum SpotProjection {
+    /// `SpotLight.map`. The cone still uses angular attenuation.
+    Map(crate::textures::Texture),
+    /// `ProjectorLight.colorNode`. Takes projected XYZ and returns RGB.
+    /// The projected rectangle replaces the cone's angular attenuation.
+    Projector(fn(NodeRef) -> NodeRef),
+}
+
+impl std::hash::Hash for SpotProjection {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::mem::discriminant(self).hash(state);
+        match self {
+            Self::Map(map) => map.id().hash(state),
+            Self::Projector(color) => color.hash(state),
+        }
+    }
+}
+
 /// One light's shadow as the material setup sees it: `ShadowNode`'s 2-D
 /// depth texture for a spot or directional light, `PointShadowNode`'s cube
 /// for a point light — each read through the filter
@@ -136,6 +156,13 @@ pub enum ShadowMap {
         map: Box<ShadowMap>,
         shadow: NodeRef,
     },
+    /// Optional light color graph and light-space projection. Both can
+    /// contribute even if the current surface receives no depth shadow.
+    Analytic {
+        map: Option<Box<ShadowMap>>,
+        projection: Option<SpotProjection>,
+        color: Option<NodeRef>,
+    },
 }
 
 /// By identity, as a texture contributes its `uuid` to `Node.getCacheKey()`:
@@ -159,6 +186,15 @@ impl std::hash::Hash for ShadowMap {
                 map.hash(state);
                 shadow.key().hash(state);
             }
+            ShadowMap::Analytic {
+                map,
+                projection,
+                color,
+            } => {
+                map.hash(state);
+                projection.hash(state);
+                color.as_ref().map(|node| node.key()).hash(state);
+            }
         }
     }
 }
@@ -174,9 +210,25 @@ pub struct LightDesc {
     /// `UniformSource::Light*` / `Shadow*` variant keys on.
     pub index: usize,
     pub kind: LightKind,
-    /// `light.castShadow && object.receiveShadow && renderer.shadowMap.enabled`
-    /// — the shadow map, read with `textureSampleCompare`.
+    /// Light-space projection, custom color, depth shadow, or a combination.
     pub shadow_map: Option<ShadowMap>,
+}
+
+impl LightDesc {
+    pub(crate) fn with_light_nodes(
+        mut self,
+        projection: Option<&SpotProjection>,
+        color: Option<&NodeRef>,
+    ) -> Self {
+        if projection.is_some() || color.is_some() {
+            self.shadow_map = Some(ShadowMap::Analytic {
+                map: self.shadow_map.map(Box::new),
+                projection: projection.cloned(),
+                color: color.cloned(),
+            });
+        }
+        self
+    }
 }
 
 /// `ShadowBaseNode.setupShadowPosition()` (a statement, pushed here) followed
@@ -216,10 +268,30 @@ pub(crate) fn shadow_node(
             _ => unreachable!("three-rs: only a planar shadow map carries a colour target"),
         },
         ShadowMap::Node(_) => unreachable!("three-rs: returned above"),
-        ShadowMap::Context { .. } => {
+        ShadowMap::Context { .. } | ShadowMap::Analytic { .. } => {
             unreachable!("three-rs: `setup_light` unwraps the shadow context")
         }
     }
+}
+
+/// `ProjectorLightNode.getSpotAttenuation()`: signed distance to the unit
+/// square in projection space. Points behind the projector receive no light.
+fn projector_attenuation(index: usize, out: &mut Vec<NodeRef>) -> NodeRef {
+    let coord = to_const(
+        None,
+        shadow_matrix(index).mul(vec4_join(vec![position_world(), float(1.)])),
+    );
+    let uv = coord.xyz().div(coord.w());
+    let d = to_const(None, uv.xy().sub(0.5).abs().sub(0.5));
+    let distance = d.max(0.).length().add(d.x().max(d.y()).min(0.));
+    let factor = float(-1.).div(float(1.).sub(light_penumbra_cos(index).acos()).sub(1.));
+    let attenuation = to_var(None, float(0.));
+    out.push(attenuation.clone());
+    out.push(if_then(
+        coord.w().greater_than(0.),
+        vec![attenuation.assign(distance.mul(-2.).mul(factor).saturate())],
+    ));
+    attenuation
 }
 
 /// `LightsNode.setupLightsNode()`'s per-light half that every lighting model
@@ -267,8 +339,16 @@ pub(crate) fn setup_light(
 
     // `AnalyticLightNode.setupShadow()`'s `colorNode = colorNode.mul( shadow )`
     // — before the light's own attenuation.
-    let mut color = light_color_intensity(index);
-    if let Some(map) = &light.shadow_map {
+    let (map, projection, color) = match light.shadow_map.as_ref() {
+        Some(ShadowMap::Analytic {
+            map,
+            projection,
+            color,
+        }) => (map.as_deref(), projection.as_ref(), color.clone()),
+        map => (map, None, None),
+    };
+    let mut color = color.unwrap_or_else(|| light_color_intensity(index));
+    if let Some(map) = map {
         let (map, context) = match map {
             ShadowMap::Context { map, shadow } => (&**map, Some(shadow)),
             map => (map, None),
@@ -297,18 +377,28 @@ pub(crate) fn setup_light(
         LightKind::Spot => {
             let l_vector = light_view_position(index).sub(position_view());
             let light_direction = l_vector.clone().normalize();
-            let angle_cos = light_direction.clone().dot(light_target_direction(index));
-            let spot_attenuation =
-                smoothstep(light_cone_cos(index), light_penumbra_cos(index), angle_cos);
+            let spot_attenuation = if matches!(projection, Some(SpotProjection::Projector(_))) {
+                projector_attenuation(index, out)
+            } else {
+                let angle_cos = light_direction.clone().dot(light_target_direction(index));
+                smoothstep(light_cone_cos(index), light_penumbra_cos(index), angle_cos)
+            };
             let attenuation = distance_attenuation(
                 length(l_vector),
                 light_cutoff_distance(index),
                 light_decay(index),
             );
-            (
-                light_direction,
-                color.mul(spot_attenuation).mul(attenuation),
-            )
+            let color = color.mul(spot_attenuation).mul(attenuation);
+            let Some(projection) = projection else {
+                return Some((light_direction, color));
+            };
+            let coord = to_const(None, light_projection_uv(index, position_world()));
+            let inside = coord.mul(2.).sub(1.).abs().less_than(1.).all();
+            let projected = match projection {
+                SpotProjection::Map(map) => texture_uv(map, coord.xy()).rgb(),
+                SpotProjection::Projector(callback) => callback(coord),
+            };
+            (light_direction, inside.select(color.mul(projected), color))
         }
         LightKind::Directional => (light_target_direction(index), color),
     })

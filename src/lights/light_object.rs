@@ -8,7 +8,9 @@
 
 use super::{Light, LightShadow};
 use crate::core::{Object3D, ObjectRef};
+use crate::materials::phong::SpotProjection;
 use crate::math::{Color, Matrix4, SphericalHarmonics3, Vector3};
+use crate::nodes::node::NodeRef;
 use crate::objects::Payload;
 
 /// Which `Light` subclass this is. `LightsNode` sorts and sets up lights by
@@ -47,6 +49,12 @@ pub struct LightObject {
     pub angle: f64,
     /// `SpotLight.penumbra`.
     pub penumbra: f64,
+    /// A texture projected by a spot light or the color graph of a
+    /// rectangular projector. The default is an ordinary untextured cone.
+    pub projection: Option<SpotProjection>,
+    /// `AnalyticLightNode.colorNode` overrides the color × intensity uniform
+    /// before shadows and distance or angular attenuation.
+    pub color_node: Option<NodeRef>,
     /// `HemisphereLight.groundColor`.
     pub ground_color: Color,
     /// `LightProbe.sh` — the probe's irradiance as order-2 spherical
@@ -76,6 +84,8 @@ impl Clone for LightObject {
             decay: self.decay,
             angle: self.angle,
             penumbra: self.penumbra,
+            projection: self.projection.clone(),
+            color_node: self.color_node.clone(),
             ground_color: self.ground_color,
             sh: self.sh,
             target: self.target.as_ref().map(|t| t.borrow().clone().into_node()),
@@ -94,6 +104,8 @@ impl LightObject {
             decay: 2.0,
             angle: std::f64::consts::FRAC_PI_3,
             penumbra: 0.0,
+            projection: None,
+            color_node: None,
             ground_color: Color::new(0.0, 0.0, 0.0),
             sh: SphericalHarmonics3::default(),
             target: None,
@@ -126,7 +138,13 @@ impl LightObject {
 
     /// `cos( light.angle * ( 1 - light.penumbra ) )`.
     pub(crate) fn penumbra_cos(&self) -> f64 {
-        (self.angle * (1.0 - self.penumbra)).cos()
+        let cos = (self.angle * (1.0 - self.penumbra)).cos();
+        if matches!(self.projection, Some(SpotProjection::Projector(_))) {
+            // ProjectorLightNode.update(): keep acos(penumbraCos) nonzero.
+            cos.min(0.99999)
+        } else {
+            cos
+        }
     }
 
     /// The world-space position the lighting uniforms are built from

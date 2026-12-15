@@ -21,7 +21,7 @@ use crate::math::{CoordinateSystem, Matrix4, Plane, Vector3, Vector4};
 use crate::nodes::reflector_node::{self, Reflector};
 use crate::nodes::{BindingDesc, TextureSource};
 use crate::objects::Scene;
-use crate::textures::TextureType;
+use crate::textures::{DepthTexture, MinFilter, TextureType};
 
 use super::{RenderTarget, RenderTargetOptions, Renderable, Renderer};
 
@@ -51,12 +51,8 @@ impl Renderer {
             let program = self.node_builder_state(item, output_components, sample_count);
             let mut reflectors: Vec<Reflector> = Vec::new();
             for desc in program.groups.iter().flatten() {
-                if let BindingDesc::Texture {
-                    source: TextureSource::Texture2D(texture),
-                    ..
-                } = desc
-                {
-                    if let Some(reflector) = reflector_node::lookup(texture.id()) {
+                if let BindingDesc::Texture { source, .. } = desc {
+                    if let Some(reflector) = reflector_node::lookup(source.id()) {
                         if !reflectors.iter().any(|r| r.key() == reflector.key()) {
                             reflectors.push(reflector);
                         }
@@ -88,10 +84,20 @@ impl Renderer {
                 }
             }
 
-            item.texture_overrides = reflectors
-                .iter()
-                .map(|reflector| (reflector.default_texture_id(), reflector.value()))
-                .collect();
+            for reflector in reflectors {
+                item.texture_overrides.push((
+                    reflector.default_texture_id(),
+                    TextureSource::Texture2D(reflector.value()),
+                ));
+                let base = reflector.borrow();
+                if let (Some(default), Some(depth)) = (
+                    base.default_render_target.depth_texture(),
+                    &base.depth_value,
+                ) {
+                    item.texture_overrides
+                        .push((default.id(), TextureSource::Depth(depth.clone())));
+                }
+            }
         }
     }
 
@@ -161,10 +167,12 @@ impl Renderer {
         let render_target = {
             let mut base = reflector.borrow_mut();
             let samples = base.samples;
+            let mipmaps = base.generate_mipmaps;
+            let depth = base.default_render_target.depth_texture().is_some();
             base.render_targets
                 .entry(virtual_camera_id)
                 .or_insert_with(|| {
-                    RenderTarget::new_with_options(
+                    let rt = RenderTarget::new_with_options(
                         1,
                         1,
                         RenderTargetOptions {
@@ -173,12 +181,21 @@ impl Renderer {
                             ..RenderTargetOptions::default()
                         },
                     )
-                    .expect("three-rs: HalfFloatType is a colour type")
+                    .expect("three-rs: HalfFloatType is a colour type");
+                    if mipmaps {
+                        rt.texture().set_min_filter(MinFilter::LinearMipmapLinear);
+                        rt.texture().set_generate_mipmaps(true);
+                    }
+                    if depth {
+                        rt.set_depth_texture(DepthTexture::new());
+                    }
+                    rt
                 })
                 .clone()
         };
 
         self.update_resolution(reflector, &render_target);
+        render_target.set_mip_level_count(render_target.texture().mip_level_count());
 
         //
 
@@ -288,6 +305,7 @@ impl Renderer {
         //
 
         reflector.borrow_mut().value = render_target.texture();
+        reflector.borrow_mut().depth_value = render_target.depth_texture();
 
         set_material_visible(object, false);
 
@@ -297,7 +315,7 @@ impl Renderer {
             let mut renderer = self.save_state();
 
             renderer.set_mrt(None);
-            renderer.set_render_target(Some(render_target));
+            renderer.set_render_target(Some(render_target.clone()));
             renderer.auto_clear = true;
 
             if needs_clear {
@@ -308,6 +326,11 @@ impl Renderer {
                 renderer.render(scene, &mut virtual_camera);
 
                 reflector.borrow_mut().has_output = true;
+            }
+            if render_target.mip_level_count() > 1 {
+                render_target.texture().with_gpu(|gpu| {
+                    renderer.generate_mipmaps(gpu, gpu.format(), gpu.mip_level_count(), 1);
+                });
             }
         }
 

@@ -14,11 +14,11 @@ and the graded and ignored pages against the native test names.
 
 | Category | Pages | Meaning |
 | --- | ---: | --- |
-| Graded | 120 | In the default image tests. A particular device can still fail. |
-| Ignored | 21 | An opt-in reference comparison exists. |
+| Graded | 126 | In the default image tests. A particular device can still fail. |
+| Ignored | 22 | An opt-in reference comparison exists. |
 | Excluded | 16 | The page needs a different test, for example XR or a benchmark. |
 | Ungraded | 4 | A matching Rust example exists without a reference test. |
-| Missing | 70 | No Rust example file of that name. Individual APIs may already work. |
+| Missing | 63 | No Rust example file of that name. Individual APIs may already work. |
 
 ### What the four ungraded scenes show
 
@@ -531,3 +531,31 @@ a count rounded down through a 32-bit float.
 On the M4 both frames passed against the stored JPEG, with zero pixels
 above threshold. Comparing Rust directly with Three also gave zero above
 threshold. At zero tolerance 41,822 of 100,000 scaled pixels differed.
+
+## Check shadows and reflections
+
+At Three.js revision `5f610f5`, an M4 run found 106 pixels above the
+threshold for the projector in both Rust and Three.js against the JPEG.
+The two fresh renders differed at zero pixels above threshold. At zero
+tolerance they differed at 399 pixels. The reference test remains opt-in.
+The six default cases below also passed the browser grader on Chrome 159
+with SwiftShader.
+
+```sh
+cargo test --locked --test renderer_shadow_contact --test renderer_shadowmap_csm
+cargo test --locked --test e2e -- --test-threads=1 projection_changes_direct reflection_mip_chain reflection_depth_mask reflection_tree_instances
+node tools/metal-parity.mjs webgpu_lights_projector webgpu_lights_spotlight
+node tools/web_gate.mjs webgpu_shadow_contact webgpu_shadowmap_csm webgpu_lights_spotlight webgpu_reflection webgpu_reflection_blurred webgpu_reflection_roughness
+```
+
+Removing a light projection should change the lit region. For restoration
+the tests compare to another scene at the same frame with the projection
+enabled throughout. A frozen clock alone left 64 differing bytes on the
+projector and 69 on the spotlight when comparing different frame numbers.
+
+The contact test checks height in the alpha mask and toggles the receiver
+independently. The cascade test reads all four depth maps. For the forest
+reflection, omitting the procedural vertex positions in the shadow pass
+caused 2,534 pixels to miss the JPEG. With those positions carried through
+to the shadow material the count dropped to zero. The other reflection
+checks exercise blur, texture levels and resizing.

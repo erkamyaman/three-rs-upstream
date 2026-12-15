@@ -482,6 +482,12 @@ mod webgpu_lights_physical;
 #[path = "../../examples/webgpu_lights_pointlights.rs"]
 #[allow(dead_code)]
 mod webgpu_lights_pointlights;
+#[path = "../../examples/webgpu_lights_projector.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_projector;
+#[path = "../../examples/webgpu_lights_spotlight.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_spotlight;
 #[path = "../../examples/webgpu_lines_fat.rs"]
 #[allow(dead_code)]
 mod webgpu_lines_fat;
@@ -494,12 +500,27 @@ mod webgpu_lines_fat_wireframe;
 #[path = "../../examples/webgpu_mesh_batch.rs"]
 #[allow(dead_code)]
 mod webgpu_mesh_batch;
+#[path = "../../examples/webgpu_reflection.rs"]
+#[allow(dead_code)]
+mod webgpu_reflection;
+#[path = "../../examples/webgpu_reflection_blurred.rs"]
+#[allow(dead_code)]
+mod webgpu_reflection_blurred;
+#[path = "../../examples/webgpu_reflection_roughness.rs"]
+#[allow(dead_code)]
+mod webgpu_reflection_roughness;
 #[path = "../../examples/webgpu_sandbox.rs"]
 #[allow(dead_code)]
 mod webgpu_sandbox;
+#[path = "../../examples/webgpu_shadow_contact.rs"]
+#[allow(dead_code)]
+mod webgpu_shadow_contact;
 #[path = "../../examples/webgpu_shadowmap.rs"]
 #[allow(dead_code)]
 mod webgpu_shadowmap;
+#[path = "../../examples/webgpu_shadowmap_csm.rs"]
+#[allow(dead_code)]
+mod webgpu_shadowmap_csm;
 #[path = "../../examples/webgpu_shadowmap_pointlight.rs"]
 #[allow(dead_code)]
 mod webgpu_shadowmap_pointlight;
@@ -5194,6 +5215,396 @@ fn webgpu_volume_cloud() {
     assert!(clear == sky, "a zero-opacity cloud changed the sky");
 }
 
+#[test]
+fn webgpu_shadow_contact() {
+    use webgpu_shadow_contact::{animate, init};
+    let name = "webgpu_shadow_contact";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn webgpu_reflection_roughness() {
+    use webgpu_reflection_roughness::{animate, init};
+    let name = "webgpu_reflection_roughness";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn reflection_mip_chain_resizes_and_blurs_the_floor_only() {
+    use webgpu_reflection_roughness::{animate, init, resize};
+    let _gpu = gpu();
+    let mut app = init();
+    app.controls.auto_rotate = false;
+    animate(&mut app);
+    let target = app.reflection.reflector().value();
+    assert_eq!(target.size(), (400, 250));
+    assert_eq!(target.with_gpu(|gpu| gpu.mip_level_count()), 9);
+    let (width, height, blurred) = app.renderer.read_canvas_pixels().unwrap();
+    app.blur_strength.set(vec![0.]);
+    animate(&mut app);
+    let (_, _, sharp) = app.renderer.read_canvas_pixels().unwrap();
+    let row = width as usize * 4;
+    // The camera looks down at y=0.75. Distant floor pixels extend slightly
+    // above the midpoint, so sample the cube and its reflection separately.
+    let cube = row * (height as usize * 2 / 5);
+    let floor = row * (height as usize * 3 / 5);
+    assert!(
+        blurred[..cube] == sharp[..cube],
+        "changing floor LOD changed the cube"
+    );
+    assert!(
+        blurred[floor..] != sharp[floor..],
+        "mip level 0 looked identical"
+    );
+    resize(&mut app, 512., 320.);
+    app.blur_strength.set(vec![0.9]);
+    animate(&mut app);
+    assert_eq!(target.size(), (256, 160));
+    assert_eq!(
+        target.with_gpu(|gpu| (gpu.width(), gpu.height(), gpu.mip_level_count())),
+        (256, 160, 9)
+    );
+    resize(&mut app, 480., 300.);
+    animate(&mut app);
+    assert_eq!(
+        target.with_gpu(|gpu| (gpu.width(), gpu.height(), gpu.mip_level_count())),
+        (240, 150, 8)
+    );
+}
+
+#[test]
+fn webgpu_lights_spotlight() {
+    use webgpu_lights_spotlight::{animate, init};
+    let name = "webgpu_lights_spotlight";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+#[ignore = "Three.js and Rust both differ from the JPEG by 106 pixels on M4. Run tools/metal-parity.mjs for the direct comparison"]
+fn webgpu_lights_projector() {
+    use webgpu_lights_projector::{animate, init};
+    let name = "webgpu_lights_projector";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn lights_spotlight_projection_changes_direct_illumination() {
+    let _gpu = gpu();
+    let mut app = webgpu_lights_spotlight::init();
+    // Compare steady frames after the first shadow-map setup.
+    webgpu_lights_spotlight::animate(&mut app);
+    webgpu_lights_spotlight::animate(&mut app);
+    let (_, _, projected) = app.renderer.read_canvas_pixels().unwrap();
+    let original = app
+        .light
+        .borrow_mut()
+        .light_mut()
+        .unwrap()
+        .projection
+        .take()
+        .unwrap();
+    webgpu_lights_spotlight::animate(&mut app);
+    let (_, _, plain) = app.renderer.read_canvas_pixels().unwrap();
+    let changed = projected
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(plain.as_chunks::<4>().0.iter())
+        .filter(|(a, b)| a[..3].iter().zip(&b[..3]).any(|(x, y)| x.abs_diff(*y) > 8))
+        .count();
+    assert!(
+        changed > 1000,
+        "removing the projection affected only {changed} pixels"
+    );
+    app.light.borrow_mut().light_mut().unwrap().projection = Some(original);
+    webgpu_lights_spotlight::animate(&mut app);
+    let (_, _, restored) = app.renderer.read_canvas_pixels().unwrap();
+    // Shadow sampling changes by frame even with the clock frozen.
+    // Compare against a second scene at the same frame, with its
+    // projection enabled throughout.
+    let mut control = webgpu_lights_spotlight::init();
+    for _ in 0..4 {
+        webgpu_lights_spotlight::animate(&mut control);
+    }
+    let (_, _, expected) = control.renderer.read_canvas_pixels().unwrap();
+    assert_eq!(
+        restored
+            .iter()
+            .zip(&expected)
+            .filter(|(a, b)| a != b)
+            .count(),
+        0
+    );
+}
+
+#[test]
+fn lights_projector_projection_changes_direct_illumination() {
+    let _gpu = gpu();
+    let mut app = webgpu_lights_projector::init();
+    // Compare steady frames after the first shadow-map setup.
+    webgpu_lights_projector::animate(&mut app);
+    webgpu_lights_projector::animate(&mut app);
+    let (_, _, projected) = app.renderer.read_canvas_pixels().unwrap();
+    let original = app
+        .light
+        .borrow_mut()
+        .light_mut()
+        .unwrap()
+        .projection
+        .take()
+        .unwrap();
+    webgpu_lights_projector::animate(&mut app);
+    let (_, _, plain) = app.renderer.read_canvas_pixels().unwrap();
+    let changed = projected
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(plain.as_chunks::<4>().0.iter())
+        .filter(|(a, b)| a[..3].iter().zip(&b[..3]).any(|(x, y)| x.abs_diff(*y) > 8))
+        .count();
+    assert!(
+        changed > 1000,
+        "removing the projection affected only {changed} pixels"
+    );
+    app.light.borrow_mut().light_mut().unwrap().projection = Some(original);
+    webgpu_lights_projector::animate(&mut app);
+    let (_, _, restored) = app.renderer.read_canvas_pixels().unwrap();
+    // Shadow sampling changes by frame even with the clock frozen.
+    // Compare against a second scene at the same frame, with its
+    // projection enabled throughout.
+    let mut control = webgpu_lights_projector::init();
+    for _ in 0..4 {
+        webgpu_lights_projector::animate(&mut control);
+    }
+    let (_, _, expected) = control.renderer.read_canvas_pixels().unwrap();
+    assert_eq!(
+        restored
+            .iter()
+            .zip(&expected)
+            .filter(|(a, b)| a != b)
+            .count(),
+        0
+    );
+}
+
+#[test]
+fn webgpu_reflection_blurred() {
+    use webgpu_reflection_blurred::{animate, init};
+    let name = "webgpu_reflection_blurred";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn reflection_depth_mask_responds_to_blur_and_animation() {
+    use webgpu_reflection_blurred::{animate, init};
+    let _gpu = gpu();
+    let mut app = init();
+    animate(&mut app);
+    let target = app.reflection.reflector().value();
+    assert_eq!(target.size(), (400, 250));
+    let (width, height, blurred) = app.renderer.read_canvas_pixels().unwrap();
+    let split = (width * height * 3 / 5 * 4) as usize;
+    app.radius.set(vec![0.9]);
+    animate(&mut app);
+    let (_, _, wider) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(
+        wider[split..] != blurred[split..],
+        "blur radius had no effect"
+    );
+    app.roughness.set(vec![0.]);
+    animate(&mut app);
+    let (_, _, sharp) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(
+        sharp[split..] != wider[split..],
+        "reflection mask had no effect"
+    );
+    app.reflection.reflector().borrow_mut().resolution_scale = 0.25;
+    three_rs::testing::pin_time(Some(500.));
+    animate(&mut app);
+    three_rs::testing::pin_time(Some(0.));
+    assert_eq!(target.size(), (200, 125));
+    assert!(app.mixer.time > 0.);
+    let (_, _, moved) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(
+        moved[..split] != sharp[..split],
+        "animation held the same frame"
+    );
+}
+
+#[test]
+fn webgpu_shadowmap_csm() {
+    use webgpu_shadowmap_csm::{animate, init};
+    let name = "webgpu_shadowmap_csm";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn webgpu_reflection() {
+    use webgpu_reflection::{animate, init};
+    let name = "webgpu_reflection";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn reflection_tree_instances_tween_and_resize() {
+    use webgpu_reflection::{animate, init, resize};
+    let _gpu = gpu();
+    let mut app = init();
+    app.controls.auto_rotate = false;
+    // Original GPU drawIndexed captured in both the shadow and scene passes.
+    assert_eq!(
+        app.tree.borrow().payload.mesh().unwrap().count,
+        Some(10_350)
+    );
+    animate(&mut app);
+    let target = app.reflection.reflector().value();
+    assert_eq!(target.size(), (160, 100));
+    assert!(app.effectors.iter().all(|v| v.get() == [-0.2]));
+    let (_, _, first) = app.renderer.read_canvas_pixels().unwrap();
+
+    three_rs::testing::pin_time(Some(500.));
+    animate(&mut app);
+    assert_eq!(app.effectors[0].get(), [-0.2]);
+    assert!(app.effectors[1].get()[0] > -0.2);
+    three_rs::testing::pin_time(Some(1500.));
+    animate(&mut app);
+    let (_, _, moved) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(moved != first, "animated tree remained static");
+    assert!(app.effectors[0].get()[0] > -0.2);
+    assert!((app.effectors[1].get()[0] - 0.5).abs() < 1e-6);
+    resize(&mut app, 640., 400.);
+    animate(&mut app);
+    three_rs::testing::pin_time(Some(0.));
+    assert_eq!(target.size(), (128, 80));
+    assert_eq!(app.scene_pass.texture().size(), (640, 400));
+}
+
 /// Exercise a compute-written 3D texture, including the second dispatch row.
 #[test]
 fn webgpu_compute_texture_3d() {
@@ -8237,6 +8648,12 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_tsl_vfx_flames);
     rung!(webgpu_tsl_vfx_tornado);
     rung!(webgpu_tsl_raging_sea);
+    rung!(webgpu_shadow_contact);
+    rung!(webgpu_reflection_roughness);
+    rung!(webgpu_reflection_blurred);
+    rung!(webgpu_lights_spotlight);
+    rung!(webgpu_lights_projector);
+    rung!(webgpu_shadowmap_csm);
     rung!(webgpu_shadowmap);
     rung!(webgpu_shadowmap_vsm);
     rung!(webgpu_shadowmap_pointlight);
@@ -8328,6 +8745,7 @@ fn steady_frame_builds_nothing() {
     // three and the subsequent tint change must build nothing.
     rung!(webgpu_water, 0, 2);
     rung!(webgpu_tsl_earth);
+    rung!(webgpu_reflection);
     rung!(webgpu_mirror);
     rung!(webgpu_refraction);
     rung!(webgpu_postprocessing_retro);

@@ -74,13 +74,22 @@ mod webgpu_morphtargets;
 #[allow(dead_code)]
 mod webgpu_morphtargets_face;
 
+#[path = "webgpu_shadow_contact.rs"]
+#[allow(dead_code)]
+mod webgpu_shadow_contact;
 #[path = "webgpu_shadowmap.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_shadowmap;
+#[path = "webgpu_shadowmap_csm.rs"]
+#[allow(dead_code)]
+mod webgpu_shadowmap_csm;
 
 #[path = "webgpu_lights_physical.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_lights_physical;
+#[path = "webgpu_lights_spotlight.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_spotlight;
 
 #[path = "webgpu_postprocessing_masking.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -341,6 +350,15 @@ mod webgpu_occlusion;
 #[path = "webgpu_particles.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_particles;
+#[path = "webgpu_reflection.rs"]
+#[allow(dead_code)]
+mod webgpu_reflection;
+#[path = "webgpu_reflection_blurred.rs"]
+#[allow(dead_code)]
+mod webgpu_reflection_blurred;
+#[path = "webgpu_reflection_roughness.rs"]
+#[allow(dead_code)]
+mod webgpu_reflection_roughness;
 #[path = "webgpu_shadowmap_opacity.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_shadowmap_opacity;
@@ -744,6 +762,23 @@ const GRADED: &[(&str, fn())] = &[
     ("webgpu_compute_texture_3d", || {
         drop(webgpu_compute_texture_3d::init())
     }),
+    ("webgpu_shadow_contact", || {
+        drop(webgpu_shadow_contact::init())
+    }),
+    ("webgpu_lights_spotlight", || {
+        drop(webgpu_lights_spotlight::init())
+    }),
+    ("webgpu_reflection_roughness", || {
+        drop(webgpu_reflection_roughness::init())
+    }),
+    ("webgpu_reflection_blurred", || {
+        drop(webgpu_reflection_blurred::init())
+    }),
+    (
+        "webgpu_shadowmap_csm",
+        || drop(webgpu_shadowmap_csm::init()),
+    ),
+    ("webgpu_reflection", || drop(webgpu_reflection::init())),
 ];
 
 /// Where the committed manifests live, one `<example>.json` each.

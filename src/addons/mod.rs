@@ -19,6 +19,7 @@
 pub mod bitonic_sort;
 pub mod camera_utils;
 pub mod controls;
+pub mod csm;
 pub mod curve_modifier_gpu;
 pub mod geometry_utils;
 pub mod grounded_skybox;
