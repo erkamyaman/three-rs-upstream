@@ -21,10 +21,10 @@ use crate::nodes::NodeRef;
 use crate::textures::DepthTexture;
 
 /// `_haltonOffsets.length` — the jitter sequence both nodes cycle through.
-pub(crate) const JITTER_COUNT: usize = 32;
+pub const JITTER_COUNT: usize = 32;
 
 /// `computeHaltonOffsets( 32 )` — `[ halton( i + 1, 2 ), halton( i + 1, 3 ) ]`.
-pub(crate) fn halton_offsets() -> [(f64, f64); JITTER_COUNT] {
+pub fn halton_offsets() -> [(f64, f64); JITTER_COUNT] {
     std::array::from_fn(|i| (halton(i as u32 + 1, 2), halton(i as u32 + 1, 3)))
 }
 

@@ -78,7 +78,7 @@ pub struct LightingBuilder<'a> {
     pub stack: Vec<NodeRef>,
     /// The four running accumulators every light's contribution is added to.
     pub reflected_light: ReflectedLight,
-    lights: &'a [LightDesc],
+    pub(super) lights: &'a [LightDesc],
     received_shadow_position: Option<&'a NodeRef>,
 }
 
@@ -130,6 +130,52 @@ pub trait LightingModel: Debug {
 
     /// `indirect( builder )`.
     fn indirect(&self, _builder: &mut LightingBuilder) {}
+}
+
+/// Three's `ShadowMaskModel`. The mask uses shadow visibility alone,
+/// independent of light intensity, colour, cone and distance attenuation.
+#[derive(Debug)]
+pub struct ShadowMaskModel;
+
+impl LightingModel for ShadowMaskModel {
+    fn start(&self, builder: &mut LightingBuilder) {
+        use super::phong::ShadowMap;
+        use crate::lights::LightKind;
+
+        let mask = float(1.).to_var("shadowMask");
+        builder.push(mask.clone());
+        for light in builder.lights {
+            if !matches!(
+                light.kind,
+                LightKind::Directional | LightKind::Point | LightKind::Spot
+            ) {
+                continue;
+            }
+            // Unwrap the optional light-space projection and colour context.
+            // Neither affects the light's own shadow node.
+            let map = match &light.shadow_map {
+                Some(ShadowMap::Analytic { map, .. }) => map.as_deref(),
+                map => map.as_ref(),
+            };
+            let map = match map {
+                Some(ShadowMap::Context { map, .. }) => map.as_ref(),
+                Some(map) => map,
+                None => continue,
+            };
+            let factor = phong::shadow_node(
+                light.index,
+                map,
+                builder.received_shadow_position,
+                &mut builder.stack,
+            );
+            builder.push(mask.mul_assign(factor.to_float()));
+        }
+        builder.push(diffuse_color().w().mul_assign(mask.one_minus()));
+    }
+
+    fn finish(&self, builder: &mut LightingBuilder) {
+        builder.push(outgoing_light().assign(diffuse_color().xyz()));
+    }
 }
 
 /// `LightsNode.setup()` with a `lightingModel` in the context: `start()`,

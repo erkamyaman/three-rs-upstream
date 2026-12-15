@@ -11,7 +11,7 @@ use crate::core::BufferGeometry;
 use crate::nodes::node::Type;
 use crate::nodes::tsl::*;
 use crate::nodes::NodeRef;
-use crate::textures::DataArrayTexture;
+use crate::textures::{DataArrayTexture, Texture};
 
 /// `@TODO: Use 'capabilities.maxTextureSize'`.
 const MAX_TEXTURE_SIZE: usize = 4096;
@@ -24,6 +24,8 @@ const MAX_TEXTURE_SIZE: usize = 4096;
 pub struct MorphEntry {
     /// The packed morph-attribute data, one row per target.
     pub texture: DataArrayTexture,
+    /// Base and target influences for each row of an InstancedMesh.
+    pub instance_weights: Option<Texture>,
     /// `vertexDataCount` — 1 for position-only morphing.
     pub stride: usize,
     /// The texture's width, in texels.
@@ -37,6 +39,7 @@ pub struct MorphEntry {
 impl std::hash::Hash for MorphEntry {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         self.texture.id().hash(state);
+        self.instance_weights.as_ref().map(Texture::id).hash(state);
         self.stride.hash(state);
         self.width.hash(state);
         self.height.hash(state);
@@ -115,6 +118,7 @@ pub fn get_entry(geometry: &Rc<BufferGeometry>) -> Option<MorphEntry> {
     }
 
     let entry = MorphEntry {
+        instance_weights: None,
         texture: DataArrayTexture::new(
             buffer,
             width as u32,
@@ -160,13 +164,25 @@ fn get_morph(entry: &MorphEntry, influence: NodeRef, depth: NodeRef) -> NodeRef 
 
 /// `morphReference( mesh )` — the statements it pushes into the vertex flow.
 pub fn morph_reference(entry: &MorphEntry) -> Vec<NodeRef> {
-    let mut statements = vec![position_local().mul_assign(morph_base())];
-
     let i = loop_index();
+    let (base, weight) = if let Some(rows) = &entry.instance_weights {
+        let read = |column| {
+            texture_load(
+                rows,
+                join(Type::IVec2, vec![column, instance_index().to(Type::I32)]),
+            )
+            .x()
+        };
+        (read(int(0)), read(i.add(int(1))))
+    } else {
+        (morph_base(), morph_influences(entry.count, i.clone()).x())
+    };
+    let mut statements = vec![position_local().mul_assign(base)];
+
     let influence = to_var(None, float(0.0));
 
     let body = vec![
-        influence.assign(to_var(None, morph_influences(entry.count, i.clone()).x())),
+        influence.assign(to_var(None, weight)),
         if_statement(
             influence.not_equal(float(0.0)),
             vec![position_local().add_assign(get_morph(entry, influence.clone(), i.clone()))],

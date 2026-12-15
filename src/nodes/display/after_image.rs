@@ -93,6 +93,12 @@ impl AfterImageNode {
         }
     }
 
+    /// Current composite before presentation. Reading a half-float target
+    /// here preserves radiance beyond an SDR canvas's display range.
+    pub fn target(&self) -> &RenderTarget {
+        &self.target
+    }
+
     /// `afterImageNode.getTextureNode()`.
     pub fn node(&self) -> NodeRef {
         self.node.clone()

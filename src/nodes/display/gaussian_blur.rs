@@ -7,10 +7,9 @@
 //! from `horizontal` into `vertical`, and [`GaussianBlurNode::node`] samples
 //! `vertical` for the graph downstream.
 //!
-//! The ownership divergences are `BloomNode`'s (see `bloom.rs` and
-//! `docs/postprocessing.md`): the application calls `render` before it draws
-//! whatever reads [`GaussianBlurNode::node`], and the two quad materials are
-//! built in the constructor instead of in a setup pass.
+//! Call [`GaussianBlurNode::attach`] to let the renderer update the blur when
+//! its texture is first sampled, or draw it explicitly with `render`.
+//! The two quad materials are built in the constructor instead of a setup pass.
 
 use crate::materials::MeshBasicNodeMaterial;
 use crate::nodes::node::{SettableValue, Type};
@@ -18,10 +17,11 @@ use crate::nodes::tsl::{
     block, float, premultiply_alpha, texture_uv, texture_with_uv, to_var, uniform_settable,
     unpremultiply_alpha, uv, vec2,
 };
-use crate::nodes::NodeRef;
+use crate::nodes::{NodeRef, NodeUpdate, NodeUpdateType};
 use crate::objects::QuadMesh;
 use crate::renderer::{RenderTarget, RenderTargetOptions, Renderer};
 use crate::textures::{Texture, TextureFilter, TextureType};
+use std::rc::Rc;
 
 /// `gaussianBlur( node, directionNode, sigma, options )`' `options` object.
 #[derive(Clone, Copy, Debug)]
@@ -129,7 +129,25 @@ fn texture_type_of(map: &Texture) -> TextureType {
     }
 }
 
+impl NodeUpdate for GaussianBlurNode {
+    fn update_before_type(&self) -> NodeUpdateType {
+        NodeUpdateType::Frame
+    }
+
+    fn update_before(&self, renderer: &mut Renderer) -> bool {
+        self.render(renderer);
+        true
+    }
+}
+
 impl GaussianBlurNode {
+    /// Schedule the blur once per frame on the first read of its output,
+    /// preserving the relative order of other passes in the graph. Keep the
+    /// handle alive and omit manual calls to [`Self::render`] in this mode.
+    pub fn attach(self: &Rc<Self>) {
+        crate::nodes::frame::register_texture_update(self.texture().id(), self);
+    }
+
     /// `new GaussianBlurNode( node, directionNode, sigma )`.
     pub fn new(
         map: &Texture,
