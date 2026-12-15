@@ -23,7 +23,8 @@
 //! What is not here: fields every kind treats alike — the flow-replacing
 //! nodes (`fragment_node`, `vertex_node`, `output_node`, `position_node`,
 //! `mask_node`, `depth_node`, `mrt_node`, the context and lighting
-//! overrides), `fog`, and the pipeline state (`side`, blending, depth,
+//! overrides), the shared vertex displacement map, scale and bias, `fog`,
+//! and the pipeline state (`side`, blending, depth,
 //! stencil, `wireframe`). A field three's own class for a kind lacks is
 //! neither read nor loud: three ignores it too (`docs/api.md` decision 7).
 

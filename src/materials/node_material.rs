@@ -321,6 +321,9 @@ pub fn shadow_material_for(
     // material.alphaMap`: a cut-away texel casts no shadow.
     material.alpha_test = source.alpha_test;
     material.alpha_map = source.alpha_map.clone();
+    // Renderer.renderObject carries the same vertex displacement to the
+    // override material, so the shadow and the visible surface coincide.
+    material.copy_displacement_from(source);
     // `Fn( ( [ color ] ) => { maskNode.not().discard(); return color; } )`.
     material.mask_node = source.mask_node.clone();
     material
@@ -628,6 +631,18 @@ fn setup_inner(
     // second, so the bind matrix sees the morphed position.
     if let Some(entry) = &ctx.skin {
         pre_vertex.extend(crate::nodes::skinning::skinning(entry));
+    }
+
+    // NodeMaterial.setupPosition(): read the red channel along the map's
+    // transformed UV. The builder samples level zero in the vertex stage.
+    if let Some(map) = &material.displacement_map {
+        let scalar = |source| uniform(source, Type::F32, UniformGroup::Object, None);
+        let height = texture(map)
+            .x()
+            .mul(scalar(UniformSource::MaterialDisplacementScale))
+            .add(scalar(UniformSource::MaterialDisplacementBias));
+        let offset = normal_local().normalize().mul(height);
+        pre_vertex.push(position_local().assign(position_local().add(offset)));
     }
 
     //
@@ -1113,12 +1128,26 @@ pub fn output_fragment_node(
 /// unpremultiply, then `toneMapping` — which `ToneMappingNode` applies to the
 /// colour only — then the sRGB OETF and the premultiply back.
 pub fn render_output(color: NodeRef, tone_mapping: ToneMapping) -> NodeRef {
+    render_output_in_space(color, tone_mapping, crate::ColorSpace::Srgb)
+}
+
+/// Resolve a `renderOutput()` for the current target. Offscreen passes can
+/// stay in linear working space until the final composite. Even in that case
+/// Three clamps alpha and handles transparent pixels before writing the MRT.
+pub fn render_output_in_space(
+    color: NodeRef,
+    tone_mapping: ToneMapping,
+    output_space: crate::ColorSpace,
+) -> NodeRef {
     let clamped = vec4_join(vec![color.rgb(), color.a().clamp(float(0.0), float(1.0))]);
     let unpremultiplied = unpremultiply_alpha(clamped);
     // `outputNode.toneMapping( toneMapping )` with the renderer's
     // `toneMappingExposure` uniform.
     let mapped = tone_mapping_node(tone_mapping, tone_mapping_exposure(), unpremultiplied);
-    let encoded = vec4_join(vec![srgb_transfer_oetf(mapped.clone().rgb()), mapped.a()]);
+    let encoded = match output_space {
+        crate::ColorSpace::Srgb => vec4_join(vec![srgb_transfer_oetf(mapped.rgb()), mapped.a()]),
+        crate::ColorSpace::LinearSrgb | crate::ColorSpace::NoColorSpace => mapped,
+    };
     premultiply_alpha(encoded)
 }
 
@@ -1927,6 +1956,43 @@ mod tests {
 
     fn standard() -> MeshBasicNodeMaterial {
         MeshBasicNodeMaterial::standard(Color::from_hex(0xe0d8d0), 0.9, 0.0)
+    }
+
+    #[test]
+    fn displacement_precedes_instancing_and_is_preserved_in_shadows() {
+        let mut material = standard();
+        let ctx = SetupContext {
+            instance_count: Some(2),
+            ..SetupContext::default()
+        };
+        let build = |m: &MeshBasicNodeMaterial| NodeBuilder::new().build(&setup(m, &ctx, None));
+        assert_eq!(
+            (material.displacement_scale, material.displacement_bias),
+            (1., 0.)
+        );
+        assert!(!build(&material).vertex_wgsl.contains("textureSampleLevel("));
+        let map = Texture::new(4, 4, None);
+        material.displacement_map = Some(map.clone());
+        material.displacement_scale = -2.;
+        material.displacement_bias = 0.25;
+        let shadow = shadow_material(&material);
+        assert_eq!(shadow.displacement_map.as_ref().unwrap().id(), map.id());
+        assert_eq!(
+            (shadow.displacement_scale, shadow.displacement_bias),
+            (-2., 0.25)
+        );
+        for m in [&material, &shadow] {
+            let program = build(m);
+            let vertex = &program.vertex_wgsl;
+            let sample = vertex
+                .find("textureSampleLevel(")
+                .expect("vertex map sample");
+            let transform = vertex
+                .find("[ instanceIndex ]")
+                .expect("instance transform");
+            assert!(sample < transform, "{vertex}");
+            assert!(!program.fragment_wgsl.contains("textureSample("));
+        }
     }
 
     const AO_LIGHTING: &str = "ambientOcclusion = ( ambientOcclusion * AmbientOcclusion );";

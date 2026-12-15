@@ -93,7 +93,10 @@ fn reject_dangling_references_and_unsafe_ranges_before_a_draw() {
 #[test]
 fn material_texture_handles_are_shared_and_missing_maps_are_errors() {
     let loader = MaterialLoader::new();
-    let row = json!({"type":"MeshPhongMaterial","bumpMap":"tex","specularMap":"tex"});
+    let row = json!({
+        "type":"MeshPhongMaterial", "bumpMap":"tex", "specularMap":"tex",
+        "displacementMap":"tex", "displacementScale":2.5, "displacementBias":-0.25
+    });
     let mut maps = HashMap::new();
     assert!(matches!(
         loader.parse(&row, &maps),
@@ -103,6 +106,9 @@ fn material_texture_handles_are_shared_and_missing_maps_are_errors() {
     let mat = loader.parse(&row, &maps).unwrap();
     assert_eq!(mat.specular_map.unwrap().id(), maps["tex"].id());
     assert_eq!(mat.bump_map.unwrap().id(), maps["tex"].id());
+    assert_eq!(mat.displacement_map.unwrap().id(), maps["tex"].id());
+    assert_eq!(mat.displacement_scale, 2.5);
+    assert_eq!(mat.displacement_bias, -0.25);
 }
 
 fn wrap(w: Wrapping) -> u32 {

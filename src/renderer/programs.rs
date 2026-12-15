@@ -558,6 +558,8 @@ pub struct UniformContext<'a> {
     pub material_metalness: f64,
     pub material_roughness: f64,
     pub material_bump_scale: f64,
+    pub material_displacement_scale: f64,
+    pub material_displacement_bias: f64,
     /// `MeshPhysicalMaterial.ior` / `.specularIntensity` / `.specularColor`,
     /// and `MeshStandardMaterial.normalScale`.
     pub material_ior: f64,
@@ -696,6 +698,8 @@ impl Default for UniformContext<'_> {
             material_metalness: 0.0,
             material_roughness: 1.0,
             material_bump_scale: 1.0,
+            material_displacement_scale: 1.0,
+            material_displacement_bias: 0.0,
             // `MeshPhysicalMaterial`'s defaults.
             material_ior: 1.5,
             material_specular_intensity: 1.0,
@@ -915,6 +919,12 @@ impl UniformContext<'_> {
                 UniformSource::MaterialMetalness => vec![self.material_metalness as f32],
                 UniformSource::MaterialRoughness => vec![self.material_roughness as f32],
                 UniformSource::MaterialBumpScale => vec![self.material_bump_scale as f32],
+                UniformSource::MaterialDisplacementScale => {
+                    vec![self.material_displacement_scale as f32]
+                }
+                UniformSource::MaterialDisplacementBias => {
+                    vec![self.material_displacement_bias as f32]
+                }
                 UniformSource::MaterialIor => vec![self.material_ior as f32],
                 UniformSource::MaterialSpecularIntensity => {
                     vec![self.material_specular_intensity as f32]
