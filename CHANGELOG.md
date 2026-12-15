@@ -8,6 +8,13 @@ have their own sections after the release they ship with. The format follows [Ke
 
 ### Added
 
+- Native and web grading for the existing pool scene, plus a water tint test.
+- Seven graded WebGPU scenes for facial animation, material masks, displacement,
+  parallax, tone mapping, projected environments and volume clouds.
+- Half-float ping-pong storage textures with a five-frame GPU readback test.
+  The optional JPEG check misses the same pixels as Three.js on Apple M4.
+- Per-scene hashes of both comparison images and their capture logs.
+
 - Four WebGPU scenes covering wide wireframes, red-channel texture arrays,
   glTF dispersion and Phong light maps. The glass scene also checks that
   disabling dispersion fails the original reference.
@@ -17,7 +24,6 @@ have their own sections after the release they ship with. The format follows [Ke
   PLY and a static Phong mesh subset of Three's JSON format.
 - A Rust Anything replay for geometry, LOD, texture sizing, URL handling,
   random streams, UUIDs and normalized attributes.
-
 - Bézier animation playback for number, vector, color and quaternion tracks, including
   clip settings, per-component handles and linear fallback. Editing preserves
   curves when keys move. See the [verification notes](docs/verification.md).

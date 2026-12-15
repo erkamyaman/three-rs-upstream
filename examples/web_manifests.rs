@@ -40,9 +40,24 @@ mod webgpu_instance_mesh;
 #[path = "webgpu_materials_basic.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_materials_basic;
+#[path = "webgpu_materials_displacementmap.rs"]
+#[allow(dead_code)]
+mod webgpu_materials_displacementmap;
+#[path = "webgpu_materials_envmaps_groundprojected.rs"]
+#[allow(dead_code)]
+mod webgpu_materials_envmaps_groundprojected;
 #[path = "webgpu_materials_lightmap.rs"]
 #[allow(dead_code)]
 mod webgpu_materials_lightmap;
+#[path = "webgpu_parallax_uv.rs"]
+#[allow(dead_code)]
+mod webgpu_parallax_uv;
+#[path = "webgpu_tonemapping.rs"]
+#[allow(dead_code)]
+mod webgpu_tonemapping;
+#[path = "webgpu_volume_cloud.rs"]
+#[allow(dead_code)]
+mod webgpu_volume_cloud;
 
 #[path = "webgpu_rtt.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -55,6 +70,9 @@ mod webgpu_lights_phong;
 #[path = "webgpu_morphtargets.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_morphtargets;
+#[path = "webgpu_morphtargets_face.rs"]
+#[allow(dead_code)]
+mod webgpu_morphtargets_face;
 
 #[path = "webgpu_shadowmap.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -197,6 +215,9 @@ mod webgpu_loader_gltf;
 #[path = "webgpu_mrt.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_mrt;
+#[path = "webgpu_mrt_mask.rs"]
+#[allow(dead_code)]
+mod webgpu_mrt_mask;
 
 #[path = "webgpu_custom_fog_background.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -382,6 +403,9 @@ mod webgpu_tsl_earth;
 #[path = "webgpu_tsl_halftone.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_tsl_halftone;
+#[path = "webgpu_water.rs"]
+#[allow(dead_code)]
+mod webgpu_water;
 
 #[path = "webgpu_instance_sprites.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -659,6 +683,20 @@ const GRADED: &[(&str, fn())] = &[
     ("webgpu_materials_lightmap", || {
         drop(webgpu_materials_lightmap::init())
     }),
+    ("webgpu_materials_displacementmap", || {
+        drop(webgpu_materials_displacementmap::init())
+    }),
+    ("webgpu_parallax_uv", || drop(webgpu_parallax_uv::init())),
+    ("webgpu_morphtargets_face", || {
+        drop(webgpu_morphtargets_face::init())
+    }),
+    ("webgpu_tonemapping", || drop(webgpu_tonemapping::init())),
+    ("webgpu_volume_cloud", || drop(webgpu_volume_cloud::init())),
+    ("webgpu_materials_envmaps_groundprojected", || {
+        drop(webgpu_materials_envmaps_groundprojected::init())
+    }),
+    ("webgpu_mrt_mask", || drop(webgpu_mrt_mask::init())),
+    ("webgpu_water", || drop(webgpu_water::init())),
 ];
 
 /// Where the committed manifests live, one `<example>.json` each.

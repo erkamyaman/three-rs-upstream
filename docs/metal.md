@@ -29,6 +29,10 @@ example finishes. If a browser error stops the run, the script exits 2
 without a report and the example folders may be incomplete. The report lists
 the three.js commit, browser and both adapters. Completed folders include `rust.log`,
 `rust.png`, Chrome's `actual_full.png` and the [GPU dump](dumping.md).
+Each scene also has an `evidence.json` with its name and SHA-256 hashes of
+those four files. Hashes let a reader check whether frames or logs changed
+after capture. They do not authenticate the build or the machine.
+
 Use the three.js page name, including any hyphens. The diagnostic runs the
 corresponding Rust test even if the default e2e suite ignores it.
 Run one diagnostic at a time since the tests also write `target/e2e/`.
@@ -77,3 +81,33 @@ node tools/metal-parity.mjs webgpu_depth_texture webgpu_lines_fat_wireframe \
 The wireframe's 58 misses occur at the same locations in both renders.
 All four scenes pass at the original threshold. Only the texture array
 and depth control also agree on every scaled RGB pixel.
+
+## Animation, materials and storage feedback
+
+Run these with the same pinned checkout and device. The last scene has
+an opt-in screenshot test, so the combined command exits 1 on this M4.
+
+```sh
+node tools/metal-parity.mjs webgpu_depth_texture \
+  webgpu_materials_displacementmap webgpu_parallax_uv webgpu_morphtargets_face \
+  webgpu_tonemapping webgpu_volume_cloud webgpu_materials_envmaps_groundprojected \
+  webgpu_mrt_mask webgpu_compute_texture_pingpong
+```
+
+| Example | Rust vs JPEG | JS vs JPEG | Rust vs JS | Rust vs JS at any RGB difference |
+| --- | ---: | ---: | ---: | ---: |
+| `webgpu_depth_texture` | 0 | 0 | 0 | 0 |
+| `webgpu_materials_displacementmap` | 0 | 0 | 0 | 2,272 |
+| `webgpu_parallax_uv` | 4 | 3 | 1 | 40,158 |
+| `webgpu_morphtargets_face` | 1 | 1 | 0 | 8,675 |
+| `webgpu_tonemapping` | 2 | 2 | 0 | 256 |
+| `webgpu_volume_cloud` | 0 | 0 | 0 | 44,883 |
+| `webgpu_materials_envmaps_groundprojected` | 0 | 3 | 3 | 18,417 |
+| `webgpu_mrt_mask` | 10 | 10 | 0 | 121 |
+| `webgpu_compute_texture_pingpong` | 11,169 | 11,169 | 0 | 0 |
+
+The direct comparison allows fewer than 100 differing pixels. The last
+column also counts differences below that tolerance, after scaling to
+400 × 250. Only the control and ping-pong frame were identical at that
+resolution in this run. See the [five-frame readback](verification.md#check-the-gpu-blur)
+for a check that does not depend on the noise hash matching across GPUs.
