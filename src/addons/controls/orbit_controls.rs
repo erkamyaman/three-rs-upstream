@@ -777,6 +777,11 @@ impl OrbitControls {
 
     // ------------------------------------------------------------- the input
 
+    /// True between the start and end of an active pointer gesture.
+    pub fn is_interacting(&self) -> bool {
+        self.state != State::None
+    }
+
     /// `onPointerDown` for a mouse pointer.
     ///
     /// Touch is not ported: a second pointer is tracked and then ignored,
