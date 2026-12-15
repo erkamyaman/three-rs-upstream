@@ -7408,6 +7408,17 @@ impl Renderer {
         &self.node_frame
     }
 
+    /// Start the node clock for an app that drives its own animation loop.
+    /// Three's `Animation.start()` ticks once before the first animation
+    /// callback. Temporal effects use that tick to choose their first sample.
+    /// Call this before rendering to reproduce that timing. Once the clock
+    /// has started this does nothing. It schedules no callbacks or draws.
+    pub fn start_animation_clock(&mut self) {
+        if self.node_frame.frame_id == 0 {
+            self.node_frame.update(crate::utils::now_ms());
+        }
+    }
+
     /// Run the update-before of whatever node renders `texture_id` — a pass,
     /// an `RttNode`, another display node — opening the frame first if no
     /// render has yet. For a node drawn by hand, outside any render, that

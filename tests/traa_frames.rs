@@ -4,10 +4,10 @@
 //! `tests/nodes_display_wgsl.rs`, and what the frames do is checked here.
 //!
 //! A white box, turned so its silhouette has slanted edges, in front of a
-//! black background, with no MSAA. Each frame the camera is jittered by a
+//! black background, with no MSAA. After the first frame the camera is jittered by a
 //! sub-pixel Halton offset and the frame is blended into the history, so:
 //!
-//! * the first frame is the jittered beauty, copied into the history as is,
+//! * the first frame is the unjittered beauty, copied into the history as is,
 //!   so almost every pixel is either the box or the background. Not every:
 //!   variance clipping pulls even an identical history into the mean and
 //!   spread of its 3×3 neighbourhood, and at a one-pixel tip of the
@@ -116,31 +116,35 @@ fn traa_anti_aliases_over_frames() {
     let first_blended = in_between(&first);
     assert!(
         first_blended <= 4,
-        "the first frame is the jittered beauty, nearly unblended ({first_blended} pixels in between)"
+        "the first frame is the unjittered beauty, nearly unblended ({first_blended} pixels in between)"
     );
     assert_on_silhouette(&first, &first, SIZE);
     let centre = (SIZE / 2 * SIZE + SIZE / 2) as usize;
     assert!(first[centre] > 247, "the box covers the centre");
     assert!(first[0] < 8, "the corner is background");
 
-    // The camera's view offset is cleared after every frame.
+    // Three registers the before hook during the first draw, so that draw
+    // has no view offset. Its after hook still advances the Halton sequence.
+    assert!(camera.borrow().view.is_none(), "no first-frame jitter");
+    let mut last = frame(&mut pipeline, &mut renderer).2;
     assert!(
         camera
             .borrow()
             .view
             .as_ref()
-            .is_some_and(|view| !view.enabled),
-        "the jitter was set, and is cleared"
+            .is_some_and(|view| !view.enabled
+                && (view.offset_x + 0.25).abs() < 1e-12
+                && (view.offset_y - 1.0 / 6.0).abs() < 1e-12),
+        "frame two applies and clears the second Halton offset"
     );
 
-    let mut last = first.clone();
-    for _ in 0..15 {
+    for _ in 2..16 {
         last = frame(&mut pipeline, &mut renderer).2;
     }
     let edge = in_between(&last);
     assert!(
         edge >= first_blended + 8,
-        "after sixteen jittered frames the silhouette is blended ({edge} pixels in between)"
+        "after sixteen frames the silhouette is blended ({edge} pixels in between)"
     );
     assert!(last[centre] > 247, "the inside of the box stays white");
     assert!(last[0] < 8, "the background stays black");

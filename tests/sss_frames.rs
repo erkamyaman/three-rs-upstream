@@ -1,7 +1,6 @@
-//! `sss()`, over frames. three lists `webgpu_postprocessing_sss` in its e2e
-//! exception list, so there is no reference screenshot and no rung; the SSS
-//! shader is gated against three's dump in `tests/nodes_display_wgsl.rs`,
-//! and what the frames do is checked here.
+//! `sss()` over frames. The e2e test compares the Nemetona scene against
+//! three's screenshot and `tests/nodes_display_wgsl.rs` checks the shader.
+//! Here a smaller scene isolates the shadow controls and temporal sampling.
 //!
 //! A unit box standing on a floor, seen from above and in front, with a
 //! directional light behind the box, so the rays from the floor in front of
