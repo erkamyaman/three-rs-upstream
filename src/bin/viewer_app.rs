@@ -241,6 +241,8 @@ VolumeFire, webgpu_volume_fire, "../../examples/webgpu_volume_fire.rs";
 CameraLogarithmicdepthbuffer, webgpu_camera_logarithmicdepthbuffer, "../../examples/webgpu_camera_logarithmicdepthbuffer.rs";
 ReversedDepthBuffer, webgpu_reversed_depth_buffer, "../../examples/webgpu_reversed_depth_buffer.rs";
 MaterialsVideo, webgpu_materials_video, "../../examples/webgpu_materials_video.rs";
+GeneratorCity, webgpu_generator_city, "../../examples/webgpu_generator_city.rs";
+Shadertoy, webgpu_shadertoy, "../../examples/webgpu_shadertoy.rs";
 LightsProjector, webgpu_lights_projector, "../../examples/webgpu_lights_projector.rs";
 LightsSpotlight, webgpu_lights_spotlight, "../../examples/webgpu_lights_spotlight.rs";
 PostprocessingMasking, webgpu_postprocessing_masking, "../../examples/webgpu_postprocessing_masking.rs";
@@ -328,6 +330,10 @@ LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../example
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
 CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
+LightsClustered, webgpu_lights_clustered, "../../examples/webgpu_lights_clustered.rs";
+Lensflares, webgpu_lensflares, "../../examples/webgpu_lensflares.rs";
+GeometryLoft, webgpu_geometry_loft, "../../examples/webgpu_geometry_loft.rs";
+AnimationRetargetingReadyplayer, webgpu_animation_retargeting_readyplayer, "../../examples/webgpu_animation_retargeting_readyplayer.rs";
 VolumeCaustics, webgpu_volume_caustics, "../../examples/webgpu_volume_caustics.rs";
 Caustics, webgpu_caustics, "../../examples/webgpu_caustics.rs";
 AnimationRetargeting, webgpu_animation_retargeting, "../../examples/webgpu_animation_retargeting.rs";
@@ -829,7 +835,7 @@ impl ApplicationHandler for Viewer {
             }
 
             WindowEvent::KeyboardInput { event, .. } => {
-                if let Some(Example::LightsSunlight(app)) = self.scene.as_mut() {
+                if let Some(scene) = self.scene.as_mut() {
                     use three_rs::addons::controls::KeyCode as FirstPersonKey;
                     use winit::keyboard::{KeyCode, PhysicalKey};
                     if let PhysicalKey::Code(code) = event.physical_key {
@@ -844,12 +850,36 @@ impl ApplicationHandler for Viewer {
                             KeyCode::ArrowDown => FirstPersonKey::ArrowDown,
                             KeyCode::ArrowLeft => FirstPersonKey::ArrowLeft,
                             KeyCode::ArrowRight => FirstPersonKey::ArrowRight,
+                            KeyCode::KeyQ => FirstPersonKey::KeyQ,
+                            KeyCode::KeyE => FirstPersonKey::KeyE,
+                            KeyCode::ShiftLeft => FirstPersonKey::ShiftLeft,
+                            KeyCode::ShiftRight => FirstPersonKey::ShiftRight,
                             _ => FirstPersonKey::Other,
                         };
-                        if event.state == ElementState::Pressed {
-                            app.controls.key_down(key);
-                        } else {
-                            app.controls.key_up(key);
+                        let down = event.state == ElementState::Pressed;
+                        match scene {
+                            Example::LightsSunlight(app) => {
+                                if down {
+                                    app.controls.key_down(key);
+                                } else {
+                                    app.controls.key_up(key);
+                                }
+                            }
+                            Example::GeneratorCity(app) => {
+                                if down {
+                                    app.controls.key_down(key);
+                                } else {
+                                    app.controls.key_up(key);
+                                }
+                            }
+                            Example::Lensflares(app) => {
+                                if down {
+                                    app.controls.key_down(key, false);
+                                } else {
+                                    app.controls.key_up(key);
+                                }
+                            }
+                            _ => {}
                         }
                     }
                 }
@@ -921,6 +951,21 @@ impl ApplicationHandler for Viewer {
                     return;
                 };
                 match scene {
+                    Example::Lensflares(app) => {
+                        if pressed {
+                            app.controls.pointer_down(event.button);
+                        } else {
+                            app.controls.pointer_up(event.button);
+                        }
+                    }
+                    Example::GeneratorCity(app) => {
+                        if pressed {
+                            app.controls
+                                .pointer_down(event.button, event.client_x, event.client_y);
+                        } else {
+                            app.controls.pointer_up(event.button);
+                        }
+                    }
                     Example::LightsSunlight(app) => {
                         if pressed {
                             app.controls
@@ -987,6 +1032,8 @@ impl ApplicationHandler for Viewer {
                     let (x, y) = self.cursor;
                     let (w, h) = (f64::from(gpu.size.0), f64::from(gpu.size.1));
                     match scene {
+                        Example::GeneratorCity(app) => app.controls.pointer_move(x, y),
+                        Example::Lensflares(app) => app.controls.pointer_move(x, y),
                         Example::LightsSunlight(app) => app.controls.pointer_move(x, y),
                         Example::MaterialsVideo(app) => {
                             webgpu_materials_video::pointer_move(app, x, y)

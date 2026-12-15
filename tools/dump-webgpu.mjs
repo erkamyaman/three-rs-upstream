@@ -380,11 +380,14 @@ const SPY_SCRIPT = String.raw`
 		function wrapCreateRenderPipeline(name, async) {
 			const orig = device[name].bind(device);
 			device[name] = function (descriptor) {
+				// Three can recycle this dictionary before the pipeline promise settles.
+				const desc = sanitizeRenderDescriptor(descriptor);
+				const label = desc.label ?? null;
 				const result = orig(descriptor);
 				const record = (pipeline) => {
-					const id = assignId(pipeline, descriptor.label ?? null);
-					dump.renderPipelines.push({ id, label: descriptor.label ?? null, async, desc: sanitizeRenderDescriptor(descriptor) });
-					logOrder(name, { id, label: descriptor.label ?? null });
+					const id = assignId(pipeline, label);
+					dump.renderPipelines.push({ id, label, async, desc });
+					logOrder(name, { id, label });
 					return pipeline;
 				};
 				return async ? result.then(record) : record(result);
@@ -396,11 +399,14 @@ const SPY_SCRIPT = String.raw`
 		function wrapCreateComputePipeline(name, async) {
 			const orig = device[name].bind(device);
 			device[name] = function (descriptor) {
+				// Three can recycle this dictionary before the pipeline promise settles.
+				const desc = sanitizeComputeDescriptor(descriptor);
+				const label = desc.label ?? null;
 				const result = orig(descriptor);
 				const record = (pipeline) => {
-					const id = assignId(pipeline, descriptor.label ?? null);
-					dump.computePipelines.push({ id, label: descriptor.label ?? null, async, desc: sanitizeComputeDescriptor(descriptor) });
-					logOrder(name, { id, label: descriptor.label ?? null });
+					const id = assignId(pipeline, label);
+					dump.computePipelines.push({ id, label, async, desc });
+					logOrder(name, { id, label });
 					return pipeline;
 				};
 				return async ? result.then(record) : record(result);

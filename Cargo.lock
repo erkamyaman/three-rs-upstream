@@ -1912,6 +1912,7 @@ dependencies = [
  "bytemuck",
  "draco-core",
  "exr",
+ "flate2",
  "image-webp",
  "jpeg-encoder",
  "js-sys",

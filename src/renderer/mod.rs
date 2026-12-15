@@ -954,6 +954,9 @@ pub struct Renderer {
     /// Opt into uniform-array batching for unshadowed point lights on
     /// Standard and Physical materials with the scene's default lights.
     pub dynamic_point_lights: Option<crate::addons::dynamic_lighting::DynamicPointLights>,
+    /// Forward+ light lists for perspective cameras. When enabled, these
+    /// replace dynamic point-light arrays for supported materials.
+    pub clustered_lighting: Option<crate::addons::clustered_lighting::ClusteredLighting>,
     /// `renderer.contextNode`'s `getShadow` — the `builtinShadowContext` of
     /// the pass being rendered, which `PassNode.updateBefore()` merges into
     /// the renderer's context for the duration of its render. Every scene
@@ -1223,7 +1226,7 @@ pub struct Renderer {
     shadow_maps: HashMap<usize, ShadowMap>,
     /// Only populated during a static probe-grid bake. Index by light id,
     /// because scene traversal order may differ between cube faces.
-    static_point_shadows: Option<HashMap<u32, ShadowMap>>,
+    static_shadows: Option<HashMap<u32, ShadowMap>>,
     /// `light.shadow.map` — the `RenderTarget` each spot/directional shadow
     /// pass draws into, kept across frames because `ShadowNode` allocates it
     /// once.
@@ -1555,6 +1558,7 @@ impl Renderer {
             transparent: true,
             lighting_enabled: true,
             dynamic_point_lights: None,
+            clustered_lighting: None,
             context_shadow: None,
             context_ao: None,
             toon_outline: None,
@@ -1628,7 +1632,7 @@ impl Renderer {
             shadow_map_transmitted: false,
             vsm_passes: HashMap::new(),
             shadow_maps: HashMap::new(),
-            static_point_shadows: None,
+            static_shadows: None,
             shadow_targets: HashMap::new(),
             cube_shadow_targets: HashMap::new(),
             float32_filterable,
@@ -2180,10 +2184,29 @@ impl Renderer {
         // `AnalyticLightNode` subclass generates, and the shadow map (present
         // only for a light that casts and an object that receives) decides
         // whether a shadow factor multiplies the light colour.
-        let batched_points = self
-            .dynamic_point_lights
-            .as_ref()
-            .map(|batch| batch.update(&render_list.lights, &camera.matrix_world_inverse()));
+        let (width, height) = self.drawing_buffer_size();
+        let cluster = self
+            .clustered_lighting
+            .as_mut()
+            .filter(|_| {
+                self.lighting_enabled
+                    && !camera.is_orthographic_camera()
+                    && camera.sub_cameras().is_empty()
+            })
+            .map(|grid| {
+                grid.set_size(width, height);
+                grid.clone()
+            });
+        let batched_points = if let Some(grid) = &cluster {
+            let mask = grid.update(&render_list.lights, camera);
+            self.compute(grid.dispatch())
+                .expect("cluster light culling");
+            Some(mask)
+        } else {
+            self.dynamic_point_lights
+                .as_ref()
+                .map(|batch| batch.update(&render_list.lights, &camera.matrix_world_inverse()))
+        };
         let light_descs: Vec<_> = render_list
             .lights
             .iter()
@@ -2542,8 +2565,19 @@ impl Renderer {
                 None => (material, key),
             };
 
-            let dynamic = self.dynamic_point_lights.as_ref().filter(|_| {
+            let clustered = cluster.as_ref().filter(|_| {
                 material.lights_node.is_none()
+                    && matches!(
+                        material.kind,
+                        materials::MaterialKind::Phong
+                            | materials::MaterialKind::Lambert
+                            | materials::MaterialKind::Standard
+                            | materials::MaterialKind::Physical
+                    )
+            });
+            let dynamic = self.dynamic_point_lights.as_ref().filter(|_| {
+                cluster.is_none()
+                    && material.lights_node.is_none()
                     && matches!(
                         material.kind,
                         materials::MaterialKind::Standard | materials::MaterialKind::Physical
@@ -2590,10 +2624,14 @@ impl Renderer {
                     instanced: instance_matrix.is_some(),
                     instance_color: instance_color.as_ref().map(|a| a.count()),
                     dynamic_point_lights: dynamic.cloned(),
+                    clustered_lighting: clustered.cloned(),
                     lights: light_descs
                         .iter()
                         .enumerate()
-                        .filter(|(i, _)| dynamic.is_none() || !batched_points.as_ref().unwrap()[*i])
+                        .filter(|(i, _)| {
+                            (dynamic.is_none() && clustered.is_none())
+                                || !batched_points.as_ref().unwrap()[*i]
+                        })
                         .map(|(index, (kind, casts, projection, color, ltc))| {
                             LightDesc {
                                 index,
@@ -2954,26 +2992,32 @@ impl Renderer {
                 continue;
             }
 
-            // `PointShadowNode.renderShadow()` — six faces into a cube map.
-            let is_point = {
+            // A probe range captures the same static scene from many angles.
+            // The map is in light space, independent of the probe camera.
+            let (id, is_point) = {
                 let object = node.borrow();
-                object.cast_shadow
-                    && object
-                        .light()
-                        .is_some_and(|l| l.kind == LightKind::Point && l.shadow.is_some())
-            };
-            if is_point {
-                let id = node.borrow().id;
-                if let Some(map) = self
-                    .static_point_shadows
-                    .as_ref()
-                    .and_then(|cache| cache.get(&id))
-                {
-                    self.shadow_maps.insert(index, map.clone());
+                if !object.cast_shadow {
                     continue;
                 }
+                (
+                    object.id,
+                    object
+                        .light()
+                        .is_some_and(|l| l.kind == LightKind::Point && l.shadow.is_some()),
+                )
+            };
+            if let Some(map) = self
+                .static_shadows
+                .as_ref()
+                .and_then(|cache| cache.get(&id))
+            {
+                self.shadow_maps.insert(index, map.clone());
+                continue;
+            }
+            // `PointShadowNode.renderShadow()` — six faces into a cube map.
+            if is_point {
                 self.render_point_shadow(index, node, scene, camera);
-                if let Some(cache) = &mut self.static_point_shadows {
+                if let Some(cache) = &mut self.static_shadows {
                     cache.insert(id, self.shadow_maps[&index].clone());
                 }
                 continue;
@@ -2983,30 +3027,26 @@ impl Renderer {
             // and `shadow.updateMatrices( light )` (`ShadowNode.renderShadow()`).
             let prepared = {
                 let mut object = node.borrow_mut();
-                if !object.cast_shadow {
-                    None
-                } else {
-                    let light_position = LightObject::world_position(&object.matrix_world);
-                    let light = object
-                        .light_mut()
-                        .expect("three-rs: the light list only holds lights");
-                    let (kind, angle, distance) = (light.kind, light.angle, light.distance);
-                    let target_position = light.target_world_position();
-                    light.shadow.as_mut().map(|shadow| {
-                        if kind == LightKind::Spot {
-                            shadow.update_spot_projection(angle, distance);
-                        }
-                        shadow.camera.update_projection_matrix();
-                        shadow.update_matrices(light_position, target_position);
-                        (
-                            shadow.map_size,
-                            shadow.camera.projection_matrix(),
-                            shadow.camera.matrix_world_inverse(),
-                            shadow.camera.matrix_world(),
-                            shadow.clone(),
-                        )
-                    })
-                }
+                let light_position = LightObject::world_position(&object.matrix_world);
+                let light = object
+                    .light_mut()
+                    .expect("three-rs: the light list only holds lights");
+                let (kind, angle, distance) = (light.kind, light.angle, light.distance);
+                let target_position = light.target_world_position();
+                light.shadow.as_mut().map(|shadow| {
+                    if kind == LightKind::Spot {
+                        shadow.update_spot_projection(angle, distance);
+                    }
+                    shadow.camera.update_projection_matrix();
+                    shadow.update_matrices(light_position, target_position);
+                    (
+                        shadow.map_size,
+                        shadow.camera.projection_matrix(),
+                        shadow.camera.matrix_world_inverse(),
+                        shadow.camera.matrix_world(),
+                        shadow.clone(),
+                    )
+                })
             };
             let Some((map_size, projection, view, world, shadow)) = prepared else {
                 continue;
@@ -3162,6 +3202,7 @@ impl Renderer {
                         clipping: item.clipping.clone(),
                         lights: Vec::new(),
                         dynamic_point_lights: None,
+                        clustered_lighting: None,
                         // The shadow pass does not carry morph targets yet:
                         // nothing in the ladder both morphs and casts a shadow.
                         morph: None,
@@ -3260,6 +3301,9 @@ impl Renderer {
             } else {
                 shadow_map
             };
+            if let Some(cache) = &mut self.static_shadows {
+                cache.insert(id, shadow_map.clone());
+            }
             self.shadow_maps.insert(index, shadow_map);
         }
     }
@@ -3395,12 +3439,12 @@ impl Renderer {
         moments
     }
 
-    /// Static probe captures rerender the same six point-shadow faces only
+    /// Static probe captures render each planar or cube shadow map only
     /// once per light. The normal frame loop always refreshes its shadow map.
-    pub(crate) fn with_static_point_shadows<T>(&mut self, bake: impl FnOnce(&mut Self) -> T) -> T {
-        let previous = self.static_point_shadows.replace(HashMap::new());
+    pub(crate) fn with_static_shadows<T>(&mut self, bake: impl FnOnce(&mut Self) -> T) -> T {
+        let previous = self.static_shadows.replace(HashMap::new());
         let result = bake(self);
-        self.static_point_shadows = previous;
+        self.static_shadows = previous;
         result
     }
 
@@ -3587,6 +3631,7 @@ impl Renderer {
                         clipping: item.clipping.clone(),
                         lights: Vec::new(),
                         dynamic_point_lights: None,
+                        clustered_lighting: None,
                         morph: None,
                         skin: None,
                         batch: None,

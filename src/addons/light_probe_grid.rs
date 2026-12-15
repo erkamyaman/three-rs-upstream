@@ -4,6 +4,7 @@
 //! them into the same seven padded RGBA16F slabs as Three's two raster passes.
 //! This keeps all radiance data on the device, including during a rebake.
 
+use std::ops::Range;
 use std::rc::Rc;
 
 use crate::error::Error;
@@ -117,6 +118,7 @@ pub struct LightProbeGrid {
     center: Vector3,
     size: Vector3,
     resolution: [u32; 3],
+    falloff: f64,
 }
 
 impl LightProbeGrid {
@@ -168,6 +170,7 @@ impl LightProbeGrid {
             center,
             size,
             resolution,
+            falloff,
         }
     }
 
@@ -200,30 +203,87 @@ impl LightProbeGrid {
         near: f64,
         far: f64,
     ) -> Result<(), Error> {
+        self.bake_range(
+            renderer,
+            scene,
+            cubemap_size,
+            near,
+            far,
+            0..self.resolution.iter().product(),
+        )
+    }
+
+    /// Bake part of the grid in Three's X-fastest, then Z, then Y order.
+    /// Coefficients outside the range retain their previous values.
+    pub fn bake_range(
+        &self,
+        renderer: &mut Renderer,
+        scene: &mut Scene,
+        cubemap_size: u32,
+        near: f64,
+        far: f64,
+        range: Range<u32>,
+    ) -> Result<(), Error> {
+        let [nx, ny, nz] = self.resolution;
+        if range.start > range.end || range.end > nx * ny * nz {
+            return Err(Error::Object {
+                reason: "Invalid light probe range".into(),
+            });
+        }
+        if range.is_empty() {
+            return Ok(());
+        }
         let target = CubeRenderTarget::new(cubemap_size, TextureType::HalfFloat)?;
         target.texture.set_generate_mipmaps(false);
-        let [nx, ny, nz] = self.resolution;
         let (flow, cell) = projector(&target.texture, &self.atlas, nz);
         let mut camera = CubeCamera::new(near, far, target);
         let visible = self.light.borrow().visible;
         self.light.borrow_mut().visible = false;
         let mut renderer = renderer.save_state();
         renderer.auto_clear = true;
-        let result = renderer.with_static_point_shadows(|renderer| {
-            for y in 0..ny {
-                for z in 0..nz {
-                    for x in 0..nx {
-                        camera.node.borrow_mut().position = self.probe_position([x, y, z]);
-                        camera.update(renderer, scene);
-                        cell.set(vec![x as f64, y as f64, z as f64]);
-                        renderer.compute(&flow)?;
-                    }
-                }
+        let result = renderer.with_static_shadows(|renderer| {
+            for index in range {
+                let (x, y, z) = (index % nx, index / (nx * nz), index / nx % nz);
+                camera.node.borrow_mut().position = self.probe_position([x, y, z]);
+                camera.update(renderer, scene);
+                cell.set(vec![x as f64, y as f64, z as f64]);
+                renderer.compute(&flow)?;
             }
             Ok(())
         });
         self.light.borrow_mut().visible = visible;
         result
+    }
+
+    /// Freeze all seven packed SH bands in a separate GPU volume. Use this
+    /// light during the next pass so each capture sees the same prior bounce,
+    /// even when that pass spans several frames.
+    pub fn snapshot(&self, renderer: &mut Renderer) -> Result<Self, Error> {
+        let result = Self::new(self.center, self.size, self.resolution, self.falloff);
+        result
+            .light
+            .borrow_mut()
+            .light_mut()
+            .unwrap()
+            .light
+            .intensity = self.light.borrow().light().unwrap().light.intensity;
+        let [nx, ny, nz] = self.resolution;
+        let i = instance_index();
+        let coord = to_const(
+            None,
+            vec3_join(vec![
+                i.modulo(uint(nx)),
+                i.div(uint(nx)).modulo(uint(ny)),
+                i.div(uint(nx * ny)),
+            ]),
+        );
+        let bands = crate::nodes::tsl::texture_3d_load(&self.atlas, coord.clone());
+        let write = texture_store(&storage_texture_3d(&result.atlas), coord, bands);
+        renderer.compute(&ComputeFlow::new(
+            vec![write],
+            (nx * ny * (nz + 2) * 7) as usize,
+        ))?;
+        Ok(result)
     }
 
     /// One debug sphere per cell, evaluated at the probe's exact coordinates.

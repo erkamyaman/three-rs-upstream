@@ -452,6 +452,9 @@ mod webgpu_morphtargets_face;
 #[path = "../../examples/webgpu_animation_retargeting.rs"]
 #[allow(dead_code)]
 mod webgpu_animation_retargeting;
+#[path = "../../examples/webgpu_animation_retargeting_readyplayer.rs"]
+#[allow(dead_code)]
+mod webgpu_animation_retargeting_readyplayer;
 #[path = "../../examples/webgpu_backdrop_water.rs"]
 #[allow(dead_code)]
 mod webgpu_backdrop_water;
@@ -518,6 +521,12 @@ mod webgpu_custom_fog_scattering;
 #[path = "../../examples/webgpu_generator_building.rs"]
 #[allow(dead_code)]
 mod webgpu_generator_building;
+#[path = "../../examples/webgpu_generator_city.rs"]
+#[allow(dead_code)]
+mod webgpu_generator_city;
+#[path = "../../examples/webgpu_geometry_loft.rs"]
+#[allow(dead_code)]
+mod webgpu_geometry_loft;
 #[path = "../../examples/webgpu_hdr.rs"]
 #[allow(dead_code)]
 mod webgpu_hdr;
@@ -527,12 +536,18 @@ mod webgpu_instance_points;
 #[path = "../../examples/webgpu_instancing_morph.rs"]
 #[allow(dead_code)]
 mod webgpu_instancing_morph;
+#[path = "../../examples/webgpu_lensflares.rs"]
+#[allow(dead_code)]
+mod webgpu_lensflares;
 #[path = "../../examples/webgpu_lightprobes.rs"]
 #[allow(dead_code)]
 mod webgpu_lightprobes;
 #[path = "../../examples/webgpu_lightprobes_complex.rs"]
 #[allow(dead_code)]
 mod webgpu_lightprobes_complex;
+#[path = "../../examples/webgpu_lights_clustered.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_clustered;
 #[path = "../../examples/webgpu_lights_dynamic.rs"]
 #[allow(dead_code)]
 mod webgpu_lights_dynamic;
@@ -605,6 +620,9 @@ mod webgpu_reversed_depth_buffer;
 #[path = "../../examples/webgpu_sandbox.rs"]
 #[allow(dead_code)]
 mod webgpu_sandbox;
+#[path = "../../examples/webgpu_shadertoy.rs"]
+#[allow(dead_code)]
+mod webgpu_shadertoy;
 #[path = "../../examples/webgpu_shadow_contact.rs"]
 #[allow(dead_code)]
 mod webgpu_shadow_contact;
@@ -7489,6 +7507,277 @@ fn webgpu_camera_logarithmicdepthbuffer() {
     steady_frame(name, &mut app, animate, |app| app.renderer.device());
 }
 
+#[test]
+fn webgpu_lensflares() {
+    use webgpu_lensflares::{animate, init};
+    let name = "webgpu_lensflares";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn flare_visibility_tracks_the_scene_depth_and_fly_controls() {
+    use three_rs::addons::controls::KeyCode;
+    use three_rs::{Color, Mesh, MeshBasicNodeMaterial};
+    use webgpu_lensflares::{animate, init};
+    let _gpu = gpu();
+    let mut app = init();
+    let capture = |a: &mut webgpu_lensflares::App| {
+        animate(a);
+        a.renderer.read_canvas_pixels().unwrap().2
+    };
+    let on = capture(&mut app);
+    app.enabled = false;
+    let off = capture(&mut app);
+    assert_ne!(on, off);
+    let blocker = Mesh::new(
+        std::rc::Rc::new(three_rs::geometries::box_geometry(20., 20., 20., 1, 1, 1)),
+        {
+            let mut m = MeshBasicNodeMaterial::new();
+            m.color = Color::from_hex(0);
+            m
+        },
+    );
+    blocker.borrow_mut().position.z = 120.;
+    app.scene.borrow().add(&blocker);
+    let blocked = capture(&mut app);
+    app.enabled = true;
+    assert!(
+        blocked == capture(&mut app),
+        "occluded source still emitted a flare"
+    );
+    blocker.borrow_mut().visible = false;
+    assert!(
+        on == capture(&mut app),
+        "moving the occluder did not restore the original image"
+    );
+    app.controls.key_down(KeyCode::KeyW, false);
+    app.controls.update(&app.camera.borrow().node, 0.05);
+    app.controls.key_up(KeyCode::KeyW);
+    assert!(app.camera.borrow().node.borrow().position.z < 250.);
+}
+
+#[test]
+#[ignore = "M4 JPEG differences: Rust 74268, Three 74268. See docs/parity.md for the direct comparison."]
+fn webgpu_generator_city() {
+    let name = "webgpu_generator_city";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_generator_city::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_generator_city::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, webgpu_generator_city::animate, |app| {
+        app.renderer.device()
+    });
+}
+
+#[test]
+fn webgpu_lights_clustered() {
+    use webgpu_lights_clustered::{animate, init};
+    let name = "webgpu_lights_clustered";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn clustered_lighting_culls_per_tile_and_reacts_to_light_updates() {
+    use webgpu_lights_clustered::{animate, init, resize, set_intensity};
+    let _gpu = gpu();
+    let mut app = init();
+    assert_eq!(app.balls.len(), 876);
+    resize(&mut app, 400., 250.);
+    animate(&mut app);
+    app.animated = false;
+    let (_, _, lit) = app.renderer.read_canvas_pixels().unwrap();
+    let grid = app.renderer.clustered_lighting.as_ref().unwrap().clone();
+    assert_eq!(grid.dimensions(), (13, 8, 24));
+    let slots = app
+        .renderer
+        .read_storage_buffer_u32(grid.indices())
+        .unwrap();
+    assert_eq!(slots.len(), 13 * 8 * 24 * 64);
+    assert!(slots.iter().any(|&x| x != 0));
+    assert!(slots.contains(&0));
+    for cluster in slots.as_chunks::<64>().0 {
+        let used = cluster.partition_point(|&index| index != 0);
+        assert!(cluster[used..].iter().all(|&index| index == 0));
+        assert!(cluster[..used].windows(2).all(|pair| pair[0] < pair[1]));
+        assert!(cluster[..used].iter().all(|&index| index <= 876));
+    }
+    set_intensity(&mut app, 0.);
+    animate(&mut app);
+    let (_, _, dark) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(
+        lit.iter()
+            .zip(&dark)
+            .filter(|(l, d)| **l > d.saturating_add(12))
+            .count()
+            > 5000
+    );
+    app.cluster_influence.set(vec![1.]);
+    animate(&mut app);
+    let (_, _, heat) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(
+        heat.iter()
+            .zip(&dark)
+            .filter(|(h, d)| **h > d.saturating_add(12))
+            .count()
+            > 5000
+    );
+}
+
+#[test]
+#[ignore = "M4 JPEG differences: Rust 5969, Three 5969. See docs/parity.md for the direct comparison."]
+fn webgpu_shadertoy() {
+    use webgpu_shadertoy::{animate, init};
+    let name = "webgpu_shadertoy";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn shadertoy_animates_both_inputs_across_a_resize() {
+    use webgpu_shadertoy::{animate, init, resize};
+    let _gpu = gpu();
+    let mut app = init();
+    resize(&mut app, 320., 200.);
+    let mut render = |t: f64| {
+        three_rs::testing::pin_time(Some(t));
+        animate(&mut app);
+        let (w, h, p) = app.renderer.read_canvas_pixels().unwrap();
+        assert_eq!((w, h), (320, 200));
+        p
+    };
+    let water = render(0.);
+    let flame = render(1000. / 0.6);
+    three_rs::testing::pin_time(Some(0.));
+    let blue = |pixels: &[u8]| {
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[2] > 245)
+            .count()
+    };
+    assert!(blue(&water) > 60000);
+    assert!(blue(&flame) < 1000);
+}
+
+#[test]
+fn webgpu_animation_retargeting_readyplayer() {
+    use webgpu_animation_retargeting_readyplayer::{animate, init};
+    let name = "webgpu_animation_retargeting_readyplayer";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn webgpu_geometry_loft() {
+    let name = "webgpu_geometry_loft";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_geometry_loft::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_geometry_loft::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, webgpu_geometry_loft::animate, |app| {
+        app.renderer.device()
+    });
+}
+
 /// Exercise a compute-written 3D texture, including the second dispatch row.
 #[test]
 fn webgpu_compute_texture_3d() {
@@ -10580,6 +10869,12 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_volume_caustics);
     rung!(webgpu_camera_logarithmicdepthbuffer);
     rung!(webgpu_reversed_depth_buffer);
+    rung!(webgpu_animation_retargeting_readyplayer);
+    rung!(webgpu_geometry_loft);
+    rung!(webgpu_lensflares);
+    rung!(webgpu_lights_clustered);
+    rung!(webgpu_generator_city);
+    rung!(webgpu_shadertoy);
     rung!(webgpu_shadowmap);
     rung!(webgpu_shadowmap_vsm);
     rung!(webgpu_shadowmap_pointlight);
