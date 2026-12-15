@@ -340,6 +340,9 @@ LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../example
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
 CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
+CustomFogScattering, webgpu_custom_fog_scattering, "../../examples/webgpu_custom_fog_scattering.rs";
+TslWood, webgpu_tsl_wood, "../../examples/webgpu_tsl_wood.rs";
+ComputeWater, webgpu_compute_water, "../../examples/webgpu_compute_water.rs";
 LightprobesComplex, webgpu_lightprobes_complex, "../../examples/webgpu_lightprobes_complex.rs";
 Lightprobes, webgpu_lightprobes, "../../examples/webgpu_lightprobes.rs";
 TslProceduralTerrain, webgpu_tsl_procedural_terrain, "../../examples/webgpu_tsl_procedural_terrain.rs";

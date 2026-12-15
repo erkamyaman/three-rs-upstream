@@ -1,6 +1,9 @@
 //! Native version of the page's HTML subgroup demonstration. Rasterize the
 //! pinned Droid Sans Mono outlines only when the panel's state changes.
-use three_rs::loaders::{Font, FontLoader, TextDirection};
+mod labels {
+    include!("../shared/raster_text.rs");
+}
+use three_rs::loaders::{Font, FontLoader};
 use three_rs::nodes::tsl::texture;
 use three_rs::testing::{three_js_dir, DeterministicRandom};
 use three_rs::{MeshBasicNodeMaterial, QuadMesh, Renderer, Texture};
@@ -101,37 +104,22 @@ impl Drawing<'_> {
     // monospaced font's advance is used for centering, including spaces.
     fn line(&mut self, s: &str, center: f64, baseline: i32, advance: f64, tone: u8) {
         let x = center - advance * (s.len() as f64) / 2.;
-        let scale = advance * self.font.data["resolution"].as_f64().unwrap()
-            / self.font.data["glyphs"]["A"]["ha"].as_f64().unwrap();
-        for shape in self.font.generate_shapes(s, scale, TextDirection::Ltr) {
-            let pts = shape.extract_points(5);
-            let mut crossings = Vec::new();
-            for row in baseline - 14..baseline + 5 {
-                for dy in 0..4 {
-                    let y = (baseline - row) as f64 - (dy as f64 + 0.5) / 4.;
-                    crossings.clear();
-                    for contour in std::iter::once(&pts.shape).chain(&pts.holes) {
-                        for (a, b) in contour.iter().zip(contour.iter().cycle().skip(1)) {
-                            if (a.y > y) != (b.y > y) {
-                                crossings.push(x + a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y));
-                            }
-                        }
-                    }
-                    crossings.sort_by(f64::total_cmp);
-                    for pair in crossings.as_chunks::<2>().0 {
-                        let a = pair[0];
-                        let b = pair[1] + if tone == 255 { 0.8 } else { 0.35 };
-                        for col in a.floor() as usize..(b.ceil() as usize).min(WIDTH) {
-                            let fill = (b.min(col as f64 + 1.) - a.max(col as f64)).max(0.);
-                            let p = &mut self.pixels[row as usize * WIDTH + col];
-                            *p = p
-                                .saturating_add((fill * (tone - 17) as f64 / 4.) as u8)
-                                .min(tone);
-                        }
-                    }
+        labels::label(
+            self.font,
+            s,
+            (x, baseline),
+            advance,
+            if tone == 255 { 0.8 } else { 0.35 },
+            WIDTH,
+            |col, row, fill| {
+                if (0..HEIGHT as i32).contains(&row) {
+                    let p = &mut self.pixels[row as usize * WIDTH + col];
+                    *p = p
+                        .saturating_add((fill * (tone - 17) as f64) as u8)
+                        .min(tone);
                 }
-            }
-        }
+            },
+        );
     }
 
     fn thread(&mut self, left: usize, top: usize, value: u8) {

@@ -227,6 +227,8 @@ ComputeReduce, webgpu_compute_reduce, "../../examples/webgpu_compute_reduce.rs";
 ComputeCloth, webgpu_compute_cloth, "../../examples/webgpu_compute_cloth.rs";
 TslVfxLinkedparticles, webgpu_tsl_vfx_linkedparticles, "../../examples/webgpu_tsl_vfx_linkedparticles.rs";
 MaterialsMatcap, webgpu_materials_matcap, "../../examples/webgpu_materials_matcap.rs";
+LoaderTextureKtx2, webgpu_loader_texture_ktx2, "../../examples/webgpu_loader_texture_ktx2.rs";
+MaterialxNoise, webgpu_materialx_noise, "../../examples/webgpu_materialx_noise.rs";
 LightsProjector, webgpu_lights_projector, "../../examples/webgpu_lights_projector.rs";
 LightsSpotlight, webgpu_lights_spotlight, "../../examples/webgpu_lights_spotlight.rs";
 PostprocessingMasking, webgpu_postprocessing_masking, "../../examples/webgpu_postprocessing_masking.rs";
@@ -314,6 +316,9 @@ LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../example
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
 CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
+CustomFogScattering, webgpu_custom_fog_scattering, "../../examples/webgpu_custom_fog_scattering.rs";
+TslWood, webgpu_tsl_wood, "../../examples/webgpu_tsl_wood.rs";
+ComputeWater, webgpu_compute_water, "../../examples/webgpu_compute_water.rs";
 LightprobesComplex, webgpu_lightprobes_complex, "../../examples/webgpu_lightprobes_complex.rs";
 Lightprobes, webgpu_lightprobes, "../../examples/webgpu_lightprobes.rs";
 TslProceduralTerrain, webgpu_tsl_procedural_terrain, "../../examples/webgpu_tsl_procedural_terrain.rs";
@@ -890,6 +895,14 @@ impl ApplicationHandler for Viewer {
                             app.controls.pointer_up(event.button);
                         }
                     }
+                    Example::ComputeWater(app) if button == MouseButton::Left => {
+                        if pressed {
+                            webgpu_compute_water::pointer_move(app, self.cursor.0, self.cursor.1);
+                            webgpu_compute_water::pointer_down(app);
+                        } else {
+                            webgpu_compute_water::pointer_up(app);
+                        }
+                    }
                     Example::TslProceduralTerrain(app) if button == MouseButton::Left => {
                         if pressed {
                             webgpu_tsl_procedural_terrain::pointer_down(app);
@@ -934,6 +947,7 @@ impl ApplicationHandler for Viewer {
                     let (w, h) = (f64::from(gpu.size.0), f64::from(gpu.size.1));
                     match scene {
                         Example::LightsSunlight(app) => app.controls.pointer_move(x, y),
+                        Example::ComputeWater(app) => webgpu_compute_water::pointer_move(app, x, y),
                         Example::TslProceduralTerrain(app) => {
                             webgpu_tsl_procedural_terrain::pointer_move(app, x, y, w, h)
                         }
@@ -1001,6 +1015,14 @@ impl ApplicationHandler for Viewer {
                 let Some(scene) = self.scene.as_mut() else {
                     return;
                 };
+                if let Example::LoaderTextureKtx2(app) = scene {
+                    let pixels = if matches!(event.delta_mode, WheelDelta::Line) {
+                        event.delta_y * 24.
+                    } else {
+                        event.delta_y
+                    };
+                    webgpu_loader_texture_ktx2::scroll_by(app, pixels.round() as i32);
+                }
                 if let Some((controls, mut camera)) = scene.controls_and_camera() {
                     controls.wheel(&mut camera, &event);
                 }
