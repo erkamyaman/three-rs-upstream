@@ -6,9 +6,9 @@
 //! jittered by a Halton offset every frame and each new frame is blended
 //! with the reprojected history of the ones before it.
 //!
-//! **There is no rung.** three lists `webgpu_postprocessing_traa` in
-//! `test/e2e/puppeteer.js`'s exception list, so it has no reference
-//! screenshot to grade against. What the port checks instead is the
+//! Three skips this page in its browser sweep. The pinned JPEG exists,
+//! but the first-frame comparison is diagnostic (see docs/verification.md).
+//! What the port checks instead is the
 //! resolve shader, against three's dump in `tests/nodes_display_wgsl.rs`,
 //! and the history over several frames in `tests/traa_frames.rs`.
 //!

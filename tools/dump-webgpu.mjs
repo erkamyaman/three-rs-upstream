@@ -4,7 +4,7 @@
 // a throwaway puppeteer script in the vendor tree. This is that script, kept.
 //
 // Usage:
-//   node tools/dump-webgpu.mjs <example_name> [--out DIR] [--html FILE]
+//   node tools/dump-webgpu.mjs <example_name> [--out DIR] [--html FILE] [--second-frame]
 //
 // `--html FILE` serves FILE in place of the checkout's
 // `examples/<example_name>.html`, for a page that is not a three.js example
@@ -36,7 +36,7 @@ const repoRoot = path.resolve(__dirname, '..');
 
 function usage(msg) {
 	if (msg) console.error(msg);
-	console.error('usage: node tools/dump-webgpu.mjs <example_name> [--out DIR] [--html FILE]');
+	console.error('usage: node tools/dump-webgpu.mjs <example_name> [--out DIR] [--html FILE] [--second-frame]');
 	process.exit(1);
 }
 
@@ -46,10 +46,13 @@ function parseArgs(argv) {
 	const example = args[0];
 	let out = null;
 	let html = null;
+	let secondFrame = false;
 	for (let i = 1; i < args.length; i++) {
 		if (args[i] === '--out') {
 			out = args[++i];
 			if (!out) usage('--out needs a DIR');
+		} else if (args[i] === '--second-frame') {
+			secondFrame = true;
 		} else if (args[i] === '--html') {
 			html = args[++i];
 			if (!html) usage('--html needs a FILE');
@@ -57,10 +60,11 @@ function parseArgs(argv) {
 			usage(`unrecognised argument: ${args[i]}`);
 		}
 	}
-	return { example, out, html };
+	if (secondFrame && !out) usage('--second-frame needs --out DIR for a fresh diagnostic');
+	return { example, out, html, secondFrame };
 }
 
-const { example, out, html } = parseArgs(process.argv);
+const { example, out, html, secondFrame } = parseArgs(process.argv);
 
 const vendorDir = process.env.THREE_JS_DIR
 	|| path.join(process.env.HOME, 'src/vendor/three.js');
@@ -649,6 +653,11 @@ async function main() {
 	const { default: puppeteer } = await importFromVendor('puppeteer-core', 'lib/puppeteer/puppeteer-core.js');
 
 	await fs.mkdir(outDir, { recursive: true });
+	// Never pair an older second frame with a newer first frame.
+	const previous = await fs.readdir(outDir);
+	if (previous.includes('second-frame') || (secondFrame && previous.length)) {
+		throw new Error('Use a fresh --out DIR for two-frame evidence');
+	}
 	await fs.mkdir(path.dirname(profileDir), { recursive: true });
 
 	const executablePath = process.env.CHROME || await puppeteerFull.executablePath();
@@ -719,6 +728,25 @@ async function main() {
 		await client.send('Input.setIgnoreInputEvents', { ignore: true });
 
 		await page.evaluateOnNewDocument(deterministicInjection + '\n' + SPY_SCRIPT);
+		if (secondFrame) {
+			// The pinned harness drops requests made inside its single RAF.
+			// Remember a self-rescheduling loop, leaving the first frame intact.
+			await page.evaluateOnNewDocument(() => {
+				const request = window.requestAnimationFrame;
+				const scheduled = new Set();
+				const next = new Set();
+				window.requestAnimationFrame = callback => {
+					if (window._renderFinished && scheduled.has(callback)) next.add(callback);
+					scheduled.add(callback);
+					return request.call(window, callback);
+				};
+				window.__stepCapturedLoop = () => {
+					if (next.size !== 1) throw new Error('expected one animation loop, found ' + next.size);
+					const [callback] = next;
+					callback.call(window, performance.now());
+				};
+			});
+		}
 		await page.setRequestInterception(true);
 
 		const errors = [];
@@ -812,6 +840,20 @@ async function main() {
 		dump.modules = dump.modules.map((m, i) => ({ id: m.id, label: m.label, stage: m.stage, file: moduleFiles[i].file }));
 
 		await fs.writeFile(path.join(outDir, 'dump.json'), JSON.stringify(dump, null, 2));
+		if (secondFrame) {
+			// A separate diagnostic, never the source of the official screenshot.
+			const dir = path.join(outDir, 'second-frame');
+			await fs.mkdir(dir);
+			await page.evaluate(() => window.__stepCapturedLoop());
+			await new Promise(resolve => setTimeout(resolve, 100));
+			const second = await page.screenshot({ type: 'png' });
+			const passes = await page.evaluate(n => window.__dump.passes.slice(n), dump.passes.length);
+			if (errors.length || !passes.some(p => p.kind === 'render' && p.cmds.some(c => c.op.startsWith('draw')))) {
+				throw new Error('second frame needs a clean render with draw calls');
+			}
+			await fs.writeFile(path.join(dir, 'frame.png'), second);
+			await fs.writeFile(path.join(dir, 'passes.json'), JSON.stringify(passes, null, 2));
+		}
 
 		console.log(`${example}: wrote ${dump.modules.length} module(s), ` +
 			`${dump.renderPipelines.length} render + ${dump.computePipelines.length} compute pipeline(s), ` +

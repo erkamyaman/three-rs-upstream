@@ -11,9 +11,9 @@
 //! the beauty, graded (AgX, contrast, saturation, gamma) and resolved by
 //! [`traa`] and [`sharpen`].
 //!
-//! **There is no rung.** three lists `webgpu_postprocessing_ssr_denoise` in
-//! `test/e2e/puppeteer.js`'s exception list, so it has no reference
-//! screenshot to grade against. What the port checks instead is the floor
+//! Three skips this page in its browser sweep. The pinned JPEG exists,
+//! but the first-frame comparison is diagnostic (see docs/verification.md).
+//! What the port checks instead is the floor
 //! material, the SSR, denoise, sharpen and grading shaders, against three's
 //! dump in `tests/nodes_display_wgsl.rs`, and the whole chain over frames in
 //! `tests/ssr_denoise_frames.rs`.

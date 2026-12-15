@@ -9,9 +9,9 @@
 //! ([`PassNode::set_context_shadow`], three's `builtinShadowContext`), and
 //! [`traa`] resolves the per-frame ray jitter of the temporal filtering.
 //!
-//! **There is no rung.** three lists `webgpu_postprocessing_sss` in
-//! `test/e2e/puppeteer.js`'s exception list ("Black screen"), so it has no
-//! reference screenshot to grade against. What the port checks instead is
+//! Three skips this page in its browser sweep. The pinned JPEG exists,
+//! but the first-frame comparison is diagnostic (see docs/verification.md).
+//! What the port checks instead is
 //! the SSS quad shader, against three's dump in
 //! `tests/nodes_display_wgsl.rs`, and the effect over several frames in
 //! `tests/sss_frames.rs`.
