@@ -80,7 +80,7 @@ pub struct AnimationAction {
     pub blend_mode: AnimationBlendMode,
 
     /// `_interpolants`. `None` for a track whose `createInterpolant` returns
-    /// `null` (a string track, or a Bezier track, which is not ported).
+    /// `null` (a string track).
     pub(crate) interpolants: Vec<Option<TrackInterpolant>>,
     /// `_interpolantSettings`, shared by every interpolant in Three.
     pub(crate) interpolant_settings: InterpolantSettings,

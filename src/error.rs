@@ -89,6 +89,11 @@ pub enum Error {
         /// The track's name.
         track: String,
     },
+    /// Bézier settings with missing or non-numeric control coordinates.
+    InvalidTangents {
+        /// The track's name.
+        track: String,
+    },
     /// A track type name that no `KeyframeTrack` subclass answers to.
     UnsupportedTrackType {
         /// The type name that was not recognized.
@@ -234,6 +239,9 @@ impl fmt::Display for Error {
             Self::Gltf(error) => write!(f, "THREE.GLTFLoader: {error}"),
             Self::NoKeyframes { track } => {
                 write!(f, "no keyframes in track named {track}")
+            }
+            Self::InvalidTangents { track } => {
+                write!(f, "invalid Bézier tangents in track {track}")
             }
             Self::UnsupportedTrackType { name } => write!(f, "unsupported trackType: {name}"),
             Self::UnsupportedInterpolation { value_type, track } => write!(

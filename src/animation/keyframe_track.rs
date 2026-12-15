@@ -15,8 +15,9 @@ use crate::animation::animation_utils;
 use crate::error::Error;
 use crate::math::interpolant::{Interpolant, InterpolantData};
 use crate::math::interpolants::{
-    cubic_interpolant, discrete_interpolant, linear_interpolant, quaternion_linear_interpolant,
-    CubicInterpolation, DiscreteInterpolation, LinearInterpolation, QuaternionLinearInterpolation,
+    bezier_interpolant, cubic_interpolant, discrete_interpolant, linear_interpolant,
+    quaternion_linear_interpolant, BezierHandles, BezierInterpolation, CubicInterpolation,
+    DiscreteInterpolation, LinearInterpolation, QuaternionLinearInterpolation,
 };
 
 /// `constants.js`' interpolation modes.
@@ -28,9 +29,7 @@ pub enum InterpolationMode {
     Linear,
     /// `InterpolateSmooth` (2302).
     Smooth,
-    /// `InterpolateBezier` (2303). Recognised so that a clip round-trips, but
-    /// `BezierInterpolant` itself is not ported yet: `create_interpolant` on a
-    /// Bezier track returns `None`.
+    /// `InterpolateBezier` (2303). Numeric curves use the track's tangent handles.
     Bezier,
 }
 
@@ -116,8 +115,12 @@ impl TrackValueType {
     pub fn supports(self, interpolation: InterpolationMode) -> bool {
         match interpolation {
             InterpolationMode::Discrete => true,
-            InterpolationMode::Linear => !matches!(self, Self::Bool | Self::String),
-            InterpolationMode::Smooth | InterpolationMode::Bezier => {
+            // QuaternionKeyframeTrack overrides linear interpolation with
+            // SLERP but inherits the component-wise Bézier factory.
+            InterpolationMode::Linear | InterpolationMode::Bezier => {
+                !matches!(self, Self::Bool | Self::String)
+            }
+            InterpolationMode::Smooth => {
                 !matches!(self, Self::Bool | Self::String | Self::Quaternion)
             }
         }
@@ -133,6 +136,8 @@ pub enum TrackInterpolant {
     Discrete(Interpolant<DiscreteInterpolation>),
     /// `InterpolantFactoryMethodLinear`.
     Linear(Interpolant<LinearInterpolation>),
+    /// `InterpolantFactoryMethodBezier`.
+    Bezier(Interpolant<BezierInterpolation>),
     /// `InterpolantFactoryMethodSmooth`.
     Smooth(Interpolant<CubicInterpolation>),
     /// `QuaternionKeyframeTrack`'s `InterpolantFactoryMethodLinear`.
@@ -145,6 +150,7 @@ impl TrackInterpolant {
         match self {
             Self::Discrete(i) => i.evaluate(t),
             Self::Linear(i) => i.evaluate(t),
+            Self::Bezier(i) => i.evaluate(t),
             Self::Smooth(i) => i.evaluate(t),
             Self::QuaternionLinear(i) => i.evaluate(t),
         }
@@ -156,6 +162,7 @@ impl TrackInterpolant {
         match self {
             Self::Discrete(i) => &mut i.data,
             Self::Linear(i) => &mut i.data,
+            Self::Bezier(i) => &mut i.data,
             Self::Smooth(i) => &mut i.data,
             Self::QuaternionLinear(i) => &mut i.data,
         }
@@ -166,6 +173,7 @@ impl TrackInterpolant {
         match self {
             Self::Discrete(i) => i.result_buffer(),
             Self::Linear(i) => i.result_buffer(),
+            Self::Bezier(i) => i.result_buffer(),
             Self::Smooth(i) => i.result_buffer(),
             Self::QuaternionLinear(i) => i.result_buffer(),
         }
@@ -185,6 +193,9 @@ pub struct KeyframeTrack {
     /// `StringKeyframeTrack`'s values — Three's `ValueBufferType = Array` case
     /// that carries no numbers at all.
     pub strings: Vec<String>,
+    /// One incoming/outgoing handle pair per scalar, in the same order as
+    /// `values`. Leave empty to use linear interpolation on a Bézier track.
+    pub bezier_handles: Vec<BezierHandles>,
     value_type: TrackValueType,
     interpolation: InterpolationMode,
 }
@@ -212,6 +223,7 @@ impl KeyframeTrack {
             times,
             values,
             strings: Vec::new(),
+            bezier_handles: Vec::new(),
             value_type,
             interpolation: value_type.default_interpolation(),
         };
@@ -321,9 +333,8 @@ impl KeyframeTrack {
     }
 
     /// `createInterpolant( result )`, i.e. whichever
-    /// `InterpolantFactoryMethod*` `setInterpolation` installed. `None` for a
-    /// Bezier track (`BezierInterpolant` is not ported) and for a `'string'`
-    /// track, which has no numeric samples to interpolate.
+    /// `InterpolantFactoryMethod*` `setInterpolation` installed. A string
+    /// track has no numeric samples and returns `None`.
     pub fn create_interpolant(&self, result: Option<Vec<f64>>) -> Option<TrackInterpolant> {
         if self.value_type == TrackValueType::String {
             return None;
@@ -349,7 +360,13 @@ impl KeyframeTrack {
             InterpolationMode::Smooth => {
                 TrackInterpolant::Smooth(cubic_interpolant(times, values, size, result))
             }
-            InterpolationMode::Bezier => return None,
+            InterpolationMode::Bezier => TrackInterpolant::Bezier(bezier_interpolant(
+                times,
+                values,
+                size,
+                result,
+                self.bezier_handles.clone(),
+            )),
         })
     }
 
@@ -367,21 +384,44 @@ impl KeyframeTrack {
             for time in &mut self.times {
                 *time += time_offset;
             }
+            // Unlike the JS track editor, keep absolute handle times aligned
+            // with their keys when extracting a subclip or shifting a track.
+            for pair in &mut self.bezier_handles {
+                pair.incoming[0] += time_offset;
+                pair.outgoing[0] += time_offset;
+            }
         }
 
         self
     }
 
-    /// `scale( timeScale )`. The `hasTangents` branch is not ported: Bezier
-    /// tangents come with `BezierInterpolant`, which is out of scope here.
+    /// `scale( timeScale )`. Scale key and handle times at full `f64` precision.
+    /// Handle values stay fixed. Clip import applies Three's rounding separately.
     pub fn scale(&mut self, time_scale: f64) -> &mut Self {
         if time_scale != 1.0 {
-            for time in &mut self.times {
-                *time *= time_scale;
-            }
+            self.map_times(|time| time * time_scale);
         }
 
         self
+    }
+
+    fn map_times(&mut self, transform: impl Fn(f64) -> f64) {
+        for time in &mut self.times {
+            *time = transform(*time);
+        }
+        for pair in &mut self.bezier_handles {
+            pair.incoming[0] = transform(pair.incoming[0]);
+            pair.outgoing[0] = transform(pair.outgoing[0]);
+        }
+    }
+
+    /// During clip import Three writes scaled Bézier times back to Float32Array.
+    pub(super) fn scale_from_frames(&mut self, frame_time: f64) {
+        if self.interpolation == InterpolationMode::Bezier && frame_time != 1.0 {
+            self.map_times(|time| f64::from((time * frame_time) as f32));
+        } else {
+            self.scale(frame_time);
+        }
     }
 
     /// `trim( startTime, endTime )`.
@@ -413,6 +453,9 @@ impl KeyframeTrack {
             if self.value_type == TrackValueType::String {
                 self.strings = self.strings[from * stride..to * stride].to_vec();
             } else {
+                if self.bezier_handles.len() == self.values.len() {
+                    self.bezier_handles = self.bezier_handles[from * stride..to * stride].to_vec();
+                }
                 self.values = self.values[from * stride..to * stride].to_vec();
             }
         }
@@ -424,7 +467,14 @@ impl KeyframeTrack {
     /// same boolean and writes nothing.
     #[allow(clippy::needless_range_loop)]
     pub fn validate(&self) -> bool {
-        let mut valid = true;
+        let mut valid = self.bezier_handles.is_empty()
+            || (self.bezier_handles.len() == self.values.len()
+                && self.bezier_handles.iter().all(|pair| {
+                    pair.incoming
+                        .iter()
+                        .chain(&pair.outgoing)
+                        .all(|v| v.is_finite())
+                }));
 
         let value_size = if self.value_type == TrackValueType::String {
             self.strings.len() as f64 / self.times.len() as f64
@@ -446,9 +496,7 @@ impl KeyframeTrack {
 
         let mut prev_time: Option<f64> = None;
 
-        for i in 0..n_keys {
-            let curr_time = self.times[i];
-
+        for &curr_time in &self.times {
             if curr_time.is_nan() {
                 // 'KeyframeTrack: Time is not a valid number.'
                 valid = false;
@@ -477,6 +525,12 @@ impl KeyframeTrack {
 
     /// `optimize()`.
     pub fn optimize(&mut self) -> &mut Self {
+        // Equal values can still bound different curves. Compacting only
+        // values and times would detach each subsequent pair of handles.
+        if !self.bezier_handles.is_empty() {
+            return self;
+        }
+
         // (0,0,0,0,1,1,1,0,0,0,0,0,0,0) --> (0,0,1,1,0,0)
 
         // times or values may be shared with other tracks, so overwriting is unsafe
@@ -589,6 +643,13 @@ impl KeyframeTrack {
             );
         }
 
+        if !self.bezier_handles.is_empty() {
+            json.insert("settings".into(), json!({
+                "inTangents": self.bezier_handles.iter().flat_map(|h| h.incoming).collect::<Vec<_>>(),
+                "outTangents": self.bezier_handles.iter().flat_map(|h| h.outgoing).collect::<Vec<_>>(),
+            }));
+        }
+
         let interpolation = self.get_interpolation();
 
         if interpolation != self.value_type.default_interpolation() {
@@ -681,6 +742,47 @@ impl KeyframeTrack {
             .and_then(Value::as_u64)
             .and_then(|n| InterpolationMode::from_number(n as u32));
 
-        Self::new(value_type, &name, times, values, interpolation)
+        let mut track = Self::new(value_type, &name, times, values, interpolation)?;
+        // Imported Bézier clips store keys in Float32Array. The frame rate
+        // conversion is a second write to that array, rounded by scale_from_frames().
+        if track.interpolation == InterpolationMode::Bezier {
+            for x in track.times.iter_mut().chain(&mut track.values) {
+                *x = f64::from(*x as f32);
+            }
+        }
+        let settings = &json["settings"];
+        if settings.get("inTangents").is_some() && settings.get("outTangents").is_some() {
+            track.bezier_handles = parse_handles(settings, track.values.len())
+                .ok_or(Error::InvalidTangents { track: name })?;
+        }
+        Ok(track)
     }
+}
+
+// KeyframeTrack.settings uses flattened arrays of [time, value] pairs.
+// Check both buffers before evaluating any channel.
+fn parse_handles(settings: &Value, size: usize) -> Option<Vec<BezierHandles>> {
+    // AnimationClip.parse converts both arrays to Float32Array before
+    // applying the frame rate. Preserve that rounding in our f64 buffer.
+    let coordinate = |v: &Value| {
+        let f = v.as_f64()? as f32;
+        f.is_finite().then_some(f64::from(f))
+    };
+    let incoming = settings["inTangents"].as_array()?;
+    let outgoing = settings["outTangents"].as_array()?;
+    if incoming.len() != size.checked_mul(2)? || outgoing.len() != incoming.len() {
+        return None;
+    }
+    incoming
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .zip(outgoing.as_chunks::<2>().0)
+        .map(|(a, b)| {
+            Some(BezierHandles {
+                incoming: [coordinate(&a[0])?, coordinate(&a[1])?],
+                outgoing: [coordinate(&b[0])?, coordinate(&b[1])?],
+            })
+        })
+        .collect()
 }

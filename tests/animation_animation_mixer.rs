@@ -596,3 +596,54 @@ fn take_events_drains_and_update_clears() {
         "the wrap of the earlier update was dropped by the later one"
     );
 }
+
+// Reference values from three.js 5f610f5: AnimationClip.parse(json),
+// then tracks[0].createInterpolant([]).evaluate(t). The channels have
+// different time handles, so sharing one curve parameter is incorrect.
+#[test]
+fn bezier_clip_reaches_the_bound_property() {
+    let clip = AnimationClip::parse(&serde_json::json!({
+        "name": "ease", "fps": 2, "tracks": [{
+            "name": ".position", "type": "vector", "interpolation": 2303,
+            "times": [0,2,6], "values": [0,0,0, 1,2,3, 4,5,6],
+            "settings": {
+                "inTangents": [0,0,0,0,0,0, 0.5,1,1,2,1,0, 5,2,4,6,6,6],
+                "outTangents": [0.5,0.1,1,3,1,0, 3,4,3,1,3,2, 6,4,6,5,6,6]
+            }
+        }]
+    }))
+    .unwrap();
+    assert_eq!(clip.duration, 3.0);
+    let track = &clip.tracks[0];
+    assert_eq!(track.bezier_handles[0].outgoing[0], 0.25);
+    assert_eq!(track.bezier_handles[6].incoming, [2.5, 2.0]);
+    let decoded = AnimationClip::parse(&clip.to_json()).unwrap();
+    assert_eq!(decoded.tracks, clip.tracks);
+
+    let mut sampler = track.create_interpolant(None).unwrap();
+    let half = [0.8024033878671197, 2.125, 0.375];
+    for (time, expected) in [
+        (0.5, half),
+        (1.0, [1., 2., 3.]),
+        (
+            1.5,
+            [2.5209053925735407, 2.5005779519008775, 3.0214435679772196],
+        ),
+        (3.5, [4., 5., 6.]),
+        (0.5, half),
+        (-1.0, [0., 0., 0.]),
+    ] {
+        for (value, want) in sampler.evaluate(time).iter().zip(expected) {
+            assert!((value - want).abs() < 1e-12, "t={time}, {value} != {want}");
+        }
+    }
+    let root = stub_object3d();
+    let mut mixer = AnimationMixer::new(Box::new(root.clone()));
+    let action = mixer.clip_action(&decoded, None, None);
+    mixer.play(action);
+    mixer.update(0.5);
+    let position = root.values("position");
+    for (value, want) in position.iter().zip(half) {
+        assert!((value - want).abs() < 1e-12, "{value} != {want}");
+    }
+}
