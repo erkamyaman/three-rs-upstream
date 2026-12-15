@@ -70,6 +70,18 @@ try {
   assert.match(sampling.stderr, /missing interpolation mode pair/);
   copyFileSync(path.join(source, 'inputs.jsonl'), inputFile);
 
+  // A one-row dispatch at the default limit would exceed WebGPU's X bound.
+  const volume = rows.findIndex(r => r.from?.source === 'inputs' && r.fn === 'computeDispatch'
+    && r.args[0] === 8000000 && r.args[1] === 0 && r.args[2] === 65535);
+  assert.ok(volume >= 0);
+  const invalid = lines.slice();
+  invalid[volume] = JSON.stringify({ ...rows[volume], ok: '125000,1,1' });
+  writeFileSync(file, invalid.join('\n') + '\n');
+  const limit = check();
+  assert.equal(limit.status, 1, limit.stderr);
+  assert.match(limit.stderr, /wrong 200³ dispatch/);
+  copyFileSync(path.join(source, 'bridge/cases.jsonl'), file);
+
   // Even an older receipt without a portable digest must fail a requested pin.
   const mismatch = check({ ...env, THREE_EXPECT_CASES: '0'.repeat(64) });
   assert.equal(mismatch.status, 1);

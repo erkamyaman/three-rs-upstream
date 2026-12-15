@@ -6,10 +6,22 @@ const read = name => readFileSync(path.join(process.argv[2], name), 'utf8');
 const lines = name => read(name).trim().split(/\r?\n/).map(line => JSON.parse(line));
 const original = JSON.parse(read('original.json'));
 const expected = ['seeded', 'uuid', 'randomFloat', 'randomInteger', 'randomSpread',
-  'normalized', 'denormalized', 'lodSweep', 'textureBytes', 'crease', 'sandboxRgba', 'bitonicTrace', 'varyingPair', 'urlBase', 'resolvePath'].sort();
+  'normalized', 'denormalized', 'lodSweep', 'textureBytes', 'crease', 'sandboxRgba', 'bitonicTrace',
+  'varyingPair', 'computeDispatch', 'urlBase', 'resolvePath'].sort();
 const cases = lines('bridge/cases.jsonl');
 const inputs = lines('inputs.jsonl');
-assert.equal(inputs.length, 1065, 'unexpected number of explicit inputs');
+assert.equal(inputs.length, 1185, 'unexpected number of explicit inputs');
+const dispatches = inputs.filter(row => row.fn === 'computeDispatch');
+assert.equal(dispatches.length, 120);
+for (const [shape, lanes] of [64, 64, 64, 105, 256].entries()) {
+  for (const limit of [65535, 131072]) {
+    const row = lanes * limit;
+    const counts = dispatches.filter(({ args }) => args[1] === shape && args[2] === limit)
+      .map(({ args }) => args[0]);
+    assert.deepEqual(counts, [0, 1, lanes - 1, lanes, lanes + 1, row - 1, row, row + 1,
+      2 * row, 2 * row + 1, 8000000, 16777217], 'missing dispatch boundary');
+  }
+}
 const modes = inputs.filter(row => row.fn === 'varyingPair').map(row => row.args);
 assert.deepEqual(modes, Array.from({ length: 25 }, (_, i) => [Math.floor(i / 5), i % 5]),
   'missing interpolation mode pair');
@@ -33,12 +45,16 @@ assert.ok(cases.every(row => Object.hasOwn(row, 'ok')));
 // Generated probes can duplicate explicit calls. Only an input's own
 // provenance proves that its particular line survived recording.
 const pending = new Map(inputs.map((input, index) => [index + 1, input]));
-for (const { fn, args, from } of cases) {
+for (const { fn, args, from, ok } of cases) {
   if (from?.source !== 'inputs') continue;
   assert.equal(path.win32.basename(from.file), 'inputs.jsonl', 'wrong explicit input file');
   const input = pending.get(from.line);
   assert.ok(input, `unknown or duplicate explicit input line ${from.line}`);
   assert.deepEqual({ fn, args }, input, `wrong call at explicit input line ${from.line}`);
+  // The same volume fits in one row on a device with a higher limit.
+  if (fn === 'computeDispatch' && args[0] === 8000000 && args[1] === 0) {
+    assert.equal(ok, args[2] === 65535 ? '65535,2,1' : '125000,1,1', 'wrong 200³ dispatch');
+  }
   pending.delete(from.line);
 }
 assert.equal(pending.size, 0, `missing explicit input lines: ${[...pending.keys()].join(', ')}`);

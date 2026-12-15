@@ -198,3 +198,13 @@ pub fn varying_pair(first: f64, second: f64) -> Result<String, String> {
         .ok_or("missing return declaration")?;
     Ok(params.split_whitespace().collect())
 }
+
+pub fn compute_dispatch(count: f64, shape: f64, limit: f64) -> Result<String, String> {
+    let groups = [[64, 1, 1], [8, 8, 1], [4, 4, 4], [3, 5, 7], [16, 16, 1]];
+    let [x, y, z] = three_rs::nodes::compute_dispatch(
+        word(count) & 0x7fff_ffff,
+        groups[word(shape) as usize % groups.len()],
+        if limit == 131072.0 { 131072 } else { 65535 },
+    );
+    Ok(format!("{x},{y},{z}"))
+}
