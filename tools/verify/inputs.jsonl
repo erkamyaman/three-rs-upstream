@@ -1,0 +1,12 @@
+{"fn":"clamp","args":[{"$num":"-0"},0,0]}
+{"fn":"clamp","args":[0,-1,{"$num":"-0"}]}
+{"fn":"clamp","args":[{"$num":"-0"},0,1]}
+{"fn":"isPowerOfTwo","args":[-2147483648]}
+{"fn":"isPowerOfTwo","args":[-2147483647]}
+{"fn":"isPowerOfTwo","args":[1.5]}
+{"fn":"isPowerOfTwo","args":[4294967296]}
+{"fn":"isPowerOfTwo","args":[9007199254740992]}
+{"fn":"sampleCurve","args":[0.5,0.25,0.1,0.25,1]}
+{"fn":"sampleCurve","args":[0.625,0,1,0,0]}
+{"fn":"sampleCurve","args":[0.125,0.2,2,0.9,-2]}
+{"fn":"sampleCurve","args":[0.5,1,2,0,-0.5]}
