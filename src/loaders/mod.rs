@@ -12,6 +12,7 @@ mod gif;
 mod gltf_loader;
 mod hdr_cube_texture_loader;
 mod hdr_loader;
+mod ies_loader;
 mod ktx2_loader;
 mod loader;
 mod loader_utils;
@@ -38,6 +39,7 @@ pub use font_loader::{Font, FontLoader, TextDirection};
 pub use gltf_loader::{Gltf, GltfImage, GltfLoader, GltfMaterial, GltfPrimitive, GltfTexture};
 pub use hdr_cube_texture_loader::HdrCubeTextureLoader;
 pub use hdr_loader::{HdrData, HdrLoader, HdrTexData};
+pub use ies_loader::IesLoader;
 pub use ktx2_loader::{
     EngineFormat, EngineType, Ktx2Class, Ktx2ColorSpace, Ktx2Loader, Ktx2Support, Ktx2Texture,
 };

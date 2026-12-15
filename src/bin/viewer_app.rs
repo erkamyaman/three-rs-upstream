@@ -57,8 +57,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use three_rs::addons::controls::{
-    Key as OrbitKey, KeyEvent, MouseButton as OrbitButton, OrbitControls, PointerEvent, WheelDelta,
-    WheelEvent,
+    Key as OrbitKey, KeyEvent, MouseButton as OrbitButton, OrbitControls, PointerEvent,
+    PointerType, TransformPointerEvent, WheelDelta, WheelEvent,
 };
 use three_rs::cameras::CameraMut;
 use three_rs::Renderer;
@@ -221,6 +221,8 @@ ShadowContact, webgpu_shadow_contact, "../../examples/webgpu_shadow_contact.rs";
 LightsPhysical, webgpu_lights_physical, "../../examples/webgpu_lights_physical.rs";
 LightsRectarealight, webgpu_lights_rectarealight, "../../examples/webgpu_lights_rectarealight.rs";
 MaterialsEnvmapsBpcem, webgpu_materials_envmaps_bpcem, "../../examples/webgpu_materials_envmaps_bpcem.rs";
+TslComputeAttractorsParticles, webgpu_tsl_compute_attractors_particles, "../../examples/webgpu_tsl_compute_attractors_particles.rs";
+ComputeBirds, webgpu_compute_birds, "../../examples/webgpu_compute_birds.rs";
 LightsProjector, webgpu_lights_projector, "../../examples/webgpu_lights_projector.rs";
 LightsSpotlight, webgpu_lights_spotlight, "../../examples/webgpu_lights_spotlight.rs";
 PostprocessingMasking, webgpu_postprocessing_masking, "../../examples/webgpu_postprocessing_masking.rs";
@@ -308,6 +310,10 @@ LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../example
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
 CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
+LightsDynamic, webgpu_lights_dynamic, "../../examples/webgpu_lights_dynamic.rs";
+LightsIesSpotlight, webgpu_lights_ies_spotlight, "../../examples/webgpu_lights_ies_spotlight.rs";
+ComputeParticlesRain, webgpu_compute_particles_rain, "../../examples/webgpu_compute_particles_rain.rs";
+ComputeParticlesSnow, webgpu_compute_particles_snow, "../../examples/webgpu_compute_particles_snow.rs";
 PostprocessingFog, webgpu_postprocessing_fog, "../../examples/webgpu_postprocessing_fog.rs";
 ParticlesSoft, webgpu_particles_soft, "../../examples/webgpu_particles_soft.rs";
 BackdropWater, webgpu_backdrop_water, "../../examples/webgpu_backdrop_water.rs";
@@ -840,6 +846,21 @@ impl ApplicationHandler for Viewer {
                 let Some(scene) = self.scene.as_mut() else {
                     return;
                 };
+                if let (Example::TslComputeAttractorsParticles(app), MouseButton::Left) =
+                    (&mut *scene, button)
+                {
+                    let transform = TransformPointerEvent {
+                        pointer_type: PointerType::Mouse,
+                        button: 0,
+                        x: self.cursor.0,
+                        y: self.cursor.1,
+                    };
+                    if pressed {
+                        webgpu_tsl_compute_attractors_particles::pointer_down(app, &transform);
+                    } else {
+                        webgpu_tsl_compute_attractors_particles::pointer_up(app, &transform);
+                    }
+                }
                 if let Some((controls, mut camera)) = scene.controls_and_camera() {
                     if pressed {
                         controls.pointer_down(&mut camera, &event);
@@ -862,6 +883,7 @@ impl ApplicationHandler for Viewer {
                         Example::ComputeGeometry(app) => {
                             webgpu_compute_geometry::pointer_move(app, x, y, w, h)
                         }
+                        Example::ComputeBirds(app) => webgpu_compute_birds::pointer_move(app, x, y),
                         Example::ComputeParticles(app) => {
                             webgpu_compute_particles::pointer_move(app, x, y, w, h)
                         }
@@ -873,6 +895,17 @@ impl ApplicationHandler for Viewer {
                         }
                         _ => {}
                     }
+                }
+                if let Example::TslComputeAttractorsParticles(app) = scene {
+                    webgpu_tsl_compute_attractors_particles::pointer_move(
+                        app,
+                        &TransformPointerEvent {
+                            pointer_type: PointerType::Mouse,
+                            button: -1,
+                            x: self.cursor.0,
+                            y: self.cursor.1,
+                        },
+                    );
                 }
                 if let Some((controls, mut camera)) = scene.controls_and_camera() {
                     controls.pointer_move(&mut camera, &event);

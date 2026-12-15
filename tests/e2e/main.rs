@@ -455,12 +455,21 @@ mod webgpu_backdrop_water;
 #[path = "../../examples/webgpu_centroid_sampling.rs"]
 #[allow(dead_code)]
 mod webgpu_centroid_sampling;
+#[path = "../../examples/webgpu_compute_birds.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_birds;
 #[path = "../../examples/webgpu_compute_geometry.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_geometry;
 #[path = "../../examples/webgpu_compute_particles.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_particles;
+#[path = "../../examples/webgpu_compute_particles_rain.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_particles_rain;
+#[path = "../../examples/webgpu_compute_particles_snow.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_particles_snow;
 #[path = "../../examples/webgpu_compute_points.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_points;
@@ -479,6 +488,12 @@ mod webgpu_compute_texture_pingpong;
 #[path = "../../examples/webgpu_instance_points.rs"]
 #[allow(dead_code)]
 mod webgpu_instance_points;
+#[path = "../../examples/webgpu_lights_dynamic.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_dynamic;
+#[path = "../../examples/webgpu_lights_ies_spotlight.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_ies_spotlight;
 #[path = "../../examples/webgpu_lights_physical.rs"]
 #[allow(dead_code)]
 mod webgpu_lights_physical;
@@ -554,6 +569,9 @@ mod webgpu_skinning_points;
 #[path = "../../examples/webgpu_storage_buffer.rs"]
 #[allow(dead_code)]
 mod webgpu_storage_buffer;
+#[path = "../../examples/webgpu_tsl_compute_attractors_particles.rs"]
+#[allow(dead_code)]
+mod webgpu_tsl_compute_attractors_particles;
 #[path = "../../examples/webgpu_tsl_galaxy.rs"]
 #[allow(dead_code)]
 mod webgpu_tsl_galaxy;
@@ -5904,7 +5922,7 @@ fn rect_area_light_rotation_and_emission_affect_the_floor() {
 }
 
 #[test]
-#[ignore = "On M4 the JPEG differs from Rust by 2622 pixels and from Three by 2698. Compare directly with tools/metal-parity.mjs"]
+#[ignore = "On M4 the JPEG differs from Rust by 2703 pixels and from Three by 2698. Compare directly with tools/metal-parity.mjs"]
 fn webgpu_materials_envmaps_bpcem() {
     use webgpu_materials_envmaps_bpcem::{animate, init};
     let name = "webgpu_materials_envmaps_bpcem";
@@ -5956,6 +5974,207 @@ fn box_projected_probe_switches_without_recapturing() {
     assert!(
         projected != rough,
         "PMREM levels did not respond to roughness"
+    );
+}
+
+#[test]
+fn webgpu_compute_particles_snow() {
+    let name = "webgpu_compute_particles_snow";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_compute_particles_snow::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_compute_particles_snow::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(
+        name,
+        &mut app,
+        webgpu_compute_particles_snow::animate,
+        |app| app.renderer.device(),
+    );
+}
+
+#[test]
+#[ignore = "On M4 the JPEG differs from Rust by 508 pixels and from Three by 508. Compare directly with tools/metal-parity.mjs"]
+fn webgpu_compute_birds() {
+    use webgpu_compute_birds::{animate, init};
+    let name = "webgpu_compute_birds";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn webgpu_compute_particles_rain() {
+    let name = "webgpu_compute_particles_rain";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_compute_particles_rain::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_compute_particles_rain::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(
+        name,
+        &mut app,
+        webgpu_compute_particles_rain::animate,
+        |app| app.renderer.device(),
+    );
+}
+
+#[test]
+fn webgpu_lights_ies_spotlight() {
+    use webgpu_lights_ies_spotlight::{animate, init};
+    let name = "webgpu_lights_ies_spotlight";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn ies_spotlight_changes_with_target_and_profile() {
+    use webgpu_lights_ies_spotlight::{animate, init, set_helper_visible};
+    let _gpu = gpu();
+    let mut app = init();
+    animate(&mut app);
+    let (_, _, first) = app.renderer.read_canvas_pixels().unwrap();
+    three_rs::testing::pin_time(Some(500.));
+    animate(&mut app);
+    let (_, _, moved) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(
+        first != moved,
+        "target changes must move the projected beams"
+    );
+    // Keep the lamp colors, transforms, shadows and geometry fixed. Exchange
+    // the circular and asymmetric profiles, leaving ordinary spot data intact.
+    {
+        let mut a = app.lights[0].borrow_mut();
+        let mut b = app.lights[1].borrow_mut();
+        std::mem::swap(
+            &mut a.light_mut().unwrap().projection,
+            &mut b.light_mut().unwrap().projection,
+        );
+    }
+    animate(&mut app);
+    let (_, _, swapped) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(
+        swapped != moved,
+        "changing only IES data must affect the image"
+    );
+    set_helper_visible(&mut app, true);
+    animate(&mut app);
+    three_rs::testing::pin_time(Some(0.));
+    let (_, _, helpers) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(helpers != swapped, "spotlight helpers must be visible");
+}
+
+#[test]
+fn webgpu_lights_dynamic() {
+    use webgpu_lights_dynamic::{animate, init};
+    let name = "webgpu_lights_dynamic";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+#[ignore = "M4: both Rust and Three differ from the JPEG by 2093 pixels. Compare directly with tools/metal-parity.mjs"]
+fn webgpu_tsl_compute_attractors_particles() {
+    let name = "webgpu_tsl_compute_attractors_particles";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_tsl_compute_attractors_particles::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_tsl_compute_attractors_particles::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(
+        name,
+        &mut app,
+        webgpu_tsl_compute_attractors_particles::animate,
+        |app| app.renderer.device(),
     );
 }
 
@@ -9014,6 +9233,12 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_postprocessing_fog);
     rung!(webgpu_lights_rectarealight);
     rung!(webgpu_materials_envmaps_bpcem);
+    rung!(webgpu_compute_particles_snow);
+    rung!(webgpu_compute_particles_rain);
+    rung!(webgpu_lights_ies_spotlight);
+    rung!(webgpu_lights_dynamic);
+    rung!(webgpu_compute_birds);
+    rung!(webgpu_tsl_compute_attractors_particles);
     rung!(webgpu_shadowmap);
     rung!(webgpu_shadowmap_vsm);
     rung!(webgpu_shadowmap_pointlight);

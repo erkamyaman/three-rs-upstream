@@ -62,7 +62,11 @@ pub fn init() -> App {
     let cube_camera = CubeCamera::new(1., 1000., target);
     let textures = three_rs::testing::three_js_dir().join("examples/textures");
     let loader = TextureLoader::new();
-    let rough_map = loader.load(textures.join("lava/lavatile.jpg")).unwrap();
+    // Chrome applies the JPEG's embedded Adobe RGB profile before the
+    // texture reaches WebGPU. The resulting red byte drives roughness.
+    let rough_map = loader
+        .load_adobe_rgb_jpeg(textures.join("lava/lavatile.jpg"))
+        .unwrap();
     rough_map.set_wrapping(Wrapping::Repeat, Wrapping::Repeat);
     rough_map.set_repeat(2., 1.);
     let (amount, roughness) = uniform_settable(Type::F32, vec![0.25]);
