@@ -14,11 +14,11 @@ and the graded and ignored pages against the native test names.
 
 | Category | Pages | Meaning |
 | --- | ---: | --- |
-| Graded | 143 | In the default image tests. A particular device can still fail. |
-| Ignored | 39 | An opt-in reference comparison exists. |
+| Graded | 145 | In the default image tests. A particular device can still fail. |
+| Ignored | 41 | An opt-in reference comparison exists. |
 | Excluded | 16 | The page needs a different test, for example XR or a benchmark. |
 | Ungraded | 4 | A matching Rust example exists without a reference test. |
-| Missing | 29 | No Rust example file of that name. Individual APIs may already work. |
+| Missing | 25 | No Rust example file of that name. Individual APIs may already work. |
 
 ### What the four ungraded scenes show
 

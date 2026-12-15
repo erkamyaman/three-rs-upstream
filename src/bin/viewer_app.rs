@@ -236,6 +236,8 @@ VolumeLighting, webgpu_volume_lighting, "../../examples/webgpu_volume_lighting.r
 VolumeLightingRectarea, webgpu_volume_lighting_rectarea, "../../examples/webgpu_volume_lighting_rectarea.rs";
 VolumeLightingTraa, webgpu_volume_lighting_traa, "../../examples/webgpu_volume_lighting_traa.rs";
 Hdr, webgpu_hdr, "../../examples/webgpu_hdr.rs";
+SkinningInstancingIndividual, webgpu_skinning_instancing_individual, "../../examples/webgpu_skinning_instancing_individual.rs";
+VolumeFire, webgpu_volume_fire, "../../examples/webgpu_volume_fire.rs";
 LightsProjector, webgpu_lights_projector, "../../examples/webgpu_lights_projector.rs";
 LightsSpotlight, webgpu_lights_spotlight, "../../examples/webgpu_lights_spotlight.rs";
 PostprocessingMasking, webgpu_postprocessing_masking, "../../examples/webgpu_postprocessing_masking.rs";
@@ -323,6 +325,8 @@ LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../example
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
 CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
+AnimationRetargeting, webgpu_animation_retargeting, "../../examples/webgpu_animation_retargeting.rs";
+GeneratorBuilding, webgpu_generator_building, "../../examples/webgpu_generator_building.rs";
 SkinningInstancing, webgpu_skinning_instancing, "../../examples/webgpu_skinning_instancing.rs";
 CubemapDynamic, webgpu_cubemap_dynamic, "../../examples/webgpu_cubemap_dynamic.rs";
 CustomFogScattering, webgpu_custom_fog_scattering, "../../examples/webgpu_custom_fog_scattering.rs";
@@ -857,6 +861,15 @@ impl ApplicationHandler for Viewer {
                             webgpu_hdr::toggle_highlights(app);
                         }
                     }
+                    Key::Character("h" | "H")
+                        if !event.repeat
+                            && matches!(self.scene, Some(Example::AnimationRetargeting(_))) =>
+                    {
+                        if let Some(Example::AnimationRetargeting(app)) = self.scene.as_mut() {
+                            let mut helpers = app.helpers.borrow_mut();
+                            helpers.visible = !helpers.visible;
+                        }
+                    }
                     Key::Named(NamedKey::Escape) => event_loop.exit(),
                     Key::Character("[") => self.switch(Direction::Previous),
                     Key::Character("]") => self.switch(Direction::Next),
@@ -909,6 +922,13 @@ impl ApplicationHandler for Viewer {
                                 .pointer_down(event.button, event.client_x, event.client_y);
                         } else {
                             app.controls.pointer_up(event.button);
+                        }
+                    }
+                    Example::VolumeFire(app) if button == MouseButton::Left => {
+                        if pressed {
+                            webgpu_volume_fire::pointer_down(app, self.cursor.0, self.cursor.1);
+                        } else {
+                            webgpu_volume_fire::pointer_up(app);
                         }
                     }
                     Example::ComputeWater(app) if button == MouseButton::Left => {
@@ -996,6 +1016,9 @@ impl ApplicationHandler for Viewer {
                         }
                         _ => {}
                     }
+                }
+                if let Example::VolumeFire(app) = scene {
+                    webgpu_volume_fire::pointer_move(app, self.cursor.0, self.cursor.1);
                 }
                 if let Example::TslComputeAttractorsParticles(app) = scene {
                     webgpu_tsl_compute_attractors_particles::pointer_move(

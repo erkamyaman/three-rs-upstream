@@ -7,10 +7,10 @@
 //! `mixer.clipAction( clip, root ).play(); mixer.update( 0 )` writes into
 //! `position` / `quaternion` / `scale` / `morphTargetInfluences`.
 //!
-//! Only those four paths are implemented, because they are all glTF emits
-//! (`GLTFLoader`'s `PATH_PROPERTIES`). Everything else is an explicit TODO in
+//! These paths can also target a skeleton bone by name or index via
+//! `.bones[...]`. Everything else is an explicit TODO in
 //! [`SceneResolver::resolve`]: three.js also binds `material.*` (via
-//! `objectName = 'material'`), `bones[ n ]`, `.morphTargetInfluences[ name ]`
+//! `objectName = 'material'`), `.morphTargetInfluences[ name ]`
 //! by morph-target name, and any `fromArray`-able property by index.
 
 use std::cell::RefCell;
@@ -201,12 +201,34 @@ impl TargetResolver for SceneResolver {
     fn resolve(&mut self, parsed: &ParsedTrackName) -> Option<Box<dyn BindingTarget>> {
         let node = self.find_node(parsed.node_name.as_deref())?;
 
-        // TODO: `objectName` — Three's `material`, `materials`, `bones` and
-        // `map` cases, which re-target `targetObject` before the property
-        // lookup. glTF emits none of them.
-        if parsed.object_name.is_some() {
-            return None;
-        }
+        let node = match parsed.object_name.as_deref() {
+            None => node,
+            Some("bones") => {
+                // A skinned mesh's bones are often siblings of the mesh.
+                // Resolve a name first, even if it looks like an index.
+                let index = parsed.object_index.as_deref()?;
+                let skeleton = node
+                    .borrow()
+                    .payload
+                    .skinned_mesh()
+                    .and_then(|skin| skin.skeleton.clone())
+                    .or_else(|| {
+                        ObjectRef::ptr_eq(&node, &self.root)
+                            .then(|| self.skeleton.clone())
+                            .flatten()
+                    })?;
+                let skeleton = skeleton.borrow();
+                skeleton.get_bone_by_name(index).or_else(|| {
+                    let number = index.parse::<usize>().ok()?;
+                    if number.to_string() != index {
+                        return None;
+                    }
+                    skeleton.bones.get(number).cloned()
+                })?
+            }
+            // TODO: `material`, `materials` and `map`.
+            Some(_) => return None,
+        };
 
         // TODO: `propertyIndex` — `.position[x]`, and
         // `.morphTargetInfluences[ <morph target name> ]`, which Three resolves
