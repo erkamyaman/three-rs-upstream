@@ -26,6 +26,7 @@
   ],
   "webgpu_compute_particles": [],
   "webgpu_compute_points": [],
+  "webgpu_compute_sort_bitonic": [],
   "webgpu_compute_texture": [],
   "webgpu_cubemap_adjustments": [
     "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.bin",

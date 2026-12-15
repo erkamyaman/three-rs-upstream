@@ -15,10 +15,10 @@ and the graded and ignored pages against the native test names.
 | Category | Pages | Meaning |
 | --- | ---: | --- |
 | Graded | 119 | In the default image tests. A particular device can still fail. |
-| Ignored | 19 | An opt-in reference comparison exists. |
+| Ignored | 20 | An opt-in reference comparison exists. |
 | Excluded | 16 | The page needs a different test, for example XR or a benchmark. |
 | Ungraded | 4 | A matching Rust example exists without a reference test. |
-| Missing | 73 | No Rust example file of that name. Individual APIs may already work. |
+| Missing | 72 | No Rust example file of that name. Individual APIs may already work. |
 
 ### What the four ungraded scenes show
 
@@ -90,12 +90,18 @@ tools/verify/native/run.sh
 
 This adapter reads the pinned sources from Git. It records calls before
 building the native bridge against the full crate. A local Rust Anything
-6.1.0 build with portable receipt checks matched 4,979 calls across 13
-probes on the M4, including 920 explicit
+6.1.0 build matched 5,437 calls across 14
+probes on the M4, including 1,040 explicit
 inputs. The earlier 4,812 calls use a separate recording. Keep both reports
 when comparing revisions. A Rust edit during a build can invalidate a
 replay. Rebuild the bridge after the edit and retain the original digest.
 
+- The bitonic probe records calls to the renderer made by Three's own
+  `BitonicSort`. The 120 explicit pairs span 2 to 32,768 keys and 1 to 128
+  requested lanes. The trace checks pass order, source buffers, counts and
+  final alignment. The GPU tests below check the results. The package
+  resolves `three/tsl` through its exports, so V8 observes two build files
+  outside the static import walk. The pinned archive includes both.
 - The sandbox probe turns an sRGB hex color into the four bytes a data
   texture receives. It checks every component value and four solid colors.
 - Random probes feed both sides the same seeded draws. UUID checks compare
@@ -118,7 +124,7 @@ with the directory printed by the script. The controls use temporary copies.
 When using a Rust Anything build that supports `contract --expect-cases`,
 set `THREE_EXPECT_CASES` to the reviewed 64-character lowercase portable
 digest. For this recording the value was
-`bebb8210e233d50b3487fdd80aff0c672dff209d937e5769e6396f42aea088e4`.
+`2846d26013c33ec63e102561b49ce593a37aeb3f4622d5491c40fd4d0321d615`.
 An empty or malformed pin fails before recording. Leave the variable
 unset for 6.1.0. In both modes the full digest stays mandatory.
 
@@ -415,3 +421,43 @@ The tornado passed on the M4 with 38 pixels above threshold against the
 JPEG. The live JS and Rust frames matched at grading resolution even with
 zero tolerance. The motion test advances time, freezes the effect and
 changes the shape while time is stopped.
+
+## GPU bitonic sort
+
+The left grid sorts 16,384 unsigned keys in 36 steps by doing some work
+in shared memory. The right grid does all 105 comparison rounds in global
+memory. Watch both with `cargo run --bin viewer -- compute_sort_bitonic`.
+The native example exposes the highlight uniform and omits the page's
+HTML controls and timing labels.
+
+```sh
+cargo test --locked --test renderer_bitonic_sort --test renderer_bitonic_demo
+node tools/metal-parity.mjs webgpu_compute_sort_bitonic
+```
+
+The tests fingerprint the two independent shuffles, read the keys back
+from the GPU and check both first passes, all 16,384 sorted values on
+each side, the one-second hold, the reset and the next pass. A separate
+test includes duplicate keys and the full unsigned range. The GPU status
+buffer is checked between merging steps and after final alignment.
+
+Three's own browser tests skip this page. On an M4 with Chrome 159 the
+regular comparison above exited 1. With both timers running, Three missed
+378 of the 100,000 reference pixels. Rust rendered its first step and
+missed 16,758. The two frames differed at 16,574 pixels. Both loops use
+wall-clock timeouts that can advance before the screenshot, even when
+the animation clock is pinned.
+
+The same command saves a separate diagnostic in `first-step/`. A copy
+of the pinned HTML runs both initial steps and removes just the four
+timer reschedules. The capture must contain seven compute dispatches.
+The scaled frames matched at zero RGB tolerance in this comparison.
+Rendering into a separate target per canvas matters here. Offsetting
+the right viewport before drawing moved two columns to adjacent UV cells,
+leaving 127 differing pixels. The first-step result stays separate from
+the regular capture and cannot change the grade.
+
+The Rust Anything trace checks the order of calls made by the JavaScript
+sort to its renderer. Removing the alignment call in a copy of input 929
+made both the full contract and the portable case checks reject the copy.
+The GPU readbacks above check what the dispatched code actually did.

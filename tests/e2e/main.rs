@@ -458,6 +458,9 @@ mod webgpu_compute_particles;
 #[path = "../../examples/webgpu_compute_points.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_points;
+#[path = "../../examples/webgpu_compute_sort_bitonic.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_sort_bitonic;
 #[path = "../../examples/webgpu_compute_texture.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_texture;
@@ -6833,6 +6836,35 @@ fn webgpu_compute_particles() {
     steady_frame(name, &mut app, webgpu_compute_particles::animate, |app| {
         app.renderer.device()
     });
+}
+
+#[test]
+#[ignore = "the page advances on two wall-clock timers. See docs/verification.md and tests/renderer_bitonic_demo.rs"]
+fn webgpu_compute_sort_bitonic() {
+    let name = "webgpu_compute_sort_bitonic";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_compute_sort_bitonic::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_compute_sort_bitonic::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(
+        name,
+        &mut app,
+        webgpu_compute_sort_bitonic::animate,
+        |app| app.renderer.device(),
+    );
 }
 
 #[test]
