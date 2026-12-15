@@ -211,6 +211,7 @@ MaterialsDisplacementmap, webgpu_materials_displacementmap, "../../examples/webg
 MaterialsLightmap, webgpu_materials_lightmap, "../../examples/webgpu_materials_lightmap.rs";
 Rtt, webgpu_rtt, "../../examples/webgpu_rtt.rs";
 LightsPhong, webgpu_lights_phong, "../../examples/webgpu_lights_phong.rs";
+LightsPointlights, webgpu_lights_pointlights, "../../examples/webgpu_lights_pointlights.rs";
 Morphtargets, webgpu_morphtargets, "../../examples/webgpu_morphtargets.rs";
 MorphtargetsFace, webgpu_morphtargets_face, "../../examples/webgpu_morphtargets_face.rs";
 Shadowmap, webgpu_shadowmap, "../../examples/webgpu_shadowmap.rs";
@@ -225,6 +226,8 @@ PostprocessingSsaa, webgpu_postprocessing_ssaa, "../../examples/webgpu_postproce
 PmremCubemap, webgpu_pmrem_cubemap, "../../examples/webgpu_pmrem_cubemap.rs";
 PostprocessingBloomSelective, webgpu_postprocessing_bloom_selective, "../../examples/webgpu_postprocessing_bloom_selective.rs";
 ComputePoints, webgpu_compute_points, "../../examples/webgpu_compute_points.rs";
+ComputeGeometry, webgpu_compute_geometry, "../../examples/webgpu_compute_geometry.rs";
+ComputeParticles, webgpu_compute_particles, "../../examples/webgpu_compute_particles.rs";
 LinesFat, webgpu_lines_fat, "../../examples/webgpu_lines_fat.rs";
 LinesFatRaycasting, webgpu_lines_fat_raycasting, "../../examples/webgpu_lines_fat_raycasting.rs";
 LinesFatWireframe, webgpu_lines_fat_wireframe, "../../examples/webgpu_lines_fat_wireframe.rs";
@@ -291,6 +294,7 @@ TexturesPartialupdate, webgpu_textures_partialupdate, "../../examples/webgpu_tex
 Layers, webgpu_layers, "../../examples/webgpu_layers.rs";
 LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../examples/webgpu_loader_gltf_diffuse_roughness.rs";
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
+CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
 TslHalftone, webgpu_tsl_halftone, "../../examples/webgpu_tsl_halftone.rs";
 TslEarth, webgpu_tsl_earth, "../../examples/webgpu_tsl_earth.rs";
@@ -298,11 +302,13 @@ Lightprobe, webgpu_lightprobe, "../../examples/webgpu_lightprobe.rs";
 LightprobeCubecamera, webgpu_lightprobe_cubecamera, "../../examples/webgpu_lightprobe_cubecamera.rs", await;
 Sky, webgpu_sky, "../../examples/webgpu_sky.rs";
 Backdrop, webgpu_backdrop, "../../examples/webgpu_backdrop.rs";
+BackdropArea, webgpu_backdrop_area, "../../examples/webgpu_backdrop_area.rs";
 PostprocessingMotionBlur, webgpu_postprocessing_motion_blur, "../../examples/webgpu_postprocessing_motion_blur.rs";
 Portal, webgpu_portal, "../../examples/webgpu_portal.rs";
 PostprocessingTraa, webgpu_postprocessing_traa, "../../examples/webgpu_postprocessing_traa.rs";
 DisplayStereo, webgpu_display_stereo, "../../examples/webgpu_display_stereo.rs";
 Ocean, webgpu_ocean, "../../examples/webgpu_ocean.rs";
+Sandbox, webgpu_sandbox, "../../examples/webgpu_sandbox.rs";
 Water, webgpu_water, "../../examples/webgpu_water.rs";
 PostprocessingAo, webgpu_postprocessing_ao, "../../examples/webgpu_postprocessing_ao.rs";
 PostprocessingGodrays, webgpu_postprocessing_godrays, "../../examples/webgpu_postprocessing_godrays.rs";
@@ -843,6 +849,25 @@ impl ApplicationHandler for Viewer {
                 let Some(scene) = self.scene.as_mut() else {
                     return;
                 };
+                if let (None, Some(gpu)) = (self.dragging, &self.gpu) {
+                    let (x, y) = self.cursor;
+                    let (w, h) = (f64::from(gpu.size.0), f64::from(gpu.size.1));
+                    match scene {
+                        Example::ComputeGeometry(app) => {
+                            webgpu_compute_geometry::pointer_move(app, x, y, w, h)
+                        }
+                        Example::ComputeParticles(app) => {
+                            webgpu_compute_particles::pointer_move(app, x, y, w, h)
+                        }
+                        Example::LinesFatRaycasting(app) => {
+                            webgpu_lines_fat_raycasting::pointer_move(app, x, y, w, h)
+                        }
+                        Example::PostprocessingOutline(app) => {
+                            webgpu_postprocessing_outline::pointer_move(app, x, y, w, h)
+                        }
+                        _ => {}
+                    }
+                }
                 if let Some((controls, mut camera)) = scene.controls_and_camera() {
                     controls.pointer_move(&mut camera, &event);
                 }

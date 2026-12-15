@@ -106,9 +106,15 @@ mod webgpu_postprocessing_radial_blur;
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_materials;
 
+#[path = "webgpu_postprocessing_ao.rs"]
+#[allow(dead_code)]
+mod webgpu_postprocessing_ao;
 #[path = "webgpu_postprocessing_ssaa.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_postprocessing_ssaa;
+#[path = "webgpu_postprocessing_sss.rs"]
+#[allow(dead_code)]
+mod webgpu_postprocessing_sss;
 
 #[path = "webgpu_pmrem_cubemap.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -118,6 +124,9 @@ mod webgpu_pmrem_cubemap;
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_postprocessing_bloom_selective;
 
+#[path = "webgpu_compute_geometry.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_geometry;
 #[path = "webgpu_compute_points.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_compute_points;
@@ -346,12 +355,18 @@ mod webgpu_loader_gltf_diffuse_roughness;
 #[path = "webgpu_backdrop.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_backdrop;
+#[path = "webgpu_backdrop_area.rs"]
+#[allow(dead_code)]
+mod webgpu_backdrop_area;
 #[path = "webgpu_clipping.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_clipping;
 #[path = "webgpu_clipping_stencil.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_clipping_stencil;
+#[path = "webgpu_cubemap_adjustments.rs"]
+#[allow(dead_code)]
+mod webgpu_cubemap_adjustments;
 #[path = "webgpu_cubemap_mix.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_cubemap_mix;
@@ -394,6 +409,9 @@ mod webgpu_postprocessing_outline;
 #[path = "webgpu_postprocessing_ssr.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_postprocessing_ssr;
+#[path = "webgpu_sandbox.rs"]
+#[allow(dead_code)]
+mod webgpu_sandbox;
 #[path = "webgpu_sky.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_sky;
@@ -697,6 +715,23 @@ const GRADED: &[(&str, fn())] = &[
     }),
     ("webgpu_mrt_mask", || drop(webgpu_mrt_mask::init())),
     ("webgpu_water", || drop(webgpu_water::init())),
+    ("webgpu_postprocessing_ao", || {
+        drop(webgpu_postprocessing_ao::init())
+    }),
+    ("webgpu_postprocessing_sss", || {
+        drop(webgpu_postprocessing_sss::init())
+    }),
+    ("webgpu_sandbox", || drop(webgpu_sandbox::init())),
+    (
+        "webgpu_backdrop_area",
+        || drop(webgpu_backdrop_area::init()),
+    ),
+    ("webgpu_cubemap_adjustments", || {
+        drop(webgpu_cubemap_adjustments::init())
+    }),
+    ("webgpu_compute_geometry", || {
+        drop(webgpu_compute_geometry::init())
+    }),
 ];
 
 /// Where the committed manifests live, one `<example>.json` each.

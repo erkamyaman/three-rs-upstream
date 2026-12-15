@@ -1,13 +1,11 @@
 # webgpu_postprocessing_ao
 
-Branch `gtao-denoise`.
+The native test grades the first frame against the pinned JPEG. On an
+Apple M4, both JavaScript and Rust missed 29 pixels out of 100,000.
+The [timing and browser checks](verification.md#six-graded-scenes-and-two-controls)
+also compare live frames. The original Three browser suite skips this page.
 
-**Not graded, and it cannot be.** three lists `webgpu_postprocessing_ao` in
-its own e2e exception list (`test/e2e/puppeteer.js`, under "Black screen"),
-with `webgpu_postprocessing_traa`, whose note explains why a port is not
-graded against a reference upstream does not grade itself against.
-
-## What is checked instead
+## Additional checks
 
 - **The shader.** The `GTAO` quad material, compared with three's dump of
   this page: `gtao_matches_three` checks the fragment body and its bindings
@@ -39,6 +37,4 @@ The page's GUI, its transparent-mesh toggle and `scene.environmentIntensity`
 (folded into the environment node as a factor of 0.3) are in the example's
 module docs.
 
-The page is not in the browser shell. The shell builds only the README's
-graded examples, and the web gate grades every one it builds (see
-`web/README.md`, "Adding an example").
+The browser shell loads `web/manifests/webgpu_postprocessing_ao.json`.
