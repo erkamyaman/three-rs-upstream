@@ -56,7 +56,7 @@ use crate::lights::{
 };
 use crate::materials::phong::{LightDesc, ShadowMap};
 use crate::materials::{self, MeshBasicNodeMaterial, MrtContext, SetupContext, Side, ToneMapping};
-use crate::math::{Color, Matrix4, Vector2, Vector4};
+use crate::math::{Color, Matrix4, Vector2, Vector3, Vector4};
 use crate::nodes::builder::VertexBufferSource;
 use crate::nodes::node::{BufferSource, TextureSource};
 use crate::nodes::tsl::FogNode;
@@ -2167,6 +2167,7 @@ impl Renderer {
                     object.cast_shadow && light.shadow.is_some(),
                     light.projection.clone(),
                     light.color_node.clone(),
+                    light.area.as_ref().map(|area| area.ltc.clone()),
                 )
             })
             .collect();
@@ -2417,9 +2418,10 @@ impl Renderer {
             // wins, and `scene.environmentNode` is the fallback.
             // `getEnvironmentNode( scene )` is `scene.environmentNode` when set
             // and the node made from `scene.environment` otherwise.
-            let scene_environment = match material.pmrem_env {
-                Some(_) => None,
-                None => scene
+            let scene_environment = if material.pmrem_env.is_some() || material.env_node.is_some() {
+                None
+            } else {
+                scene
                     .environment_node
                     .clone()
                     .map(materials::environment::Environment::Node)
@@ -2428,7 +2430,7 @@ impl Renderer {
                             .environment
                             .clone()
                             .map(materials::environment::Environment::Pmrem)
-                    }),
+                    })
             };
 
             // `material.side = BackSide` / `= FrontSide` around each of the
@@ -2538,7 +2540,7 @@ impl Renderer {
                     lights: light_descs
                         .iter()
                         .enumerate()
-                        .map(|(index, (kind, casts, projection, color))| {
+                        .map(|(index, (kind, casts, projection, color, ltc))| {
                             LightDesc {
                                 index,
                                 kind: *kind,
@@ -2560,7 +2562,11 @@ impl Renderer {
                                         _ => map,
                                     }),
                             }
-                            .with_light_nodes(projection.as_ref(), color.as_ref())
+                            .with_light_nodes(
+                                projection.as_ref(),
+                                color.as_ref(),
+                                ltc.as_ref(),
+                            )
                         })
                         .collect(),
                     morph: morph.clone(),
@@ -5337,7 +5343,10 @@ impl Renderer {
         // `builder.renderer.currentSamples > 0` (the target's samples) with
         // `material.alphaToCoverage`: `shapeCircle()` reads it at build time,
         // so it keys the build. A material edit bumps the version anyway.
-        let alpha_to_coverage_samples = item.material.alpha_to_coverage && sample_count > 1;
+        // viewportDepthTexture() binds a different WGSL texture type under
+        // MSAA, even for materials without alpha-to-coverage.
+        let viewport_multisampled = sample_count > 1;
+        let alpha_to_coverage_samples = item.material.alpha_to_coverage && viewport_multisampled;
         // The maps' filters and wrap modes: `getMaterialCacheKey()`'s
         // `isWebGPUBackend` clause, read off the textures every draw so a
         // change after the first draw rebuilds (issue #276).
@@ -5346,6 +5355,7 @@ impl Renderer {
             &item.setup,
             &item.fog,
             output_components,
+            viewport_multisampled,
             alpha_to_coverage_samples,
             item.material.texture_sampler_key(),
         ));
@@ -5386,6 +5396,7 @@ impl Renderer {
 
         let _samples = crate::nodes::builder::push_context(|cx| {
             cx.alpha_to_coverage_samples = alpha_to_coverage_samples;
+            cx.viewport_multisampled = viewport_multisampled;
         });
         // `NodeMaterial.setup()` → `NodeBuilder.build()`: the WGSL and the
         // bindings the material declares.
@@ -6077,7 +6088,8 @@ impl Renderer {
                     .gpu
                     .clone()
                     .expect("three-rs: the depth texture has not been rendered into yet");
-                (depth.id(), gpu, None)
+                let dimension = (depth.layers() > 1).then_some(wgpu::TextureViewDimension::D2Array);
+                (depth.id(), gpu, dimension)
             }
             TextureSource::DataArray(data) => {
                 assert_eq!(kind, TextureKind::Float2DArray);
@@ -8110,9 +8122,14 @@ impl Renderer {
             ),
             (None, None) => (None, None),
         };
-        let depth = depth_texture
-            .as_ref()
-            .map(|texture| texture.create_view(&Default::default()));
+        let depth = depth_texture.as_ref().map(|texture| {
+            texture.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(wgpu::TextureViewDimension::D2),
+                base_array_layer: inner.depth_layer,
+                array_layer_count: Some(1),
+                ..Default::default()
+            })
+        });
 
         PassTarget {
             color,
@@ -8420,7 +8437,7 @@ impl Renderer {
                     size: wgpu::Extent3d {
                         width,
                         height,
-                        depth_or_array_layers: 1,
+                        depth_or_array_layers: depth.layers,
                     },
                     mip_level_count: 1,
                     sample_count,
@@ -8779,6 +8796,22 @@ fn gather_light_state(
     shadow_map_enabled: bool,
 ) -> LightState {
     let world_position = LightObject::world_position(&object.matrix_world);
+    // RectAreaLightNode.update() uses the rotation of view × world only.
+    // Parent scale must not change the area or brightness of the emitter.
+    let mut half_axes = [Vector3::default(); 2];
+    if let Some(area) = object.light().and_then(|light| light.area.as_ref()) {
+        let mut view = Matrix4::identity();
+        view.multiply_matrices(camera_view, &object.matrix_world);
+        let mut rotation = Matrix4::identity();
+        rotation.extract_rotation(&view);
+        half_axes = [
+            Vector3::new(area.width * 0.5, 0., 0.),
+            Vector3::new(0., area.height * 0.5, 0.),
+        ];
+        for axis in &mut half_axes {
+            axis.apply_matrix4(&rotation);
+        }
+    }
     let shadow_rendered = object.cast_shadow && shadow_map_enabled;
     let light = object
         .light_mut()
@@ -8803,6 +8836,7 @@ fn gather_light_state(
     LightState {
         color: light.color_intensity(),
         view_position,
+        half_axes,
         distance: light.distance,
         decay: light.decay,
         world_position,
@@ -8866,6 +8900,29 @@ mod tests {
     use crate::lights::SpotLight;
     use crate::math::Vector3;
     use crate::nodes::{UniformMember, UniformSource};
+
+    #[test]
+    fn rect_area_half_axes_follow_view_rotation_and_ignore_object_scale() {
+        let maps = [Texture::new(64, 64, None), Texture::new(64, 64, None)];
+        let node = crate::RectAreaLight::new(Color::default(), 5., 4., 10., &maps);
+        let mut light = node.borrow_mut();
+        light
+            .matrix_world
+            .make_scale(2., 3., 4.)
+            .set_position(4., 2., 8.);
+        let front = gather_light_state(&mut light, &Matrix4::identity(), false);
+        assert_eq!(
+            front.half_axes,
+            [Vector3::new(2., 0., 0.), Vector3::new(0., 5., 0.)]
+        );
+        let mut view = Matrix4::identity();
+        view.make_rotation_z(std::f64::consts::FRAC_PI_2)
+            .set_position(3., 1., 0.);
+        let turned = gather_light_state(&mut light, &view, false);
+        let [width, height] = turned.half_axes;
+        assert!(width.distance_to(&Vector3::new(0., 2., 0.)) < 1e-9);
+        assert!(height.distance_to(&Vector3::new(-5., 0., 0.)) < 1e-9);
+    }
 
     /// The `ShadowMatrix( 0 )` uniform's bytes for one gathered light.
     fn shadow_matrix_uniform(light: LightState) -> Vec<u8> {

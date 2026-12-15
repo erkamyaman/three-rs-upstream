@@ -298,6 +298,9 @@ pub struct MeshBasicNodeMaterial {
     /// owns the generated atlas; `scene.environment` reaches the same place by
     /// being copied onto every material that has none of its own.
     pub pmrem_env: Option<environment::PmremHandle>,
+    /// `NodeMaterial.envNode` for a custom PBR environment graph, such as
+    /// a PMREM sampled along a parallax-corrected reflection vector.
+    pub env_node: Option<environment::EnvironmentNode>,
     /// `NodeMaterial.colorNode` — replaces the `materialColor` uniform in
     /// `setupDiffuseColor()`.
     pub color_node: Option<NodeRef>,
@@ -850,6 +853,7 @@ impl Default for MeshBasicNodeMaterial {
             refraction_ratio: 0.98,
             env_map: None,
             pmrem_env: None,
+            env_node: None,
             color_node: None,
             opacity_node: None,
             alpha_test_node: None,

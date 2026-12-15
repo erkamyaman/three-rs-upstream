@@ -14,11 +14,11 @@ and the graded and ignored pages against the native test names.
 
 | Category | Pages | Meaning |
 | --- | ---: | --- |
-| Graded | 126 | In the default image tests. A particular device can still fail. |
-| Ignored | 22 | An opt-in reference comparison exists. |
+| Graded | 130 | In the default image tests. A particular device can still fail. |
+| Ignored | 24 | An opt-in reference comparison exists. |
 | Excluded | 16 | The page needs a different test, for example XR or a benchmark. |
 | Ungraded | 4 | A matching Rust example exists without a reference test. |
-| Missing | 63 | No Rust example file of that name. Individual APIs may already work. |
+| Missing | 57 | No Rust example file of that name. Individual APIs may already work. |
 
 ### What the four ungraded scenes show
 
@@ -559,3 +559,19 @@ reflection, omitting the procedural vertex positions in the shadow pass
 caused 2,534 pixels to miss the JPEG. With those positions carried through
 to the shadow material the count dropped to zero. The other reflection
 checks exercise blur, texture levels and resizing.
+
+## Depth and lighting controls
+
+Run `cargo test --test renderer_viewport_depth --test renderer_shadowmap_array`
+to exercise sample-zero depth reads on multisampled buffers and independent
+depth layers. A missing multisample copy previously left smoke invisible.
+The soft-particle test disables the fade and compares restoration with an
+untouched scene at the same frame. The fog test also checks all 884,736
+bytes of the noise volume against an independently generated JS checksum.
+
+On the M4 the area light and box-projected reflection pages also miss
+their JPEGs in Three.js. Run
+`node tools/metal-parity.mjs webgpu_lights_rectarealight webgpu_materials_envmaps_bpcem`
+to compare fresh frames. Run `cargo test --test e2e -- rect_area_light_rotation box_projected_probe_switches`
+to check the effect of turning off emission, rotating the light and
+switching projection without recapturing the environment.

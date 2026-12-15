@@ -253,6 +253,7 @@ Morphtargets, webgpu_morphtargets, "../../examples/webgpu_morphtargets.rs";
 MorphtargetsFace, webgpu_morphtargets_face, "../../examples/webgpu_morphtargets_face.rs";
 Shadowmap, webgpu_shadowmap, "../../examples/webgpu_shadowmap.rs";
 ShadowmapCsm, webgpu_shadowmap_csm, "../../examples/webgpu_shadowmap_csm.rs";
+ShadowmapArray, webgpu_shadowmap_array, "../../examples/webgpu_shadowmap_array.rs";
 ShadowContact, webgpu_shadow_contact, "../../examples/webgpu_shadow_contact.rs";
 LightsPhysical, webgpu_lights_physical, "../../examples/webgpu_lights_physical.rs";
 LightsSpotlight, webgpu_lights_spotlight, "../../examples/webgpu_lights_spotlight.rs";
@@ -339,6 +340,9 @@ LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../example
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
 CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
+PostprocessingFog, webgpu_postprocessing_fog, "../../examples/webgpu_postprocessing_fog.rs";
+ParticlesSoft, webgpu_particles_soft, "../../examples/webgpu_particles_soft.rs";
+BackdropWater, webgpu_backdrop_water, "../../examples/webgpu_backdrop_water.rs";
 Reflection, webgpu_reflection, "../../examples/webgpu_reflection.rs";
 ReflectionBlurred, webgpu_reflection_blurred, "../../examples/webgpu_reflection_blurred.rs";
 ReflectionRoughness, webgpu_reflection_roughness, "../../examples/webgpu_reflection_roughness.rs";

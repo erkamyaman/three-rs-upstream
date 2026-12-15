@@ -1467,6 +1467,15 @@ pub fn light_view_position(index: usize) -> NodeRef {
     )
 }
 
+/// The two half extents of an area light in this render's camera space.
+pub(crate) fn light_half_axes(index: usize) -> [NodeRef; 2] {
+    [
+        UniformSource::LightHalfWidth(index),
+        UniformSource::LightHalfHeight(index),
+    ]
+    .map(|source| uniform(source, Type::Vec3, UniformGroup::Render, None))
+}
+
 /// `HemisphereLightNode`'s two extra render-group uniforms: the ground colour
 /// (already multiplied by the light's intensity) and the light's **world**
 /// position, which `lightPosition( light )` resolves to.
@@ -2603,10 +2612,8 @@ accessor!(
 /// the interpolated value is a `vec4` both ways and the fragment stage reads it
 /// whole.
 ///
-/// **Divergence, deliberate** (`docs/nodes.md` §10): three's
-/// `VertexColorNode.generate()` falls back to a white constant when the
-/// geometry has no `color` attribute at all. The port decides on
-/// `material.vertex_colors`, and the attribute has to be there.
+/// The material graph skips this multiply when there is no `color`
+/// attribute. Callers using this accessor directly need that attribute.
 pub fn vertex_color(item_size: usize) -> NodeRef {
     match item_size {
         4 => vertex_color_rgba(),
@@ -7192,10 +7199,30 @@ pub fn light_target_direction(index: usize) -> NodeRef {
 /// `texture( depthTexture, uv ).compare( z )` — `ShadowFilterNode`'s
 /// `depthCompare`, which lowers to `textureSampleCompare`.
 pub fn shadow_map_compare(map: &DepthTexture, coord: NodeRef, z: NodeRef) -> NodeRef {
+    assert_eq!(map.layers(), 1, "use shadow_map_compare_layer for arrays");
     texture_node(
         TextureSource::ShadowMap(map.clone()),
         coord,
         SampleMode::Compare(z),
+        Type::F32,
+    )
+}
+
+/// `texture( depthTexture, uv ).depth( layer ).compare( z )` for a shadow array.
+pub fn shadow_map_compare_layer(
+    map: &DepthTexture,
+    coord: NodeRef,
+    layer: u32,
+    z: NodeRef,
+) -> NodeRef {
+    assert!(
+        map.layers() > 1 && layer < map.layers(),
+        "invalid shadow array layer"
+    );
+    texture_node(
+        TextureSource::ShadowMap(map.clone()),
+        coord,
+        SampleMode::CompareLayer(layer, z),
         Type::F32,
     )
 }

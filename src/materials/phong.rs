@@ -162,6 +162,7 @@ pub enum ShadowMap {
         map: Option<Box<ShadowMap>>,
         projection: Option<SpotProjection>,
         color: Option<NodeRef>,
+        ltc: Option<[crate::textures::Texture; 2]>,
     },
 }
 
@@ -190,10 +191,12 @@ impl std::hash::Hash for ShadowMap {
                 map,
                 projection,
                 color,
+                ltc,
             } => {
                 map.hash(state);
                 projection.hash(state);
                 color.as_ref().map(|node| node.key()).hash(state);
+                ltc.as_ref().map(|[a, b]| [a.id(), b.id()]).hash(state);
             }
         }
     }
@@ -219,12 +222,14 @@ impl LightDesc {
         mut self,
         projection: Option<&SpotProjection>,
         color: Option<&NodeRef>,
+        ltc: Option<&[crate::textures::Texture; 2]>,
     ) -> Self {
-        if projection.is_some() || color.is_some() {
+        if projection.is_some() || color.is_some() || ltc.is_some() {
             self.shadow_map = Some(ShadowMap::Analytic {
                 map: self.shadow_map.map(Box::new),
                 projection: projection.cloned(),
                 color: color.cloned(),
+                ltc: ltc.cloned(),
             });
         }
         self
@@ -344,6 +349,7 @@ pub(crate) fn setup_light(
             map,
             projection,
             color,
+            ..
         }) => (map.as_deref(), projection.as_ref(), color.clone()),
         map => (map, None, None),
     };
@@ -362,6 +368,9 @@ pub(crate) fn setup_light(
     }
 
     Some(match light.kind {
+        // PhysicalLightingModel.directRectArea() handles the integrated
+        // emitter separately. Phong has no rectangular direct term.
+        LightKind::RectArea => return None,
         LightKind::Ambient | LightKind::Hemisphere | LightKind::Probe => {
             unreachable!("three-rs: the irradiance-only lights are summed above")
         }

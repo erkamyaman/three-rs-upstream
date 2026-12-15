@@ -5,6 +5,10 @@
   "webgpu_backdrop_area": [
     "examples/models/gltf/Michelle.glb"
   ],
+  "webgpu_backdrop_water": [
+    "examples/models/gltf/Michelle.glb",
+    "examples/textures/water.jpg"
+  ],
   "webgpu_camera_array": [],
   "webgpu_centroid_sampling": [],
   "webgpu_clearcoat": [
@@ -142,6 +146,9 @@
   "webgpu_lights_projector": [
     "examples/models/ply/binary/Lucy100k.ply"
   ],
+  "webgpu_lights_rectarealight": [
+    "examples/jsm/lights/RectAreaLightTexturesLib.js"
+  ],
   "webgpu_lights_selective": [
     "examples/textures/roughness_map.jpg",
     "examples/textures/water/Water_1_M_Normal.jpg"
@@ -277,6 +284,12 @@
     "examples/textures/cube/Bridge2/posy.jpg",
     "examples/textures/cube/Bridge2/posz.jpg"
   ],
+  "webgpu_materials_envmaps_bpcem": [
+    "examples/jsm/lights/RectAreaLightTexturesLib.js",
+    "examples/textures/brick_bump.jpg",
+    "examples/textures/brick_diffuse.jpg",
+    "examples/textures/lava/lavatile.jpg"
+  ],
   "webgpu_materials_envmaps_groundprojected": [
     "examples/models/gltf/ferrari.glb",
     "examples/models/gltf/ferrari_ao.png",
@@ -343,6 +356,10 @@
     "examples/textures/equirectangular/752-hdri-skies-com_1k.hdr"
   ],
   "webgpu_particles": [
+    "examples/textures/opengameart/smoke1.png"
+  ],
+  "webgpu_particles_soft": [
+    "examples/models/ply/binary/Lucy100k.ply",
     "examples/textures/opengameart/smoke1.png"
   ],
   "webgpu_pmrem_cubemap": [
@@ -417,6 +434,9 @@
   "webgpu_postprocessing_dof_basic": [
     "examples/models/gltf/bath_day.glb",
     "examples/textures/equirectangular/spruit_sunrise_2k.hdr.jpg"
+  ],
+  "webgpu_postprocessing_fog": [
+    "examples/models/ply/binary/Lucy100k.ply"
   ],
   "webgpu_postprocessing_fxaa": [],
   "webgpu_postprocessing_godrays": [
@@ -494,6 +514,7 @@
   ],
   "webgpu_shadow_contact": [],
   "webgpu_shadowmap": [],
+  "webgpu_shadowmap_array": [],
   "webgpu_shadowmap_csm": [],
   "webgpu_shadowmap_opacity": [
     "examples/models/gltf/DragonAttenuation.glb"

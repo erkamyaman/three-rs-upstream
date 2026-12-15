@@ -186,7 +186,12 @@ impl SamplerKey {
                     min_filter: filter(inner.min_filter),
                     mipmap_filter: wgpu::MipmapFilterMode::Nearest,
                     anisotropy_clamp: 1,
-                    compare: Some(wgpu::CompareFunction::LessEqual),
+                    // TileShadowNode overrides the regular shadow sampler with LessCompare.
+                    compare: Some(if inner.layers > 1 {
+                        wgpu::CompareFunction::Less
+                    } else {
+                        wgpu::CompareFunction::LessEqual
+                    }),
                 }
             }
             // `compareFunction = LessEqualCompare` makes this a comparison

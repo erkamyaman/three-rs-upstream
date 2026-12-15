@@ -305,6 +305,9 @@ mod webgpu_shadowmap_pointlight;
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_struct_drawindirect;
 
+#[path = "webgpu_backdrop_water.rs"]
+#[allow(dead_code)]
+mod webgpu_backdrop_water;
 #[path = "webgpu_camera_array.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_camera_array;
@@ -350,6 +353,12 @@ mod webgpu_occlusion;
 #[path = "webgpu_particles.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_particles;
+#[path = "webgpu_particles_soft.rs"]
+#[allow(dead_code)]
+mod webgpu_particles_soft;
+#[path = "webgpu_postprocessing_fog.rs"]
+#[allow(dead_code)]
+mod webgpu_postprocessing_fog;
 #[path = "webgpu_reflection.rs"]
 #[allow(dead_code)]
 mod webgpu_reflection;
@@ -359,6 +368,9 @@ mod webgpu_reflection_blurred;
 #[path = "webgpu_reflection_roughness.rs"]
 #[allow(dead_code)]
 mod webgpu_reflection_roughness;
+#[path = "webgpu_shadowmap_array.rs"]
+#[allow(dead_code)]
+mod webgpu_shadowmap_array;
 #[path = "webgpu_shadowmap_opacity.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_shadowmap_opacity;
@@ -779,6 +791,18 @@ const GRADED: &[(&str, fn())] = &[
         || drop(webgpu_shadowmap_csm::init()),
     ),
     ("webgpu_reflection", || drop(webgpu_reflection::init())),
+    ("webgpu_shadowmap_array", || {
+        drop(webgpu_shadowmap_array::init())
+    }),
+    ("webgpu_backdrop_water", || {
+        drop(webgpu_backdrop_water::init())
+    }),
+    ("webgpu_particles_soft", || {
+        drop(webgpu_particles_soft::init())
+    }),
+    ("webgpu_postprocessing_fog", || {
+        drop(webgpu_postprocessing_fog::init())
+    }),
 ];
 
 /// Where the committed manifests live, one `<example>.json` each.

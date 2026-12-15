@@ -1001,10 +1001,81 @@ pub(crate) fn direct_light(
     received_shadow_position: Option<&NodeRef>,
     out: &mut Vec<NodeRef>,
 ) {
+    if let Some(phong::ShadowMap::Analytic {
+        ltc: Some(tables),
+        color,
+        ..
+    }) = &light.shadow_map
+    {
+        let color = color
+            .clone()
+            .unwrap_or_else(|| light_color_intensity(light.index));
+        direct_rect_area(model, light.index, tables, color, out);
+        return;
+    }
     if let Some((light_direction, light_color)) =
         phong::setup_light(light, received_shadow_position, out)
     {
         model.direct(light_direction, light_color, out);
+    }
+}
+
+/// `PhysicalLightingModel.directRectArea()`: integrate the solid angle of
+/// the four corners in LTC space for the specular lobe, and in the local
+/// shading frame for diffuse. The emitting side faces local negative Z.
+fn direct_rect_area(
+    model: &Physical,
+    index: usize,
+    tables: &[crate::textures::Texture; 2],
+    color: NodeRef,
+    out: &mut Vec<NodeRef>,
+) {
+    let center = light_view_position(index);
+    let [w, h] = light_half_axes(index);
+    let p0 = center.add(w.clone()).sub(h.clone());
+    let p1 = center.sub(w.clone()).sub(h.clone());
+    let p2 = center.sub(w.clone()).add(h.clone());
+    let p3 = center.add(w).add(h);
+    let position = to_var(None, position_view());
+    let evaluate = |normal, matrix| {
+        ltc_evaluate(
+            normal,
+            position_view_direction(),
+            position.clone(),
+            matrix,
+            p0.clone(),
+            p1.clone(),
+            p2.clone(),
+            p3.clone(),
+        )
+    };
+    let specular = |normal: NodeRef, roughness, f0: NodeRef, f90: NodeRef| {
+        let uv = ltc_uv(normal.clone(), position_view_direction(), roughness);
+        let t1 = to_var(None, texture_with_uv(&tables[0], uv.clone()));
+        let t2 = to_var(None, texture_with_uv(&tables[1], uv));
+        let inverse = mat3_join(vec![
+            vec3_join(vec![t1.x(), float(0.), t1.y()]),
+            vec3(0., 1., 0.),
+            vec3_join(vec![t1.z(), float(0.), t1.w()]),
+        ]);
+        let fresnel = f0.mul(t2.x()).add(f90.sub(f0).mul(t2.y()));
+        color.mul(fresnel).mul(evaluate(normal, inverse))
+    };
+    out.push(direct_specular().add_assign(specular(
+        normal_view(),
+        roughness(),
+        specular_color_blended(),
+        specular_f90(),
+    )));
+    let diffuse = evaluate(normal_view(), mat3(crate::math::Matrix3::default()));
+    out.push(direct_diffuse().add_assign(color.mul(diffuse_contribution()).mul(diffuse)));
+    if model.clearcoat {
+        out.push(clearcoat_specular_direct().add_assign(specular(
+            clearcoat_normal_view(),
+            clearcoat_roughness(),
+            vec3s(0.04),
+            float(1.),
+        )));
     }
 }
 

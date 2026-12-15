@@ -20,10 +20,9 @@
 //! * [`viewport_texture`] — a `FramebufferTexture` of the node's own with
 //!   `minFilter = LinearMipmapLinearFilter`: a sampler and `textureSample`.
 //!   `generateMipmaps` stays false, so the copy has one level.
-//! * [`viewport_depth_texture`] — one `DepthTexture` shared by every such
-//!   node (`_sharedDepthbuffer`), bound `texture_depth_2d` and read with
-//!   `textureLoad`. Like the shared colour texture, each node copies on its
-//!   own guard.
+//! * [`viewport_depth_texture`] — a shared `DepthTexture` per sampling mode.
+//!   A multisampled target is copied intact and read at sample zero, as in
+//!   three's `texture_depth_multisampled_2d` path.
 //!
 //! **Divergence**: three keeps one texture per render target the node is
 //! drawn into (`getTextureForReference`); the port keeps one per node and
@@ -43,9 +42,22 @@ thread_local! {
     /// `_sharedFramebuffer` — `ViewportSharedTextureNode`'s module-level
     /// `FramebufferTexture`, made by the first node that asks.
     static SHARED_FRAMEBUFFER: RefCell<Option<Texture>> = const { RefCell::new(None) };
-    /// `_sharedDepthbuffer` — `ViewportDepthTextureNode`'s module-level
-    /// `DepthTexture`, made by the first node that asks.
-    static SHARED_DEPTHBUFFER: RefCell<Option<DepthTexture>> = const { RefCell::new(None) };
+    // A material can be built for both attachment types. Keep the handles
+    // distinct so each cached program retains the right texture binding.
+    static SHARED_DEPTHBUFFER: DepthTexture = DepthTexture::new();
+    static SHARED_MSAA_DEPTHBUFFER: DepthTexture = {
+        let depth = DepthTexture::new();
+        depth.set_multisample(true);
+        depth
+    };
+}
+
+fn shared_depth(multisampled: bool) -> DepthTexture {
+    if multisampled {
+        SHARED_MSAA_DEPTHBUFFER.with(Clone::clone)
+    } else {
+        SHARED_DEPTHBUFFER.with(Clone::clone)
+    }
 }
 
 /// `new FramebufferTexture()`: no image, no mipmaps, `NearestFilter` both
@@ -61,8 +73,8 @@ fn framebuffer_texture() -> Texture {
 enum Framebuffer {
     /// The shared colour texture, or a node's own.
     Color(Texture),
-    /// A node's own depth texture.
-    Depth(DepthTexture),
+    /// The shared depth texture for the current target's sample count.
+    Depth,
 }
 
 /// `ViewportTextureNode` and its two subclasses: a texture tap at `uv`, and
@@ -81,7 +93,7 @@ impl CustomNode for ViewportTextureNode {
     fn node_type(&self) -> Type {
         match self.framebuffer {
             Framebuffer::Color(_) => Type::Vec4,
-            Framebuffer::Depth(_) => Type::F32,
+            Framebuffer::Depth => Type::F32,
         }
     }
 
@@ -102,8 +114,10 @@ impl CustomNode for ViewportTextureNode {
                     Type::Vec4,
                 )
             }
-            Framebuffer::Depth(depth) => texture_node(
-                TextureSource::Depth(depth.clone()),
+            Framebuffer::Depth => texture_node(
+                TextureSource::Depth(shared_depth(crate::nodes::builder::current_context(|cx| {
+                    cx.viewport_multisampled
+                }))),
                 self.uv.clone(),
                 SampleMode::Load,
                 Type::F32,
@@ -121,7 +135,10 @@ impl CustomNode for ViewportTextureNode {
     fn update_before(&self, renderer: &mut Renderer) -> bool {
         match &self.framebuffer {
             Framebuffer::Color(texture) => renderer.copy_framebuffer_to_texture(texture),
-            Framebuffer::Depth(depth) => renderer.copy_framebuffer_to_depth_texture(depth),
+            Framebuffer::Depth => {
+                let depth = shared_depth(renderer.viewport_multisampled());
+                renderer.copy_framebuffer_to_depth_texture(&depth);
+            }
         }
         true
     }
@@ -178,12 +195,7 @@ pub fn viewport_depth_texture() -> NodeRef {
 pub fn viewport_depth_texture_at(uv: impl Into<NodeRef>) -> NodeRef {
     custom(ViewportTextureNode {
         name: "ViewportDepthTextureNode",
-        framebuffer: Framebuffer::Depth(SHARED_DEPTHBUFFER.with(|shared| {
-            shared
-                .borrow_mut()
-                .get_or_insert_with(DepthTexture::new)
-                .clone()
-        })),
+        framebuffer: Framebuffer::Depth,
         uv: uv.into(),
     })
 }

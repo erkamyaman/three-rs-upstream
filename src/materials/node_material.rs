@@ -73,9 +73,9 @@ pub struct SetupContext {
     /// `geometry.getAttribute( 'color' ).itemSize` —
     /// `VertexColorNode.generate()`'s
     /// `builder.getTypeFromAttribute( geometryAttribute )`. 4 is glTF `COLOR_0`
-    /// as `VEC4` and is read whole; anything else — including 0, a geometry
-    /// with no `color` attribute — takes the three-component form, widened to a
-    /// `vec4` with an alpha of 1. It is part of the program's cache key,
+    /// as `VEC4` and is read whole. 3 is widened to a `vec4` with alpha 1.
+    /// 0 means there is no `color` attribute, so the base color remains
+    /// unchanged. It is part of the program's cache key,
     /// because it changes the vertex attribute's WGSL type.
     pub vertex_color_size: usize,
     /// `builder.renderer.lighting.enabled === false` — the pass was rendered
@@ -385,15 +385,20 @@ fn setup_diffuse_color(
     // `if ( this.vertexColors === true && geometry.hasAttribute( 'color' ) )
     // colorNode = colorNode.mul( vertexColor() )` — the same step for every
     // lighting model, which is what lets one `LineSegments` carry a hue per
-    // vertex. See `vertex_color()` for the `hasAttribute` half.
+    // vertex. A BatchedMesh can supply a per-instance color texture alone,
+    // so a missing geometry color must not zero out the batch color.
     // `Line2NodeMaterial` is the exception: a `LineSegmentsGeometry` has no
     // `color` attribute (it carries `instanceColorStart` / `instanceColorEnd`),
     // so three's `geometry.hasAttribute( 'color' )` is false and the base
     // multiply is skipped. Its own `setupDiffuseColor()` selects the colour per
     // end instead — see [`crate::materials::line2::setup_diffuse_color`].
-    let color = match material.vertex_colors && material.kind != MaterialKind::Line2 {
-        true => color.mul(vertex_color(ctx.vertex_color_size)),
-        false => color,
+    let color = if material.vertex_colors
+        && ctx.vertex_color_size != 0
+        && material.kind != MaterialKind::Line2
+    {
+        color.mul(vertex_color(ctx.vertex_color_size))
+    } else {
+        color
     };
 
     // `if ( object.instanceColor ) colorNode = instanceColor.mul( colorNode )`
@@ -1829,9 +1834,15 @@ fn setup_standard(
     // stands as it is: `DiffuseColor.rgb`.
     let scene_lighting = material.lights && !ctx.lighting_disabled;
     let material_environment = material
-        .pmrem_env
+        .env_node
         .clone()
-        .map(environment::Environment::Pmrem);
+        .map(environment::Environment::Node)
+        .or_else(|| {
+            material
+                .pmrem_env
+                .clone()
+                .map(environment::Environment::Pmrem)
+        });
     let environment = material_environment
         .as_ref()
         .or(ctx.environment.as_ref())

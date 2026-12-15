@@ -112,6 +112,8 @@ pub struct BatchCamera {
 pub struct BatchedMesh {
     /// The `Mesh` half: geometry, material and morph state.
     pub mesh: Mesh,
+    /// Object-space union of the bounds of all active transformed instances.
+    pub bounding_sphere: Option<Sphere>,
     /// `_perObjectFrustumCulled` — whether each instance is culled by its own
     /// bounding sphere.
     pub per_object_frustum_culled: bool,
@@ -175,6 +177,7 @@ impl BatchedMesh {
                 line_segments: None,
                 count: None,
             },
+            bounding_sphere: None,
             per_object_frustum_culled: true,
             sort_objects: true,
             custom_sort: None,
@@ -469,6 +472,7 @@ impl BatchedMesh {
         info.count = count;
         info.bounding_box = None;
         info.bounding_sphere = None;
+        self.bounding_sphere = None;
 
         self.visibility_changed = true;
         geometry_id
@@ -502,12 +506,14 @@ impl BatchedMesh {
             });
         }
 
+        self.bounding_sphere = None;
         self.visibility_changed = true;
         draw_id
     }
 
     /// `setMatrixAt( instanceId, matrix )`.
     pub fn set_matrix_at(&mut self, instance_id: usize, matrix: &Matrix4) -> &mut Self {
+        self.bounding_sphere = None;
         let values = matrix.to_array();
         self.matrices_texture.with_f32_mut(|data| {
             for (i, v) in values.iter().enumerate() {
@@ -570,6 +576,24 @@ impl BatchedMesh {
             self.geometry_info[geometry_id].bounding_box = Some(box3);
         }
         self.geometry_info[geometry_id].bounding_box
+    }
+
+    /// `BatchedMesh.computeBoundingSphere()`. The packed geometry contains
+    /// each shape once, in its own local coordinates. Frustum culling needs
+    /// the union after applying the transform of every active instance.
+    pub fn compute_bounding_sphere(&mut self) {
+        let mut bounds = Sphere::default();
+        for i in 0..self.instance_info.len() {
+            if !self.instance_info[i].active {
+                continue;
+            }
+            let geometry_id = self.instance_info[i].geometry_index;
+            if let Some(mut sphere) = self.bounding_sphere_at(geometry_id) {
+                sphere.apply_matrix4(&self.matrix_at(i));
+                bounds.union(&sphere);
+            }
+        }
+        self.bounding_sphere = Some(bounds);
     }
 
     /// `getBoundingSphereAt( geometryId, target )`.

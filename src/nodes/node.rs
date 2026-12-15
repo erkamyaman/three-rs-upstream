@@ -295,6 +295,10 @@ pub enum UniformSource {
     /// The light's position through the camera view matrix — see
     /// [`UniformSource::LightColorIntensity`].
     LightViewPosition(usize),
+    /// `RectAreaLightNode`'s horizontal half extent in camera space.
+    LightHalfWidth(usize),
+    /// `RectAreaLightNode`'s vertical half extent in camera space.
+    LightHalfHeight(usize),
     /// `Morph.js`' `base = uniform( 1 )`, updated per object to
     /// `1 - Σ morphTargetInfluences` (or 1 when the targets are relative).
     MorphBase,
@@ -1172,6 +1176,8 @@ pub enum SampleMode {
     /// `textureSampleCompare( t, t_sampler, uv, depth )` — the depth-compare
     /// read `ShadowFilterNode`'s `depthCompare` lowers to.
     Compare(NodeRef),
+    /// `textureSampleCompare( t, t_sampler, uv, layer, depth )` on a tiled shadow map.
+    CompareLayer(u32, NodeRef),
     /// `textureLoad( t, coord, u32( 0u ) )` — an unclamped texel fetch at an
     /// integer coordinate, what `Batch.js` reads its data textures with. When
     /// the node's type is a scalar the snippet is swizzled (`.x`), which is
@@ -2233,6 +2239,8 @@ impl std::hash::Hash for UniformSource {
             | UniformSource::LightCutoffDistance(i)
             | UniformSource::LightDecay(i)
             | UniformSource::LightViewPosition(i)
+            | UniformSource::LightHalfWidth(i)
+            | UniformSource::LightHalfHeight(i)
             | UniformSource::LightWorldPosition(i)
             | UniformSource::LightTargetPosition(i)
             | UniformSource::LightGroundColor(i)

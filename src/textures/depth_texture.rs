@@ -74,6 +74,8 @@ pub struct DepthTextureInner {
     pub width: u32,
     /// `texture.image.height`.
     pub height: u32,
+    /// Number of array layers. One denotes an ordinary depth attachment.
+    pub(crate) layers: u32,
     /// The GPU texture, created by the renderer when the owning render target
     /// is first used.
     pub(crate) gpu: Option<wgpu::Texture>,
@@ -123,12 +125,27 @@ impl DepthTexture {
                 min_filter: TextureFilter::Nearest,
                 width: 0,
                 height: 0,
+                layers: 1,
                 gpu: None,
                 multisample: false,
                 copyable: false,
             })),
             TextureId::next(),
         )
+    }
+
+    /// A single-sampled depth array for `TileShadowNode` comparison sampling.
+    /// Each layer can be bound as a distinct 2D attachment on the same target.
+    pub fn new_array(layers: u32) -> Self {
+        assert!(layers >= 2, "a depth array requires at least two layers");
+        let depth = Self::new();
+        depth.0.borrow_mut().layers = layers;
+        depth
+    }
+
+    /// Number of independently renderable layers in this depth texture.
+    pub fn layers(&self) -> u32 {
+        self.0.borrow().layers
     }
 
     /// `depthTexture.minFilter = depthTexture.magFilter = LinearFilter` —
@@ -146,6 +163,10 @@ impl DepthTexture {
     /// composite reads sample 0 of it directly.
     pub fn set_multisample(&self, multisample: bool) {
         let mut inner = self.0.borrow_mut();
+        assert!(
+            !multisample || inner.layers == 1,
+            "WebGPU disallows multisampled texture arrays"
+        );
         if inner.multisample != multisample {
             inner.multisample = multisample;
             inner.gpu = None;

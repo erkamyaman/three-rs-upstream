@@ -108,6 +108,8 @@ pub(crate) struct RenderTargetInner {
     pub mag_filter: TextureFilter,
     /// A `DepthTexture` the application attached, which it can then sample.
     pub depth_texture: Option<DepthTexture>,
+    /// Active layer of the attached depth array.
+    pub(crate) depth_layer: u32,
     /// `renderTarget.texture` — a real `Texture` so `texture( rt.texture )`
     /// works; the renderer owns its GPU object (`own_gpu` is false). This is
     /// `renderTarget.textures[ 0 ]`, whose `name` three.js leaves empty and
@@ -209,6 +211,7 @@ impl RenderTarget {
             min_filter: options.min_filter,
             mag_filter: options.mag_filter,
             depth_texture: None,
+            depth_layer: 0,
             texture: color_attachment(
                 width,
                 height,
@@ -258,8 +261,13 @@ impl RenderTarget {
         .expect("three-rs: the source target's texture type is already a colour type");
         clone.0.borrow().texture.set_format(inner.texture.format());
         clone.0.borrow_mut().texture_name = inner.texture_name.clone();
-        if inner.depth_texture.is_some() {
-            clone.set_depth_texture(DepthTexture::new());
+        if let Some(depth) = &inner.depth_texture {
+            if depth.layers() > 1 {
+                clone.set_depth_texture(DepthTexture::new_array(depth.layers()));
+                clone.set_depth_layer(inner.depth_layer);
+            } else {
+                clone.set_depth_texture(DepthTexture::new());
+            }
         }
         for (name, _) in &inner.extra_textures {
             clone.add_texture(name);
@@ -433,6 +441,16 @@ impl RenderTarget {
         let mut inner = self.0.borrow_mut();
         depth_texture.set_multisample(inner.samples > 1);
         inner.depth_texture = Some(depth_texture);
+        inner.depth_layer = 0;
+    }
+
+    /// Choose the depth array layer for subsequent passes. The color attachment
+    /// remains shared, as its result is discarded between shadow passes.
+    pub fn set_depth_layer(&self, layer: u32) {
+        let mut inner = self.0.borrow_mut();
+        let layers = inner.depth_texture.as_ref().map_or(1, DepthTexture::layers);
+        assert!(layer < layers, "depth layer out of bounds");
+        inner.depth_layer = layer;
     }
 
     /// Let the colour texture be the destination of a texture copy —

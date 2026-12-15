@@ -316,6 +316,11 @@ impl Payload {
             // `Sprite.intersectsFrustum( frustum )` is
             // `frustum.intersectsSprite( this )`, whose sphere is this.
             Payload::Sprite(sprite) => Some(sprite.bounding_sphere_in(matrix_world)),
+            Payload::BatchedMesh(batch) => {
+                let mut sphere = batch.bounding_sphere?;
+                sphere.apply_matrix4(matrix_world);
+                Some(sphere)
+            }
             Payload::InstancedMesh(instanced) => match instanced.bounding_sphere {
                 Some(bounding_sphere) => {
                     let mut sphere = bounding_sphere;
