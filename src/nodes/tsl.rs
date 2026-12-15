@@ -4222,7 +4222,10 @@ prop!(
 );
 prop!(
     /// `dispersion` — the `Dispersion` property.
-    dispersion, "Dispersion", Type::F32);
+    dispersion,
+    "Dispersion",
+    Type::F32
+);
 prop!(
     /// `thickness` — the `Thickness` property.
     thickness,
@@ -4324,7 +4327,8 @@ pub(crate) fn texture_node(
 ) -> NodeRef {
     if let TextureSource::Texture2D(map) = &source {
         assert!(
-            !map.is_array() || matches!(mode, SampleMode::SampleLayer(_) | SampleMode::LoadLayer(_)),
+            !map.is_array()
+                || matches!(mode, SampleMode::SampleLayer(_) | SampleMode::LoadLayer(_)),
             "three-rs: use texture_array(map, uv, layer) to select an array layer"
         );
     }
