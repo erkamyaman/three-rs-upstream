@@ -1817,6 +1817,7 @@ dependencies = [
  "png",
  "pollster",
  "ruzstd",
+ "same-file",
  "serde_json",
  "web-sys",
  "wgpu",

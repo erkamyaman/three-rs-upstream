@@ -205,7 +205,19 @@ impl Strip {
     ///
     /// If the strip is empty, or the PNG cannot be written.
     pub fn write_png(&self, path: &str) {
-        assert!(!self.frames.is_empty(), "three-rs: the strip has no frames");
+        self.try_write_png(path)
+            .expect("three-rs: cannot write strip");
+    }
+
+    /// Write this strip and return errors for an empty strip or unwritable file.
+    pub fn try_write_png(&self, path: &str) -> Result<(), png::EncodingError> {
+        if self.frames.is_empty() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "three-rs: the strip has no frames",
+            )
+            .into());
+        }
 
         let width: u32 = self.frames.iter().map(|frame| frame.width).sum();
         let tallest = self
@@ -228,7 +240,7 @@ impl Strip {
             x += frame.width;
         }
 
-        super::write_png(path, width, height, &canvas);
+        super::try_write_png(path, width, height, &canvas)
     }
 }
 

@@ -1,0 +1,465 @@
+{
+  "webgpu_backdrop": [
+    "examples/models/gltf/Michelle.glb"
+  ],
+  "webgpu_camera_array": [],
+  "webgpu_clearcoat": [
+    "examples/textures/carbon/Carbon.png",
+    "examples/textures/carbon/Carbon_Normal.png",
+    "examples/textures/cube/pisaHDR/nx.hdr",
+    "examples/textures/cube/pisaHDR/ny.hdr",
+    "examples/textures/cube/pisaHDR/nz.hdr",
+    "examples/textures/cube/pisaHDR/px.hdr",
+    "examples/textures/cube/pisaHDR/py.hdr",
+    "examples/textures/cube/pisaHDR/pz.hdr",
+    "examples/textures/golfball.jpg",
+    "examples/textures/pbr/Scratched_gold/Scratched_gold_01_1K_Normal.png",
+    "examples/textures/water/Water_1_M_Normal.jpg"
+  ],
+  "webgpu_clipping": [],
+  "webgpu_clipping_stencil": [],
+  "webgpu_compute_points": [],
+  "webgpu_compute_texture": [],
+  "webgpu_cubemap_mix": [
+    "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.bin",
+    "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_AO.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_albedo.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_emissive.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_metalRoughness.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_normal.jpg",
+    "examples/textures/cube/MilkyWay/dark-s_nx.jpg",
+    "examples/textures/cube/MilkyWay/dark-s_ny.jpg",
+    "examples/textures/cube/MilkyWay/dark-s_nz.jpg",
+    "examples/textures/cube/MilkyWay/dark-s_px.jpg",
+    "examples/textures/cube/MilkyWay/dark-s_py.jpg",
+    "examples/textures/cube/MilkyWay/dark-s_pz.jpg",
+    "examples/textures/cube/pisaHDR/nx.hdr",
+    "examples/textures/cube/pisaHDR/ny.hdr",
+    "examples/textures/cube/pisaHDR/nz.hdr",
+    "examples/textures/cube/pisaHDR/px.hdr",
+    "examples/textures/cube/pisaHDR/py.hdr",
+    "examples/textures/cube/pisaHDR/pz.hdr"
+  ],
+  "webgpu_custom_fog_background": [
+    "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.bin",
+    "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_AO.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_albedo.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_emissive.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_metalRoughness.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_normal.jpg",
+    "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_deferred": [
+    "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_depth_texture": [],
+  "webgpu_display_stereo": [
+    "examples/textures/cube/Park3Med/nx.jpg",
+    "examples/textures/cube/Park3Med/ny.jpg",
+    "examples/textures/cube/Park3Med/nz.jpg",
+    "examples/textures/cube/Park3Med/px.jpg",
+    "examples/textures/cube/Park3Med/py.jpg",
+    "examples/textures/cube/Park3Med/pz.jpg"
+  ],
+  "webgpu_equirectangular": [
+    "examples/textures/2294472375_24a3b8ef46_o.jpg"
+  ],
+  "webgpu_fog_height": [],
+  "webgpu_furnace_test": [],
+  "webgpu_instance_mesh": [
+    "examples/models/json/suzanne_buffergeometry.json"
+  ],
+  "webgpu_instance_points": [],
+  "webgpu_instance_sprites": [
+    "examples/textures/sprites/snowflake1.png"
+  ],
+  "webgpu_instance_uniform": [
+    "examples/textures/cube/SwedishRoyalCastle/nx.jpg",
+    "examples/textures/cube/SwedishRoyalCastle/ny.jpg",
+    "examples/textures/cube/SwedishRoyalCastle/nz.jpg",
+    "examples/textures/cube/SwedishRoyalCastle/px.jpg",
+    "examples/textures/cube/SwedishRoyalCastle/py.jpg",
+    "examples/textures/cube/SwedishRoyalCastle/pz.jpg"
+  ],
+  "webgpu_layers": [
+    "examples/textures/sprites/blossom.png"
+  ],
+  "webgpu_lightprobe": [
+    "examples/textures/cube/pisa/nx.png",
+    "examples/textures/cube/pisa/ny.png",
+    "examples/textures/cube/pisa/nz.png",
+    "examples/textures/cube/pisa/px.png",
+    "examples/textures/cube/pisa/py.png",
+    "examples/textures/cube/pisa/pz.png"
+  ],
+  "webgpu_lightprobe_cubecamera": [
+    "examples/textures/cube/pisa/nx.png",
+    "examples/textures/cube/pisa/ny.png",
+    "examples/textures/cube/pisa/nz.png",
+    "examples/textures/cube/pisa/px.png",
+    "examples/textures/cube/pisa/py.png",
+    "examples/textures/cube/pisa/pz.png"
+  ],
+  "webgpu_lights_phong": [
+    "examples/textures/roughness_map.jpg",
+    "examples/textures/water/Water_1_M_Normal.jpg"
+  ],
+  "webgpu_lights_physical": [
+    "examples/textures/brick_bump.jpg",
+    "examples/textures/brick_diffuse.jpg",
+    "examples/textures/hardwood2_bump.jpg",
+    "examples/textures/hardwood2_diffuse.jpg",
+    "examples/textures/hardwood2_roughness.jpg",
+    "examples/textures/planets/earth_atmos_2048.jpg",
+    "examples/textures/planets/earth_specular_2048.jpg"
+  ],
+  "webgpu_lights_selective": [
+    "examples/textures/roughness_map.jpg",
+    "examples/textures/water/Water_1_M_Normal.jpg"
+  ],
+  "webgpu_lines_fat": [],
+  "webgpu_lines_fat_raycasting": [],
+  "webgpu_loader_gltf": [
+    "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.bin",
+    "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_AO.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_albedo.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_emissive.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_metalRoughness.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_normal.jpg",
+    "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_loader_gltf_anisotropy": [
+    "examples/models/gltf/AnisotropyBarnLamp.glb",
+    "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_loader_gltf_compressed": [
+    "examples/models/gltf/coffeemat.glb"
+  ],
+  "webgpu_loader_gltf_diffuse_roughness": [
+    "examples/models/gltf/DiffuseRoughnessParameterSweep.glb"
+  ],
+  "webgpu_loader_gltf_iridescence": [
+    "examples/models/gltf/IridescenceLamp.glb",
+    "examples/textures/equirectangular/venice_sunset_1k.hdr"
+  ],
+  "webgpu_loader_gltf_sheen": [
+    "examples/models/gltf/SheenChair.glb",
+    "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_loader_gltf_transmission": [
+    "examples/models/gltf/IridescentDishWithOlives.glb",
+    "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_materials": [
+    "examples/textures/alphaMap.jpg",
+    "examples/textures/uv_grid_opengl.jpg"
+  ],
+  "webgpu_materials_basic": [
+    "examples/textures/cube/pisa/nx.png",
+    "examples/textures/cube/pisa/ny.png",
+    "examples/textures/cube/pisa/nz.png",
+    "examples/textures/cube/pisa/px.png",
+    "examples/textures/cube/pisa/py.png",
+    "examples/textures/cube/pisa/pz.png"
+  ],
+  "webgpu_materials_cubemap_mipmaps": [
+    "examples/textures/cube/angus/cube_m00_c00.jpg",
+    "examples/textures/cube/angus/cube_m00_c01.jpg",
+    "examples/textures/cube/angus/cube_m00_c02.jpg",
+    "examples/textures/cube/angus/cube_m00_c03.jpg",
+    "examples/textures/cube/angus/cube_m00_c04.jpg",
+    "examples/textures/cube/angus/cube_m00_c05.jpg",
+    "examples/textures/cube/angus/cube_m01_c00.jpg",
+    "examples/textures/cube/angus/cube_m01_c01.jpg",
+    "examples/textures/cube/angus/cube_m01_c02.jpg",
+    "examples/textures/cube/angus/cube_m01_c03.jpg",
+    "examples/textures/cube/angus/cube_m01_c04.jpg",
+    "examples/textures/cube/angus/cube_m01_c05.jpg",
+    "examples/textures/cube/angus/cube_m02_c00.jpg",
+    "examples/textures/cube/angus/cube_m02_c01.jpg",
+    "examples/textures/cube/angus/cube_m02_c02.jpg",
+    "examples/textures/cube/angus/cube_m02_c03.jpg",
+    "examples/textures/cube/angus/cube_m02_c04.jpg",
+    "examples/textures/cube/angus/cube_m02_c05.jpg",
+    "examples/textures/cube/angus/cube_m03_c00.jpg",
+    "examples/textures/cube/angus/cube_m03_c01.jpg",
+    "examples/textures/cube/angus/cube_m03_c02.jpg",
+    "examples/textures/cube/angus/cube_m03_c03.jpg",
+    "examples/textures/cube/angus/cube_m03_c04.jpg",
+    "examples/textures/cube/angus/cube_m03_c05.jpg",
+    "examples/textures/cube/angus/cube_m04_c00.jpg",
+    "examples/textures/cube/angus/cube_m04_c01.jpg",
+    "examples/textures/cube/angus/cube_m04_c02.jpg",
+    "examples/textures/cube/angus/cube_m04_c03.jpg",
+    "examples/textures/cube/angus/cube_m04_c04.jpg",
+    "examples/textures/cube/angus/cube_m04_c05.jpg",
+    "examples/textures/cube/angus/cube_m05_c00.jpg",
+    "examples/textures/cube/angus/cube_m05_c01.jpg",
+    "examples/textures/cube/angus/cube_m05_c02.jpg",
+    "examples/textures/cube/angus/cube_m05_c03.jpg",
+    "examples/textures/cube/angus/cube_m05_c04.jpg",
+    "examples/textures/cube/angus/cube_m05_c05.jpg",
+    "examples/textures/cube/angus/cube_m06_c00.jpg",
+    "examples/textures/cube/angus/cube_m06_c01.jpg",
+    "examples/textures/cube/angus/cube_m06_c02.jpg",
+    "examples/textures/cube/angus/cube_m06_c03.jpg",
+    "examples/textures/cube/angus/cube_m06_c04.jpg",
+    "examples/textures/cube/angus/cube_m06_c05.jpg",
+    "examples/textures/cube/angus/cube_m07_c00.jpg",
+    "examples/textures/cube/angus/cube_m07_c01.jpg",
+    "examples/textures/cube/angus/cube_m07_c02.jpg",
+    "examples/textures/cube/angus/cube_m07_c03.jpg",
+    "examples/textures/cube/angus/cube_m07_c04.jpg",
+    "examples/textures/cube/angus/cube_m07_c05.jpg",
+    "examples/textures/cube/angus/cube_m08_c00.jpg",
+    "examples/textures/cube/angus/cube_m08_c01.jpg",
+    "examples/textures/cube/angus/cube_m08_c02.jpg",
+    "examples/textures/cube/angus/cube_m08_c03.jpg",
+    "examples/textures/cube/angus/cube_m08_c04.jpg",
+    "examples/textures/cube/angus/cube_m08_c05.jpg"
+  ],
+  "webgpu_materials_envmaps": [
+    "examples/textures/cube/Bridge2/negx.jpg",
+    "examples/textures/cube/Bridge2/negy.jpg",
+    "examples/textures/cube/Bridge2/negz.jpg",
+    "examples/textures/cube/Bridge2/posx.jpg",
+    "examples/textures/cube/Bridge2/posy.jpg",
+    "examples/textures/cube/Bridge2/posz.jpg"
+  ],
+  "webgpu_materials_texture_manualmipmap": [
+    "examples/textures/758px-Canestra_di_frutta_(Caravaggio).jpg"
+  ],
+  "webgpu_materials_toon": [
+    "examples/fonts/gentilis_regular.typeface.json"
+  ],
+  "webgpu_materials_transmission": [
+    "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_mesh_batch": [],
+  "webgpu_mirror": [
+    "examples/textures/decal/decal-diffuse.png",
+    "examples/textures/decal/decal-normal.jpg",
+    "examples/textures/floors/FloorsCheckerboard_S_Normal.jpg"
+  ],
+  "webgpu_modifier_curve": [
+    "examples/fonts/helvetiker_regular.typeface.json"
+  ],
+  "webgpu_morphtargets": [],
+  "webgpu_mrt": [
+    "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.bin",
+    "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_AO.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_albedo.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_emissive.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_metalRoughness.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_normal.jpg",
+    "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_multiple_rendertargets": [
+    "examples/textures/hardwood2_diffuse.jpg"
+  ],
+  "webgpu_multiple_rendertargets_readback": [
+    "examples/textures/hardwood2_diffuse.jpg"
+  ],
+  "webgpu_occlusion": [],
+  "webgpu_ocean": [
+    "examples/textures/waternormals.jpg"
+  ],
+  "webgpu_oit": [],
+  "webgpu_particles": [
+    "examples/textures/opengameart/smoke1.png"
+  ],
+  "webgpu_pmrem_cubemap": [
+    "examples/textures/cube/pisaHDR/nx.hdr",
+    "examples/textures/cube/pisaHDR/ny.hdr",
+    "examples/textures/cube/pisaHDR/nz.hdr",
+    "examples/textures/cube/pisaHDR/px.hdr",
+    "examples/textures/cube/pisaHDR/py.hdr",
+    "examples/textures/cube/pisaHDR/pz.hdr"
+  ],
+  "webgpu_pmrem_equirectangular": [
+    "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_pmrem_scene": [
+    "examples/textures/cube/Park3Med/nx.jpg",
+    "examples/textures/cube/Park3Med/ny.jpg",
+    "examples/textures/cube/Park3Med/nz.jpg",
+    "examples/textures/cube/Park3Med/px.jpg",
+    "examples/textures/cube/Park3Med/py.jpg",
+    "examples/textures/cube/Park3Med/pz.jpg"
+  ],
+  "webgpu_pmrem_test": [
+    "examples/textures/equirectangular/spot1Lux.hdr"
+  ],
+  "webgpu_portal": [
+    "examples/models/gltf/Xbot.glb"
+  ],
+  "webgpu_postprocessing_3dlut": [
+    "examples/luts/B&WLUT.png",
+    "examples/luts/Bourbon 64.CUBE",
+    "examples/luts/Chemical 168.CUBE",
+    "examples/luts/Clayton 33.CUBE",
+    "examples/luts/Cubicle 99.CUBE",
+    "examples/luts/NeutralLUT.png",
+    "examples/luts/NightLUT.png",
+    "examples/luts/Presetpro-Cinematic.3dl",
+    "examples/luts/Remy 24.CUBE",
+    "examples/models/gltf/coffeeMug.glb",
+    "examples/textures/noises/perlin/128x128.png"
+  ],
+  "webgpu_postprocessing_anamorphic": [],
+  "webgpu_postprocessing_ao": [
+    "examples/models/gltf/tennyson-bust.glb"
+  ],
+  "webgpu_postprocessing_bloom": [
+    "examples/models/gltf/PrimaryIonDrive.glb"
+  ],
+  "webgpu_postprocessing_bloom_emissive": [
+    "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.bin",
+    "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_AO.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_albedo.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_emissive.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_metalRoughness.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_normal.jpg",
+    "examples/textures/equirectangular/moonless_golf_1k.hdr"
+  ],
+  "webgpu_postprocessing_bloom_selective": [],
+  "webgpu_postprocessing_ca": [],
+  "webgpu_postprocessing_difference": [
+    "examples/textures/crate.gif"
+  ],
+  "webgpu_postprocessing_direct": [],
+  "webgpu_postprocessing_dof": [
+    "examples/textures/cube/SwedishRoyalCastle/nx.jpg",
+    "examples/textures/cube/SwedishRoyalCastle/ny.jpg",
+    "examples/textures/cube/SwedishRoyalCastle/nz.jpg",
+    "examples/textures/cube/SwedishRoyalCastle/px.jpg",
+    "examples/textures/cube/SwedishRoyalCastle/py.jpg",
+    "examples/textures/cube/SwedishRoyalCastle/pz.jpg"
+  ],
+  "webgpu_postprocessing_dof_basic": [
+    "examples/models/gltf/bath_day.glb",
+    "examples/textures/equirectangular/spruit_sunrise_2k.hdr.jpg"
+  ],
+  "webgpu_postprocessing_fxaa": [],
+  "webgpu_postprocessing_godrays": [
+    "examples/models/gltf/godrays_demo.glb"
+  ],
+  "webgpu_postprocessing_lensflare": [
+    "examples/models/gltf/space_ship_hallway.glb",
+    "examples/textures/equirectangular/ice_planet_close.jpg"
+  ],
+  "webgpu_postprocessing_masking": [
+    "examples/textures/2294472375_24a3b8ef46_o.jpg",
+    "examples/textures/758px-Canestra_di_frutta_(Caravaggio).jpg"
+  ],
+  "webgpu_postprocessing_motion_blur": [
+    "examples/models/gltf/Xbot.glb",
+    "examples/textures/floors/FloorsCheckerboard_S_Diffuse.jpg",
+    "examples/textures/uv_grid_opengl.jpg"
+  ],
+  "webgpu_postprocessing_outline": [
+    "examples/models/obj/tree.obj"
+  ],
+  "webgpu_postprocessing_pixel": [
+    "examples/textures/checker.png"
+  ],
+  "webgpu_postprocessing_radial_blur": [],
+  "webgpu_postprocessing_retro": [
+    "examples/models/gltf/coffeeMug.glb",
+    "examples/textures/noises/perlin/128x128.png"
+  ],
+  "webgpu_postprocessing_smaa": [
+    "examples/textures/brick_diffuse.jpg"
+  ],
+  "webgpu_postprocessing_sobel": [
+    "examples/models/gltf/DragonAttenuation.glb"
+  ],
+  "webgpu_postprocessing_ssaa": [],
+  "webgpu_postprocessing_ssgi": [],
+  "webgpu_postprocessing_ssr": [
+    "examples/models/gltf/steampunk_camera.glb"
+  ],
+  "webgpu_postprocessing_ssr_denoise": [
+    "examples/models/gltf/dungeon_warkarma.glb",
+    "examples/textures/equirectangular/quarry_01_1k.hdr"
+  ],
+  "webgpu_postprocessing_sss": [
+    "examples/models/gltf/nemetona.glb"
+  ],
+  "webgpu_postprocessing_traa": [
+    "examples/textures/brick_diffuse.jpg"
+  ],
+  "webgpu_postprocessing_transition": [
+    "examples/textures/transition/transition6.png"
+  ],
+  "webgpu_procedural_texture": [],
+  "webgpu_rtt": [
+    "examples/textures/uv_grid_opengl.jpg"
+  ],
+  "webgpu_shadowmap": [],
+  "webgpu_shadowmap_opacity": [
+    "examples/models/gltf/DragonAttenuation.glb"
+  ],
+  "webgpu_shadowmap_pointlight": [],
+  "webgpu_shadowmap_vsm": [],
+  "webgpu_skinning": [
+    "examples/models/gltf/Michelle.glb"
+  ],
+  "webgpu_skinning_points": [
+    "examples/models/gltf/Michelle.glb"
+  ],
+  "webgpu_sky": [],
+  "webgpu_sprites": [
+    "examples/textures/sprite1.png"
+  ],
+  "webgpu_struct_drawindirect": [],
+  "webgpu_texturegather": [],
+  "webgpu_texturegrad": [
+    "examples/textures/uv_grid_opengl.jpg"
+  ],
+  "webgpu_textures_2d-array_compressed": [
+    "examples/textures/spiritedaway.ktx2"
+  ],
+  "webgpu_textures_partialupdate": [
+    "examples/textures/carbon/Carbon.png"
+  ],
+  "webgpu_tsl_angular_slicing": [
+    "examples/models/gltf/gears.glb",
+    "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_tsl_earth": [
+    "examples/textures/planets/earth_bump_roughness_clouds_4096.jpg",
+    "examples/textures/planets/earth_day_4096.jpg",
+    "examples/textures/planets/earth_night_4096.jpg"
+  ],
+  "webgpu_tsl_galaxy": [],
+  "webgpu_tsl_halftone": [
+    "examples/models/gltf/Michelle.glb"
+  ],
+  "webgpu_tsl_interoperability": [
+    "examples/textures/planets/earth_lights_2048.png"
+  ],
+  "webgpu_tsl_raging_sea": [],
+  "webgpu_tsl_vfx_flames": [
+    "examples/textures/noises/perlin/rgb-256x256.png",
+    "examples/textures/noises/voronoi/grayscale-256x256.png"
+  ],
+  "webgpu_upscaling_fsr1": [
+    "examples/models/gltf/LittlestTokyo.glb"
+  ],
+  "webgpu_upscaling_taau": [
+    "examples/models/gltf/LittlestTokyo.glb"
+  ],
+  "webgpu_volume_perlin": [],
+  "webgpu_water": [
+    "examples/models/gltf/pool.glb",
+    "examples/textures/equirectangular/moonless_golf_2k.hdr.jpg",
+    "examples/textures/water/Water_1_M_Normal.jpg",
+    "examples/textures/water/Water_2_M_Normal.jpg"
+  ]
+}

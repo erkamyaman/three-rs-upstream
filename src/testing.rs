@@ -91,16 +91,26 @@ pub fn pin_time(ms: Option<f64>) {
 /// wasm32-unknown-unknown and fails at run time, which is the right shape here
 /// — nothing in a page ever reaches an example's `main()`.
 pub fn write_png(path: &str, width: u32, height: u32, pixels: &[u8]) {
-    if let Some(parent) = std::path::Path::new(path).parent() {
-        std::fs::create_dir_all(parent).ok();
-    }
+    try_write_png(path, width, height, pixels).expect("three-rs: cannot write PNG");
+}
 
-    let file = std::fs::File::create(path).expect("three-rs: cannot create PNG");
+/// Write RGBA8 pixels and return file, encoding and flush errors to the caller.
+pub fn try_write_png(
+    path: &str,
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+) -> Result<(), png::EncodingError> {
+    if let Some(parent) = std::path::Path::new(path).parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let file = std::fs::File::create(path)?;
     let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), width, height);
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
-    let mut writer = encoder.write_header().expect("three-rs: PNG header");
-    writer.write_image_data(pixels).expect("three-rs: PNG data");
+    let mut writer = encoder.write_header()?;
+    writer.write_image_data(pixels)?;
+    writer.finish()
 }
 
 /// What `page.screenshot()` sees where the canvas is not opaque: Chrome
