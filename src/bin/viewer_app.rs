@@ -49,6 +49,10 @@
 //! [`FrameTimer::WARMUP`] frames have gone by, so the first frame's program
 //! builds and uploads never count.
 
+#[path = "viewer_cli.rs"]
+mod cli;
+
+use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -311,6 +315,12 @@ LoaderGltfIridescence, webgpu_loader_gltf_iridescence, "../../examples/webgpu_lo
 MaterialsTransmission, webgpu_materials_transmission, "../../examples/webgpu_materials_transmission.rs";
 UpscalingTaau, webgpu_upscaling_taau, "../../examples/webgpu_upscaling_taau.rs";}
 
+#[derive(Clone, Copy)]
+enum Direction {
+    Previous,
+    Next,
+}
+
 impl Which {
     /// The name with or without its `webgpu_` prefix, or its 1-based index in
     /// the table.
@@ -328,16 +338,55 @@ impl Which {
         self.name().trim_start_matches("webgpu_")
     }
 
-    /// The example after this one, for `]` and `VIEWER_AUTOSWITCH`.
-    fn next(self) -> Self {
-        let i = Self::ALL.iter().position(|w| *w == self).unwrap();
-        Self::ALL[(i + 1) % Self::ALL.len()]
+    /// Keep asset checks available after installation, when the source
+    /// checkout and the browser manifests may no longer exist.
+    fn check_assets(self) -> Result<(), String> {
+        type Assets = std::collections::BTreeMap<&'static str, Vec<&'static str>>;
+        static ASSETS: std::sync::LazyLock<Result<Assets, String>> =
+            std::sync::LazyLock::new(|| {
+                serde_json::from_str(include_str!("viewer_assets.json"))
+                    .map_err(|e| format!("invalid viewer asset list: {e}"))
+            });
+        let files = ASSETS
+            .as_ref()
+            .map_err(String::clone)?
+            .get(self.name())
+            .ok_or_else(|| format!("no asset list for {}", self.name()))?;
+        if files.is_empty() {
+            return Ok(());
+        }
+        if std::env::var("THREE_JS_DIR").is_err() && std::env::var("HOME").is_err() {
+            return Err(format!(
+                "{} needs {}. Set THREE_JS_DIR to the three.js checkout or try shadowmap.",
+                self.name(),
+                files[0]
+            ));
+        }
+        let three = three_rs::testing::three_js_dir();
+        for file in files {
+            let path = three.join(file);
+            if !path.is_file() {
+                return Err(format!(
+                    "{} needs {}. Set THREE_JS_DIR to the three.js checkout or try shadowmap.",
+                    self.name(),
+                    path.display()
+                ));
+            }
+        }
+        Ok(())
     }
 
-    /// The example before this one, for `[`.
-    fn previous(self) -> Self {
-        let i = Self::ALL.iter().position(|w| *w == self).unwrap();
-        Self::ALL[(i + Self::ALL.len() - 1) % Self::ALL.len()]
+    /// Skip scenes with missing assets when cycling. An explicitly requested
+    /// scene still reports the first missing file on startup.
+    fn neighbor(self, direction: Direction, available: impl Fn(Self) -> bool) -> Option<Self> {
+        let start = Self::ALL.iter().position(|&w| w == self).unwrap();
+        let len = Self::ALL.len();
+        (1..len)
+            .map(|offset| match direction {
+                Direction::Next => Self::ALL[(start + offset) % len],
+                Direction::Previous => Self::ALL[(start + len - offset) % len],
+            })
+            .find(|&which| available(which))
     }
 
     fn list() -> String {
@@ -527,10 +576,11 @@ impl Viewer {
         gpu.surface.configure(scene.renderer().device(), &config);
     }
 
-    fn switch(&mut self, which: Which) {
-        if which == self.which {
+    fn switch(&mut self, direction: Direction) {
+        let Some(which) = self.which.neighbor(direction, |w| w.check_assets().is_ok()) else {
+            eprintln!("viewer: no other scene has all its assets. Set THREE_JS_DIR to the three.js checkout.");
             return;
-        }
+        };
         println!("switching to {}", which.name());
         self.which = which;
         // Drop the old scene (and its device) before the new one is built.
@@ -657,7 +707,7 @@ impl ApplicationHandler for Viewer {
                 .expect("three-rs viewer: cannot create a window"),
         );
 
-        // A Vulkan surface needs the instance to carry the display handle, so
+        // The window surface needs the instance to carry the display handle, so
         // the instance is created here and handed to the renderer.
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: three_rs::BACKENDS,
@@ -723,8 +773,8 @@ impl ApplicationHandler for Viewer {
                 // key the controls bind is the example's.
                 match event.logical_key.as_ref() {
                     Key::Named(NamedKey::Escape) => event_loop.exit(),
-                    Key::Character("[") => self.switch(self.which.previous()),
-                    Key::Character("]") => self.switch(self.which.next()),
+                    Key::Character("[") => self.switch(Direction::Previous),
+                    Key::Character("]") => self.switch(Direction::Next),
                     key => {
                         let arrow = match key {
                             Key::Named(NamedKey::ArrowLeft) => Some(OrbitKey::ArrowLeft),
@@ -818,7 +868,7 @@ impl ApplicationHandler for Viewer {
                 if let Some(period) = self.autoswitch {
                     if self.last_switch.elapsed().as_secs_f64() >= period {
                         self.last_switch = Instant::now();
-                        self.switch(self.which.next());
+                        self.switch(Direction::Next);
                     }
                 }
                 self.redraw();
@@ -834,6 +884,48 @@ impl ApplicationHandler for Viewer {
 
 // ------------------------------------------------------------ headless mode
 
+fn presentation_path(shot: &str) -> String {
+    let stem = shot.strip_suffix(".png").unwrap_or(shot);
+    format!("{stem}.present.png")
+}
+
+// The two images already exist when the diagnostic strip runs. Comparing
+// file identities also covers hard links, which have different canonical paths.
+fn aliases_frame(strip: &std::path::Path, shot: &str) -> std::io::Result<bool> {
+    Ok(same_file::is_same_file(strip, shot)?
+        || same_file::is_same_file(strip, presentation_path(shot))?)
+}
+
+#[cfg(test)]
+#[test]
+fn protects_both_saved_images_from_strip_aliases() {
+    use std::fs;
+    let dir = std::env::temp_dir().join(format!("three-rs-strip-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let primary = dir.join("out.png");
+    let shot = primary.to_str().unwrap();
+    let present = std::path::PathBuf::from(presentation_path(shot));
+    let strip = dir.join("strip.png");
+    fs::write(&primary, b"canvas").unwrap();
+    fs::write(&present, b"present").unwrap();
+    fs::write(&strip, b"other").unwrap();
+    assert!(!aliases_frame(&strip, shot).unwrap());
+    fs::remove_file(&strip).unwrap();
+    for file in [&primary, &present] {
+        assert!(aliases_frame(file, shot).unwrap());
+        fs::hard_link(file, &strip).unwrap();
+        assert!(aliases_frame(&strip, shot).unwrap());
+        fs::remove_file(&strip).unwrap();
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(file, &strip).unwrap();
+            assert!(aliases_frame(&strip, shot).unwrap());
+            fs::remove_file(&strip).unwrap();
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
 /// The count half of the performance ladder: three more frames of the example,
 /// tiled into `target/e2e/<example>/strip.png` with each frame's draw calls and
 /// build counts in the gutter under it (issue #68).
@@ -842,7 +934,25 @@ impl ApplicationHandler for Viewer {
 /// reason: the time says a frame is cheap, the counts say why — a frame that
 /// re-uploads a live geometry or rebuilds a program shows an orange line here
 /// while staying well inside the time ceiling.
-fn write_strip(which: Which, scene: &mut Example) {
+fn write_strip(
+    which: Which,
+    scene: &mut Example,
+    screenshot: Option<&str>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = std::path::Path::new("target/e2e").join(which.name());
+    std::fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+    let path = dir.join("strip.png");
+    if path.try_exists()? {
+        if !path.is_file() {
+            return Err(format!("cannot write strip to {}", path.display()).into());
+        }
+        if let Some(shot) = screenshot {
+            if aliases_frame(&path, shot)? {
+                eprintln!("viewer: skipping the strip to preserve the saved images for {shot}");
+                return Ok(());
+            }
+        }
+    }
     let strip = three_rs::testing::strip(
         scene,
         |scene| scene.renderer(),
@@ -851,8 +961,7 @@ fn write_strip(which: Which, scene: &mut Example) {
             ("", &mut |_: &mut Example| {}),
             ("", &mut |_: &mut Example| {}),
         ],
-    )
-    .expect("three-rs viewer: the strip could not be read back");
+    )?;
 
     for (index, frame) in strip.frames.iter().enumerate() {
         println!(
@@ -863,31 +972,43 @@ fn write_strip(which: Which, scene: &mut Example) {
         );
     }
 
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("target/e2e")
-        .join(which.name());
-    std::fs::create_dir_all(&dir).expect("three-rs viewer: cannot create the strip directory");
-    let path = dir.join("strip.png");
-    strip.write_png(path.to_str().expect("three-rs viewer: the path is UTF-8"));
+    strip
+        .try_write_png(path.to_str().expect("the example name is UTF-8"))
+        .map_err(|e| format!("cannot write strip {}: {e}", path.display()))?;
     println!("{}: wrote {}", which.name(), path.display());
+    Ok(())
 }
 
 /// Drives `--orbit` / `--zoom` / `--pan` through the example's own controls,
 /// as synthetic events, so that what a flag renders is exactly what the same
 /// drag on the window would.
-fn drive(scene: &mut Example, size: (u32, u32), orbit: (f64, f64), zoom: f64, pan: (f64, f64)) {
+fn drive(
+    scene: &mut Example,
+    size: (u32, u32),
+    orbit: (f64, f64),
+    zoom: f64,
+    pan: (f64, f64),
+) -> Result<(), &'static str> {
     if orbit == (0.0, 0.0) && zoom == 0.0 && pan == (0.0, 0.0) {
-        return;
+        return Ok(());
     }
 
     let centre = (size.0 as f64 / 2.0, size.1 as f64 / 2.0);
-    let Some((controls, mut camera)) = scene.controls_and_camera() else {
-        eprintln!(
-            "--orbit/--zoom/--pan ignored: this example's page creates no OrbitControls, \
-             so neither does it"
-        );
-        return;
-    };
+    let (controls, mut camera) = scene
+        .controls_and_camera()
+        .ok_or("this example has no OrbitControls for --orbit, --zoom or --pan")?;
+    if !controls.enabled {
+        return Err("this example disables OrbitControls");
+    }
+    if orbit != (0.0, 0.0) && !controls.enable_rotate {
+        return Err("this example disables --orbit");
+    }
+    if zoom != 0.0 && !controls.enable_zoom {
+        return Err("this example disables --zoom");
+    }
+    if pan != (0.0, 0.0) && !controls.enable_pan {
+        return Err("this example disables --pan");
+    }
 
     let at = |button: OrbitButton, x: f64, y: f64| PointerEvent {
         pointer_id: 1,
@@ -936,25 +1057,34 @@ fn drive(scene: &mut Example, size: (u32, u32), orbit: (f64, f64), zoom: f64, pa
         );
         controls.pointer_up(&at(OrbitButton::Right, centre.0 + pan.0, centre.1 + pan.1));
     }
+    Ok(())
+}
+
+// Report filesystem and PNG errors to the caller,
+// including errors on the final flush, before claiming that the file exists.
+fn save_png(path: &str, width: u32, height: u32, pixels: &[u8]) -> Result<(), String> {
+    three_rs::testing::try_write_png(path, width, height, pixels)
+        .map_err(|e| format!("cannot write screenshot {path:?}: {e}"))
 }
 
 /// Renders `frames` frames headless, reporting the steady-state frame time
 /// (`--headless`), and with `path` also writes the canvas as a PNG plus the
 /// result of `Renderer::present()` into an off-screen `bgra8unorm` texture, so
 /// the blit the window uses is covered too (`--screenshot`).
-#[allow(clippy::too_many_arguments)] // internal to the viewer binary
-fn screenshot(
-    which: Which,
-    size: (u32, u32),
-    frames: u32,
-    path: Option<&str>,
-    orbit: (f64, f64),
-    zoom: f64,
-    pan: (f64, f64),
-    pinned: &[(String, f64)],
-    // `series` is `--times`: one file per time, named `<stem>_<t>.png`.
-    series: bool,
-) {
+fn screenshot(options: cli::Options) -> Result<(), Box<dyn std::error::Error>> {
+    let cli::Options {
+        which,
+        size,
+        frames,
+        shot,
+        orbit,
+        zoom,
+        pan,
+        pinned,
+        series,
+        ..
+    } = options;
+    let path = shot.as_deref();
     if !pinned.is_empty() {
         for (index, (label, time)) in pinned.iter().enumerate() {
             // `--time` / `--times`: the page's clock stands still at T, which
@@ -977,20 +1107,30 @@ fn screenshot(
                 );
             }
             scene.set_size(size.0, size.1);
-            drive(&mut scene, size, orbit, zoom, pan);
+            drive(&mut scene, size, orbit, zoom, pan)?;
 
-            for _ in 0..frames.max(1) {
+            for _ in 0..frames {
                 scene.animate();
             }
 
-            let Some(path) = path else { continue };
-            let (width, height, pixels) = scene.renderer().read_canvas_pixels().unwrap();
+            let Some(path) = path else {
+                scene
+                    .renderer()
+                    .device()
+                    .poll(wgpu::PollType::wait_indefinitely())?;
+                println!(
+                    "{}: rendered {frames} frame(s) at pinned t={time}s",
+                    which.name()
+                );
+                continue;
+            };
+            let (width, height, pixels) = scene.renderer().read_canvas_pixels()?;
             let out = if !series {
                 path.to_string()
             } else {
-                format!("{}_{label}.png", path.trim_end_matches(".png"))
+                format!("{}_{label}.png", path.strip_suffix(".png").unwrap_or(path))
             };
-            three_rs::testing::write_png(&out, width, height, &pixels);
+            save_png(&out, width, height, &pixels)?;
             println!(
                 "wrote {out} ({width}x{height}) at pinned t={time}s \
                  (Date.now() = performance.now() = {}ms)",
@@ -999,7 +1139,7 @@ fn screenshot(
         }
 
         three_rs::testing::pin_time(None);
-        return;
+        return Ok(());
     }
 
     let mut scene = Example::build(which, None);
@@ -1008,21 +1148,20 @@ fn screenshot(
         scene.renderer().adapter_info().name.clone()
     );
     scene.set_size(size.0, size.1);
-    drive(&mut scene, size, orbit, zoom, pan);
+    drive(&mut scene, size, orbit, zoom, pan)?;
 
     // Each frame is timed from the example's `animate()` to the GPU finishing
     // it — there is no vsync here, so this is the whole cost of a frame, the
     // number the e2e harness's steady-frame ceiling is compared against. The
     // clock runs, so the example animates exactly as it does in the window.
     let mut timer = FrameTimer::new();
-    for frame in 0..frames.max(1) {
+    for frame in 0..frames {
         let t0 = Instant::now();
         scene.animate();
         scene
             .renderer()
             .device()
-            .poll(wgpu::PollType::wait_indefinitely())
-            .unwrap();
+            .poll(wgpu::PollType::wait_indefinitely())?;
         let elapsed = t0.elapsed();
         timer.record(elapsed);
         if std::env::var("VIEWER_TRACE").is_ok() {
@@ -1037,12 +1176,40 @@ fn screenshot(
         timer.report()
     );
 
-    write_strip(which, &mut scene);
+    // The diagnostic strip animates three more frames. Save the requested
+    // frame and its presentation first, while they still show frame N.
+    if let Some(path) = path {
+        save_frame(&mut scene, path, frames)?;
+    }
+    write_strip(which, &mut scene, path)
+}
 
-    let Some(path) = path else { return };
-
-    let (width, height, pixels) = scene.renderer().read_canvas_pixels().unwrap();
-    three_rs::testing::write_png(path, width, height, &pixels);
+fn save_frame(
+    scene: &mut Example,
+    path: &str,
+    frames: u32,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let (width, height, pixels) = scene.renderer().read_canvas_pixels()?;
+    let present_path = presentation_path(path);
+    let check_distinct = || -> Result<(), Box<dyn std::error::Error>> {
+        if std::path::Path::new(&present_path).try_exists()?
+            && same_file::is_same_file(path, &present_path)?
+        {
+            return Err(
+                format!("presentation output {present_path} aliases screenshot {path}").into(),
+            );
+        }
+        Ok(())
+    };
+    // A dangling symlink may only start resolving when we create the first PNG.
+    let existed = std::path::Path::new(path).try_exists()?;
+    if existed {
+        check_distinct()?;
+    }
+    save_png(path, width, height, &pixels)?;
+    if !existed {
+        check_distinct()?;
+    }
     println!("wrote {path} ({width}x{height}) after {frames} frame(s)");
 
     // And the present path, into the format a Wayland surface hands out.
@@ -1063,7 +1230,9 @@ fn screenshot(
         view_formats: &[],
     });
     let view = target.create_view(&Default::default());
-    assert!(scene.renderer().present(&view, format));
+    if !scene.renderer().present(&view, format) {
+        return Err("nothing to present for screenshot".into());
+    }
 
     let bytes_per_row = (width * 4).div_ceil(256) * 256;
     let buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -1098,8 +1267,8 @@ fn screenshot(
 
     let slice = buffer.slice(..);
     slice.map_async(wgpu::MapMode::Read, |_| {});
-    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-    let padded = slice.get_mapped_range().unwrap().to_vec();
+    device.poll(wgpu::PollType::wait_indefinitely())?;
+    let padded = slice.get_mapped_range()?.to_vec();
     buffer.unmap();
 
     let mut rgba = Vec::with_capacity((width * height * 4) as usize);
@@ -1111,122 +1280,42 @@ fn screenshot(
         }
     }
 
-    let present_path = path.replace(".png", "") + ".present.png";
-    three_rs::testing::write_png(&present_path, width, height, &rgba);
+    save_png(&present_path, width, height, &rgba)?;
     println!("wrote {present_path} (the blit Renderer::present() does)");
+    Ok(())
 }
 
 /// The viewer's entry point; `src/bin/viewer.rs` calls it on every target but
 /// wasm32.
-pub fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-
-    let mut which = Which::ALL[0];
-    let mut size = (800u32, 500u32);
-    let mut frames = 1u32;
-    let mut shot: Option<String> = None;
-    let mut headless = false;
-    let mut orbit = (0.0f64, 0.0f64);
-    let mut zoom = 0.0f64;
-    let mut pan = (0.0f64, 0.0f64);
-    // `--time` / `--times`: the label is kept as typed, for the file name.
-    let mut pinned: Vec<(String, f64)> = Vec::new();
-    let mut series = false;
-
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--list" => {
-                println!("{}", Which::list());
-                return;
-            }
-            "--headless" => headless = true,
-            "--screenshot" => {
-                i += 1;
-                shot = Some(args[i].clone());
-            }
-            "--orbit" => {
-                i += 1;
-                orbit.0 = args[i].parse().expect("--orbit takes two numbers");
-                i += 1;
-                orbit.1 = args[i].parse().expect("--orbit takes two numbers");
-            }
-            "--time" => {
-                i += 1;
-                let label = args[i].clone();
-                let time = label.parse().expect("--time takes a number of seconds");
-                pinned = vec![(label, time)];
-                series = false;
-            }
-            "--times" => {
-                i += 1;
-                series = true;
-                pinned = args[i]
-                    .split(',')
-                    .map(|part| {
-                        let label = part.trim().to_string();
-                        let time = label
-                            .parse()
-                            .expect("--times takes a comma-separated list of seconds");
-                        (label, time)
-                    })
-                    .collect();
-            }
-            "--pan" => {
-                i += 1;
-                pan.0 = args[i].parse().expect("--pan takes two numbers");
-                i += 1;
-                pan.1 = args[i].parse().expect("--pan takes two numbers");
-            }
-            "--zoom" => {
-                i += 1;
-                zoom = args[i].parse().expect("--zoom takes a number");
-            }
-            "--frames" => {
-                i += 1;
-                frames = args[i].parse().expect("--frames takes a number");
-            }
-            "--width" => {
-                i += 1;
-                size.0 = args[i].parse().expect("--width takes a number");
-            }
-            "--height" => {
-                i += 1;
-                size.1 = args[i].parse().expect("--height takes a number");
-            }
-            other => match Which::parse(other) {
-                Some(w) => which = w,
-                None => {
-                    eprintln!(
-                        "usage: viewer <example | index> [--headless] [--screenshot out.png] \
-                         [--frames N] [--width W] [--height H] [--orbit DX DY] \
-                         [--zoom NOTCHES] [--pan DX DY] [--time T | --times T1,T2,...]\n\
-                         \x20      viewer --list\n\nexamples:\n{}",
-                        Which::list()
-                    );
-                    std::process::exit(2);
-                }
-            },
+pub fn main() -> ExitCode {
+    let options = match cli::parse() {
+        Ok(Some(options)) => options,
+        Ok(None) => return ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("viewer: {err}\nTry viewer --help");
+            return ExitCode::from(2);
         }
-        i += 1;
+    };
+    if let Err(err) = options.which.check_assets() {
+        eprintln!("viewer: {err}");
+        return ExitCode::FAILURE;
     }
-
-    if headless || shot.is_some() {
-        screenshot(
-            which,
-            size,
-            frames,
-            shot.as_deref(),
-            orbit,
-            zoom,
-            pan,
-            &pinned,
-            series,
-        );
-        return;
+    let result = if options.headless {
+        screenshot(options)
+    } else {
+        window(options.which, options.size)
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("viewer: {err}");
+            ExitCode::FAILURE
+        }
     }
+}
 
-    let event_loop = EventLoop::new().expect("three-rs viewer: no event loop");
+fn window(which: Which, size: (u32, u32)) -> Result<(), Box<dyn std::error::Error>> {
+    let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
 
     let now = Instant::now();
@@ -1248,7 +1337,92 @@ pub fn main() {
         last_switch: now,
     };
 
-    event_loop
-        .run_app(&mut viewer)
-        .expect("three-rs viewer: event loop failed");
+    event_loop.run_app(&mut viewer)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod asset_tests {
+    use super::{Direction, Example, Which};
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::path::Path;
+
+    fn web_assets(name: &str) -> Option<Vec<String>> {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("web/manifests")
+            .join(format!("{name}.json"));
+        match std::fs::read(&path) {
+            Ok(bytes) => Some(serde_json::from_slice(&bytes).unwrap()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => panic!("{}: {e}", path.display()),
+        }
+    }
+
+    #[test]
+    fn cycling_skips_missing_assets_in_both_directions_and_wraps() {
+        let assets: BTreeMap<String, Vec<String>> =
+            serde_json::from_str(include_str!("viewer_assets.json")).unwrap();
+        let local = |scene: Which| assets[scene.name()].is_empty();
+        let first = Which::DepthTexture;
+        let next = Which::Morphtargets;
+        assert!(local(first));
+        assert_eq!(first.neighbor(Direction::Next, local), Some(next));
+        assert_eq!(next.neighbor(Direction::Previous, local), Some(first));
+        let last = first.neighbor(Direction::Previous, local).unwrap();
+        assert_eq!(last.neighbor(Direction::Next, local), Some(first));
+        assert_eq!(first.neighbor(Direction::Next, |s| s == first), None);
+    }
+
+    #[test]
+    fn all_viewer_scenes_have_assets_and_match_the_browser_when_graded() {
+        let assets: BTreeMap<String, Vec<String>> =
+            serde_json::from_str(include_str!("viewer_assets.json")).unwrap();
+        assert_eq!(assets.len(), Which::ALL.len());
+        for which in Which::ALL {
+            let name = which.name();
+            let files = &assets[name];
+            if let Some(expected) = web_assets(name) {
+                assert_eq!(files, &expected, "{name}");
+            }
+            for file in files {
+                assert!(
+                    file.starts_with("examples/") && !file.contains(".."),
+                    "{file}"
+                );
+            }
+        }
+    }
+
+    // The browser manifest generator only covers graded scenes. Reuse those
+    // manifests and trace the other examples with the same IO recorder.
+    #[test]
+    #[ignore = "requires a GPU and a three.js checkout"]
+    fn generate_viewer_assets() {
+        let three = three_rs::testing::three_js_dir();
+        let mut assets = BTreeMap::new();
+        for which in Which::ALL {
+            let files = web_assets(which.name()).unwrap_or_else(|| {
+                three_rs::io::start_recording();
+                let _scene = Example::build_raw(which);
+                let paths = three_rs::io::stop_recording();
+                let files: BTreeSet<_> = paths
+                    .iter()
+                    .map(|path| {
+                        path.strip_prefix(&three)
+                            .unwrap()
+                            .to_string_lossy()
+                            .replace('\\', "/")
+                    })
+                    .collect();
+                files.into_iter().collect()
+            });
+            assets.insert(which.name(), files);
+        }
+        std::fs::create_dir_all("target").unwrap();
+        std::fs::write(
+            "target/viewer_assets.json",
+            serde_json::to_string_pretty(&assets).unwrap() + "\n",
+        )
+        .unwrap();
+    }
 }

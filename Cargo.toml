@@ -100,6 +100,8 @@ image-webp = "0.2.4"
 wgpu = { version = "30.0.1", default-features = false, features = ["vulkan"] }
 pollster = "1.0"
 winit = "0.30.8"
+# The viewer must recognize hard links and symlinks to both saved frames.
+same-file = "1.0"
 
 # Metal on macOS and iOS, where there is no Vulkan driver to select (see
 # `renderer::BACKENDS`). Features are additive, so this only adds the Metal
