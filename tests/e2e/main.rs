@@ -193,6 +193,14 @@ mod webgpu_postprocessing_radial_blur;
 #[allow(dead_code)]
 mod webgpu_postprocessing_ssaa;
 
+#[path = "../../examples/webgpu_postprocessing_sss.rs"]
+#[allow(dead_code)]
+mod webgpu_postprocessing_sss;
+
+#[path = "../../examples/webgpu_postprocessing_ao.rs"]
+#[allow(dead_code)]
+mod webgpu_postprocessing_ao;
+
 #[path = "../../examples/webgpu_postprocessing_ca.rs"]
 #[allow(dead_code)]
 mod webgpu_postprocessing_ca;
@@ -216,6 +224,10 @@ mod webgpu_refraction;
 #[path = "../../examples/webgpu_backdrop.rs"]
 #[allow(dead_code)]
 mod webgpu_backdrop;
+
+#[path = "../../examples/webgpu_backdrop_area.rs"]
+#[allow(dead_code)]
+mod webgpu_backdrop_area;
 
 #[path = "../../examples/webgpu_oit.rs"]
 #[allow(dead_code)]
@@ -385,6 +397,10 @@ mod webgpu_loader_gltf_diffuse_roughness;
 #[allow(dead_code)]
 mod webgpu_cubemap_mix;
 
+#[path = "../../examples/webgpu_cubemap_adjustments.rs"]
+#[allow(dead_code)]
+mod webgpu_cubemap_adjustments;
+
 #[path = "../../examples/webgpu_textures_partialupdate.rs"]
 #[allow(dead_code)]
 mod webgpu_textures_partialupdate;
@@ -433,6 +449,12 @@ mod webgpu_morphtargets;
 #[allow(dead_code)]
 mod webgpu_morphtargets_face;
 
+#[path = "../../examples/webgpu_compute_geometry.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_geometry;
+#[path = "../../examples/webgpu_compute_particles.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_particles;
 #[path = "../../examples/webgpu_compute_points.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_points;
@@ -448,6 +470,9 @@ mod webgpu_instance_points;
 #[path = "../../examples/webgpu_lights_physical.rs"]
 #[allow(dead_code)]
 mod webgpu_lights_physical;
+#[path = "../../examples/webgpu_lights_pointlights.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_pointlights;
 #[path = "../../examples/webgpu_lines_fat.rs"]
 #[allow(dead_code)]
 mod webgpu_lines_fat;
@@ -460,6 +485,9 @@ mod webgpu_lines_fat_wireframe;
 #[path = "../../examples/webgpu_mesh_batch.rs"]
 #[allow(dead_code)]
 mod webgpu_mesh_batch;
+#[path = "../../examples/webgpu_sandbox.rs"]
+#[allow(dead_code)]
+mod webgpu_sandbox;
 #[path = "../../examples/webgpu_shadowmap.rs"]
 #[allow(dead_code)]
 mod webgpu_shadowmap;
@@ -1564,6 +1592,50 @@ fn webgpu_postprocessing_ssaa() {
         out.display()
     );
     steady_frame(name, &mut app, webgpu_postprocessing_ssaa::animate, |app| {
+        app.renderer.device()
+    });
+}
+
+/// Both pages start their animation clock before the first RAF. That frame
+/// selects the second temporal sample and seeds TRAA's history without jitter.
+fn check_temporal_scene(name: &str, renderer: &mut three_rs::Renderer) {
+    let out = out_dir(name);
+    println!("adapter: {:?}", renderer.adapter_info());
+    assert_eq!(renderer.node_frame().frame_id, 2);
+    let (width, height, pixels) = renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+}
+
+#[test]
+fn webgpu_postprocessing_sss() {
+    let name = "webgpu_postprocessing_sss";
+    let _gpu = gpu();
+    let mut app = webgpu_postprocessing_sss::init();
+    webgpu_postprocessing_sss::animate(&mut app);
+    check_temporal_scene(name, &mut app.renderer);
+    steady_frame(name, &mut app, webgpu_postprocessing_sss::animate, |app| {
+        app.renderer.device()
+    });
+}
+
+#[test]
+fn webgpu_postprocessing_ao() {
+    let name = "webgpu_postprocessing_ao";
+    let _gpu = gpu();
+    let mut app = webgpu_postprocessing_ao::init();
+    webgpu_postprocessing_ao::animate(&mut app);
+    check_temporal_scene(name, &mut app.renderer);
+    steady_frame(name, &mut app, webgpu_postprocessing_ao::animate, |app| {
         app.renderer.device()
     });
 }
@@ -3065,6 +3137,41 @@ fn webgpu_lines_fat_wireframe() {
 }
 
 #[test]
+fn webgpu_sandbox() {
+    let name = "webgpu_sandbox";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_sandbox::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_sandbox::animate(&mut app);
+
+    // Sparse draws can slip through an image threshold. Check their native
+    // topologies in addition to the screenshot.
+    let render = app.renderer.info().render;
+    assert_eq!((render.points, render.lines), (1000, 4));
+
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, webgpu_sandbox::animate, |app| {
+        app.renderer.device()
+    });
+    let rotation = app.cube.borrow().rotation;
+    let frames = f64::from(STEADY_FRAMES + 1);
+    assert!((rotation.x - frames * 0.01).abs() < 1e-12);
+    assert!((rotation.y - frames * 0.02).abs() < 1e-12);
+}
+
+#[test]
 fn webgpu_pmrem_cubemap() {
     let name = "webgpu_pmrem_cubemap";
     let out = out_dir(name);
@@ -4019,6 +4126,58 @@ fn webgpu_cubemap_mix() {
     steady_frame(name, &mut app, webgpu_cubemap_mix::animate, |app| {
         app.renderer.device()
     });
+}
+
+/// Both HDRs contribute to the graded frame, with the mix taken from each
+/// fragment's height. The inspector reuses the same maps for all changes.
+#[test]
+fn webgpu_cubemap_adjustments() {
+    use webgpu_cubemap_adjustments::animate;
+    let name = "webgpu_cubemap_adjustments";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_cubemap_adjustments::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    println!("{name}: {} differing pixels", result.num_different_pixels);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+
+    app.adjustments.set_offset_hdr1(1.0);
+    animate(&mut app);
+    assert!(app.renderer.read_canvas_pixels().unwrap().2 != pixels);
+    app.adjustments.set_offset_hdr1(0.0);
+    app.adjustments.set_offset_hdr2(1.0);
+    animate(&mut app);
+    assert!(app.renderer.read_canvas_pixels().unwrap().2 != pixels);
+    app.adjustments.set_offset_hdr2(0.0);
+    for control in [
+        app.adjustments.mix.clone(),
+        app.adjustments.procedural.clone(),
+        app.adjustments.intensity.clone(),
+        app.adjustments.hue.clone(),
+        app.adjustments.saturation.clone(),
+        app.adjustments.blur_background.clone(),
+    ] {
+        let original = control.get();
+        control.set(vec![0.5]);
+        animate(&mut app);
+        assert!(app.renderer.read_canvas_pixels().unwrap().2 != pixels);
+        control.set(original);
+    }
+    animate(&mut app);
+    assert!(app.renderer.read_canvas_pixels().unwrap().2 == pixels);
 }
 
 /// The partial-update rung: a carbon-fibre plane whose map is patched by
@@ -6644,6 +6803,176 @@ fn webgpu_morphtargets_face() {
     assert!(changed > 1000, "the animated pose did not reach the GPU");
 }
 
+#[test]
+#[ignore = "three.js and Rust differ from the reference by the same 464 pixels on M4. Run tools/metal-parity.mjs for direct comparison"]
+fn webgpu_compute_particles() {
+    let name = "webgpu_compute_particles";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_compute_particles::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_compute_particles::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, webgpu_compute_particles::animate, |app| {
+        app.renderer.device()
+    });
+}
+
+#[test]
+fn compute_particles_bounce_and_respond_to_pointer_hits() {
+    use three_rs::nodes::tsl::{instance_index, instanced_array, vec4_join};
+    use three_rs::nodes::{ComputeFlow, Type};
+    use webgpu_compute_particles::{animate, init, pointer_move, PARTICLE_COUNT};
+
+    let _gpu = gpu();
+    let mut app = init();
+    // Pack the two padded vec3 arrays into (x, y, z, velocity.y) for readback.
+    let samples = instanced_array(PARTICLE_COUNT, Type::Vec4);
+    let capture = ComputeFlow::new(
+        vec![samples.element(instance_index()).assign(vec4_join(vec![
+            app.positions.element(instance_index()),
+            app.velocities.element(instance_index()).y(),
+        ]))],
+        PARTICLE_COUNT,
+    );
+    animate(&mut app);
+    app.renderer.compute(&capture).unwrap();
+    let first = app.renderer.read_storage_buffer(&samples).unwrap();
+    assert_eq!(first.len(), 200_000 * 4);
+    let offset = 200_000_f32.sqrt() / 2.;
+    let rebound = 0.00098_f32 * 0.99 * 0.8;
+    for (i, &[x, y, z, vy]) in first.as_chunks::<4>().0.iter().enumerate() {
+        assert!((x - (offset - (i % 447) as f32) * 0.2).abs() < 1e-5);
+        assert!((z - (offset - (i / 447) as f32) * 0.2).abs() < 1e-5);
+        assert_eq!(y, 0., "particle {i} passed through the floor");
+        assert!((vy - rebound).abs() < 1e-8, "missing bounce at {i}");
+    }
+
+    pointer_move(&mut app, 400., 250., 800., 500.);
+    animate(&mut app);
+    app.renderer.compute(&capture).unwrap();
+    let second = app.renderer.read_storage_buffer(&samples).unwrap();
+    // The center ray runs from (0,5,20) to (0,-8,0). The impulse originates
+    // one unit below its intersection with the floor, with a radius of 3.
+    let hit_z = 20. - 20. * 5. / 13.;
+    let mut lifted = 0;
+    for (&[x, _, z, _], &[px, py, pz, _]) in first
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(second.as_chunks::<4>().0)
+    {
+        let dist = (x * x + 1. + (z - hit_z).powi(2)).sqrt();
+        if dist >= 3. {
+            assert_eq!([px, py, pz], [x, 0., z]);
+        } else if dist < 2. {
+            assert!(py > 0., "a nearby particle stayed on the floor");
+            assert!((px - x) * x + (pz - z) * (z - hit_z) > 0.);
+            lifted += 1;
+        }
+    }
+    println!("{lifted} particles in the inner region lifted");
+    assert!(lifted > 200);
+}
+
+#[test]
+fn webgpu_compute_geometry() {
+    use three_rs::nodes::tsl::{attribute_array, float, instance_index, vec4_join};
+    use three_rs::nodes::{ComputeFlow, Type};
+    use three_rs::{Raycaster, Vector2, Vector3};
+    use webgpu_compute_geometry::{animate, pointer_move, App};
+
+    let name = "webgpu_compute_geometry";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_compute_geometry::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    println!("{name}: {} differing pixels", result.num_different_pixels);
+    assert!(result.pass, "{name}: {result:?}, see {}", out.display());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+
+    // The reference never moves the pointer. Verify a pinch and the following
+    // free spring step against the equations in webgpu_compute_geometry.html.
+    // Copy the padded vec3s to vec4s for read_storage_buffer.
+    let count = app.jelly.positions.count();
+    let output = attribute_array(count, Type::Vec4);
+    let value = vec4_join(vec![
+        app.jelly.positions.element(instance_index()),
+        float(1.),
+    ]);
+    let copy = ComputeFlow::new(vec![output.element(instance_index()).assign(value)], count);
+    let read = |app: &mut App| {
+        app.renderer.compute(&copy).unwrap();
+        app.renderer.read_storage_buffer(&output).unwrap()
+    };
+    let rest = read(&mut app);
+    let mesh = app.scene.node.children()[0].clone();
+    let geometry = mesh.borrow().geometry().unwrap().clone();
+    let gltf = geometry.position().unwrap().array();
+    assert_eq!(gltf.len(), count * 3);
+    for (vertex, original) in rest.as_chunks::<4>().0.iter().zip(gltf.as_chunks::<3>().0) {
+        assert_eq!(&vertex[..3], original);
+    }
+    let mut ray = Raycaster::default();
+    ray.set_from_camera(&Vector2::new(0.1, 0.1), &app.camera);
+    let hit = ray.intersect_object(&app.scene.node, true)[0].point;
+    pointer_move(&mut app, 440., 225., 800., 500.);
+    animate(&mut app);
+    let pinch = read(&mut app);
+    let (_, _, deformed) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(
+        deformed != pixels,
+        "the draw did not use the changed positions"
+    );
+    pointer_move(&mut app, 0., 0., 800., 500.);
+    animate(&mut app);
+    let released = read(&mut app);
+    let mut moved = 0;
+    for i in 0..count {
+        let vertex = |data: &[f32]| {
+            Vector3::new(
+                data[4 * i] as f64,
+                data[4 * i + 1] as f64,
+                data[4 * i + 2] as f64,
+            )
+        };
+        let base = vertex(&rest);
+        let mut world = base;
+        world.multiply_scalar(0.1);
+        let mut direction = hit;
+        direction.sub(&world).normalize();
+        let power = (0.25 - world.distance_to(&hit)).max(0.) * 0.22;
+        let speed = -0.4 * power * power * 0.94;
+        let first = power + speed;
+        let second = first + (speed - 0.4 * first * first) * 0.94;
+        for (data, step) in [(&pinch, first), (&released, second)] {
+            let mut expected = base;
+            expected.add_scaled_vector(&direction, step);
+            assert!(vertex(data).distance_to(&expected) < 1e-5, "vertex {i}");
+        }
+        moved += usize::from(power > 0.001);
+    }
+    println!("{name}: {moved} of {count} vertices in the brush");
+    assert!(moved > 0 && moved < count);
+}
+
 /// The rung whose pixels prove the least.
 ///
 /// Three's own frame is black apart from the particle cloud, which at 400x250
@@ -7115,6 +7444,78 @@ fn webgpu_lights_physical() {
     });
 }
 
+#[test]
+#[ignore = "three.js and Rust differ from the reference by the same 208 pixels on M4. Run tools/metal-parity.mjs for direct comparison"]
+fn webgpu_lights_pointlights() {
+    let name = "webgpu_lights_pointlights";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_lights_pointlights::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_lights_pointlights::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    println!("{name}: {} differing pixels", result.num_different_pixels);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, webgpu_lights_pointlights::animate, |app| {
+        app.renderer.device()
+    });
+}
+
+#[test]
+fn both_point_lights_deform_the_head_independently_of_illumination() {
+    let _gpu = gpu();
+    let mut app = webgpu_lights_pointlights::init();
+    // WaltHead.obj contributes 16,160 independent triangles, each expanded
+    // into four faces with per-face normals and shared displacement data.
+    {
+        let head = app.mesh.borrow();
+        let geometry = head.geometry().unwrap();
+        for name in ["position", "normal", "displaceNormal", "time", "seed"] {
+            assert_eq!(geometry.get_attribute(name).unwrap().count(), 16_160 * 12);
+        }
+    }
+
+    // Hide both lights and their marker spheres. Under ambient light alone
+    // moving either effector can only change the image through displacement.
+    for light in &app.lights {
+        light.borrow_mut().visible = false;
+    }
+    webgpu_lights_pointlights::animate(&mut app);
+    assert_eq!(app.lights[0].borrow().position.to_array(), [0., -30., 20.]);
+    assert_eq!(app.lights[1].borrow().position.to_array(), [20., 0., 0.]);
+    let (_, _, baseline) = app.renderer.read_canvas_pixels().unwrap();
+    for (index, light) in app.lights.iter().enumerate() {
+        let start = light.borrow().position;
+        light.borrow_mut().position.set(1000., 1000., 1000.);
+        app.renderer.render(&app.scene, &mut app.camera);
+        let (_, _, moved) = app.renderer.read_canvas_pixels().unwrap();
+        assert_eq!(baseline.len(), moved.len());
+        let changed = baseline
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(moved.as_chunks::<4>().0)
+            .filter(|(a, b)| a != b)
+            .count();
+        println!("effector {index} displaced {changed} pixels");
+        assert!(changed > 100, "effector {index} did not deform the head");
+        light.borrow_mut().position = start;
+    }
+    app.renderer.render(&app.scene, &mut app.camera);
+    let (_, _, restored) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(restored == baseline, "displacement did not reset");
+}
+
 /// `backdropNode` over `viewportSharedTexture()`: eight transparent spheres
 /// around a skinned Michelle, each filtering the frame drawn before it. Every
 /// sphere's `viewportSharedTexture()` is its own node, so the renderer copies
@@ -7159,6 +7560,52 @@ fn webgpu_backdrop() {
     steady_frame(name, &mut app, webgpu_backdrop::animate, |app| {
         app.renderer.device()
     });
+}
+
+/// The default checker uses the live model scale and 45 viewport taps.
+#[test]
+fn webgpu_backdrop_area() {
+    use webgpu_backdrop_area::{animate, set_effect, Effect};
+    let name = "webgpu_backdrop_area";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_backdrop_area::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    println!("{name}: {} differing pixels", result.num_different_pixels);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+
+    // Exercise the inspector after the reference frame, with the clock pinned.
+    let mut modes = vec![pixels];
+    for effect in [Effect::Blurred, Effect::Depth, Effect::Pixel] {
+        set_effect(&mut app, effect);
+        animate(&mut app);
+        let (_, _, changed) = app.renderer.read_canvas_pixels().unwrap();
+        assert!(
+            !modes.contains(&changed),
+            "two material modes look identical"
+        );
+        modes.push(changed);
+    }
+    set_effect(&mut app, Effect::Checker);
+    app.volume.borrow_mut().scale.x = 0.5;
+    animate(&mut app);
+    assert!(app.renderer.read_canvas_pixels().unwrap().2 != modes[0]);
+    app.volume.borrow_mut().scale.x = 1.0;
+    animate(&mut app);
+    assert!(app.renderer.read_canvas_pixels().unwrap().2 == modes[0]);
 }
 
 #[test]
@@ -7523,6 +7970,8 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_postprocessing_direct);
     rung!(webgpu_postprocessing_radial_blur);
     rung!(webgpu_postprocessing_ssaa);
+    rung!(webgpu_postprocessing_sss);
+    rung!(webgpu_postprocessing_ao);
     rung!(webgpu_postprocessing_ca);
     rung!(webgpu_postprocessing_bloom_selective);
     rung!(webgpu_postprocessing_anamorphic);
@@ -7560,6 +8009,7 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_shadowmap_vsm);
     rung!(webgpu_shadowmap_pointlight);
     rung!(webgpu_lights_physical);
+    rung!(webgpu_lights_pointlights);
     // The PMREM is built once, before the first frame; `update` is idempotent,
     // so the steady frames neither render nor upload anything for it.
     rung!(webgpu_pmrem_cubemap);
@@ -7574,10 +8024,13 @@ fn steady_frame_builds_nothing() {
     // The batch rewrites its indirect texture every `onBeforeRender()` and its
     // matrices texture every `animateMeshes()`; three.js uploads the same two.
     rung!(webgpu_mesh_batch, 2);
+    rung!(webgpu_compute_particles);
+    rung!(webgpu_compute_geometry);
     rung!(webgpu_compute_points);
     rung!(webgpu_lines_fat);
     rung!(webgpu_lines_fat_raycasting);
     rung!(webgpu_lines_fat_wireframe);
+    rung!(webgpu_sandbox);
     rung!(webgpu_loader_gltf);
     rung!(webgpu_loader_gltf_sheen);
     rung!(webgpu_mrt);
@@ -7603,6 +8056,7 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_materials_alphahash);
     rung!(webgpu_textures_partialupdate);
     rung!(webgpu_cubemap_mix);
+    rung!(webgpu_cubemap_adjustments);
     rung!(webgpu_loader_gltf_diffuse_roughness);
     rung!(webgpu_equirectangular);
     rung!(webgpu_loader_gltf_compressed);
@@ -7652,6 +8106,7 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_upscaling_taau, 0, 2);
     rung!(webgpu_upscaling_fsr1);
     rung!(webgpu_backdrop);
+    rung!(webgpu_backdrop_area);
     rung!(webgpu_oit);
     rung!(webgpu_multiple_rendertargets);
     rung!(webgpu_multiple_rendertargets_readback);
