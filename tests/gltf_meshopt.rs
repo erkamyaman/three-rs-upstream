@@ -401,6 +401,73 @@ fn facecap() {
     check("facecap.glb");
 }
 
+/// Reparent the same subtree the example uses. The renderer reads the mesh's
+/// weights, so a test that only observes GltfPrimitive's cell can pass while
+/// the head never moves.
+#[test]
+fn facecap_mixer_drives_the_render_mesh() {
+    use three_rs::animation::AnimationMixer;
+
+    if !three_js_present() {
+        return;
+    }
+    let path = asset("facecap.glb");
+    let Some(stdout) = node(&[path.as_os_str(), "--morph".as_ref()]) else {
+        return;
+    };
+    let reference: Value = serde_json::from_slice(&stdout).unwrap();
+    let gltf = GltfLoader::load(&path).unwrap();
+    let root = gltf.scene.children()[0].clone();
+    root.remove_from_parent();
+    let head = root.get_object_by_name("mesh_2").unwrap();
+    let primitive = gltf.primitive(&head).unwrap();
+    assert_eq!(primitive.morph_target_dictionary.len(), 52);
+    let clip = &gltf.animations[0];
+    assert_eq!(clip.tracks[0].name, reference["track"]);
+    // A user-set pose should survive playing and stopping the clip.
+    head.borrow_mut()
+        .mesh_mut()
+        .unwrap()
+        .morph_target_influences[0] = 0.75;
+    let mut mixer = AnimationMixer::new(Box::new(gltf.scene_resolver_for(&root)));
+    let action = mixer.clip_action(clip, None, None);
+    mixer.play(action);
+    let samples = reference["samples"].as_array().unwrap();
+    assert_eq!(samples.len(), 6);
+    for sample in samples {
+        let t = sample["t"].as_f64().unwrap();
+        mixer.set_time(t);
+        let object = head.borrow();
+        let mesh = object.mesh().unwrap();
+        let weights = &mesh.morph_target_influences;
+        assert_eq!(weights.len(), 52);
+        assert_eq!(*weights, *primitive.morph_target_influences.borrow());
+        for (i, w) in weights.iter().enumerate() {
+            let expected = sample["weights"][i].as_f64().unwrap();
+            assert!(
+                (w - expected).abs() < 1e-12,
+                "t={t} weight {i}: {w} vs {expected}"
+            );
+        }
+        for (j, index) in reference["indices"].as_array().unwrap().iter().enumerate() {
+            let v = mesh.get_vertex_position(index.as_u64().unwrap() as usize);
+            for (axis, value) in v.to_array().into_iter().enumerate() {
+                let want = sample["vertices"][j][axis].as_f64().unwrap();
+                assert!(
+                    (value - want).abs() < 1e-8,
+                    "t={t} vertex {index}[{axis}]: {value} vs {want}"
+                );
+            }
+        }
+    }
+    mixer.stop(action);
+    assert_eq!(
+        head.borrow().mesh().unwrap().morph_target_influences[0],
+        0.75
+    );
+    assert_eq!(primitive.morph_target_influences.borrow()[0], 0.75);
+}
+
 // --- the sweeps --------------------------------------------------------------
 
 /// xorshift64, so the sweeps are the same on every run.

@@ -20,7 +20,7 @@ use std::rc::Rc;
 use crate::animation::binding_target::{BindingTarget, TargetResolver};
 use crate::animation::property_binding::ParsedTrackName;
 use crate::core::ObjectRef;
-use crate::objects::Skeleton;
+use crate::objects::{Payload, Skeleton};
 
 /// Which `Object3D` property a [`NodeTarget`] is bound to. Three picks one of
 /// sixteen closures by binding type and versioning; these are the three
@@ -62,6 +62,13 @@ impl BindingTarget for NodeTarget {
             NodeProperty::Quaternion => write(buffer, offset, &object.quaternion.to_array()),
             NodeProperty::Scale => write(buffer, offset, &object.scale.to_array()),
             NodeProperty::MorphTargetInfluences(influences) => {
+                // Mesh owns a Vec that the renderer and user code see. Take
+                // its current value when saving the pre-animation pose.
+                if let Payload::Mesh(mesh) = &object.payload {
+                    if mesh.morph_target_influences.len() == influences.borrow().len() {
+                        return write(buffer, offset, &mesh.morph_target_influences);
+                    }
+                }
                 write(buffer, offset, &influences.borrow())
             }
         }
@@ -87,6 +94,11 @@ impl BindingTarget for NodeTarget {
                 let mut influences = influences.borrow_mut();
                 let n = influences.len();
                 influences.copy_from_slice(&buffer[offset..offset + n]);
+                // SkinnedMesh already shares the registered cell. Ordinary
+                // meshes own their render weights and need the same write.
+                if let Payload::Mesh(mesh) = &mut object.payload {
+                    mesh.morph_target_influences.clone_from(&influences);
+                }
             }
         }
 
