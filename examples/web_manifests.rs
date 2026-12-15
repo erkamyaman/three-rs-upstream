@@ -40,6 +40,9 @@ mod webgpu_instance_mesh;
 #[path = "webgpu_materials_basic.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_materials_basic;
+#[path = "webgpu_materials_lightmap.rs"]
+#[allow(dead_code)]
+mod webgpu_materials_lightmap;
 
 #[path = "webgpu_rtt.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -108,6 +111,9 @@ mod webgpu_lines_fat;
 #[path = "webgpu_lines_fat_raycasting.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_lines_fat_raycasting;
+#[path = "webgpu_lines_fat_wireframe.rs"]
+#[allow(dead_code)]
+mod webgpu_lines_fat_wireframe;
 
 #[path = "webgpu_pmrem_test.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -208,6 +214,9 @@ mod webgpu_deferred;
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_loader_gltf_anisotropy;
 
+#[path = "webgpu_loader_gltf_dispersion.rs"]
+#[allow(dead_code)]
+mod webgpu_loader_gltf_dispersion;
 #[path = "webgpu_loader_gltf_iridescence.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_loader_gltf_iridescence;
@@ -221,6 +230,9 @@ mod webgpu_compute_texture;
 #[path = "webgpu_materials_texture_manualmipmap.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_materials_texture_manualmipmap;
+#[path = "webgpu_textures_2d-array.rs"]
+#[allow(dead_code)]
+mod webgpu_textures_2d_array;
 #[path = "webgpu_textures_2d-array_compressed.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_textures_2d_array_compressed;
@@ -635,6 +647,18 @@ const GRADED: &[(&str, fn())] = &[
         drop(webgpu_materials_transmission::init())
     }),
     ("webgpu_portal", || drop(webgpu_portal::init())),
+    ("webgpu_lines_fat_wireframe", || {
+        drop(webgpu_lines_fat_wireframe::init())
+    }),
+    ("webgpu_textures_2d-array", || {
+        drop(webgpu_textures_2d_array::init())
+    }),
+    ("webgpu_loader_gltf_dispersion", || {
+        drop(webgpu_loader_gltf_dispersion::init())
+    }),
+    ("webgpu_materials_lightmap", || {
+        drop(webgpu_materials_lightmap::init())
+    }),
 ];
 
 /// Where the committed manifests live, one `<example>.json` each.

@@ -121,6 +121,7 @@
   ],
   "webgpu_lines_fat": [],
   "webgpu_lines_fat_raycasting": [],
+  "webgpu_lines_fat_wireframe": [],
   "webgpu_loader_gltf": [
     "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.bin",
     "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf",
@@ -140,6 +141,10 @@
   ],
   "webgpu_loader_gltf_diffuse_roughness": [
     "examples/models/gltf/DiffuseRoughnessParameterSweep.glb"
+  ],
+  "webgpu_loader_gltf_dispersion": [
+    "examples/models/gltf/DispersionTest.glb",
+    "examples/textures/equirectangular/pedestrian_overpass_1k.hdr"
   ],
   "webgpu_loader_gltf_iridescence": [
     "examples/models/gltf/IridescenceLamp.glb",
@@ -228,6 +233,12 @@
     "examples/textures/cube/Bridge2/posx.jpg",
     "examples/textures/cube/Bridge2/posy.jpg",
     "examples/textures/cube/Bridge2/posz.jpg"
+  ],
+  "webgpu_materials_lightmap": [
+    "examples/models/json/lightmap/lightmap-ao-shadow.png",
+    "examples/models/json/lightmap/lightmap.json",
+    "examples/models/json/lightmap/rocks.jpg",
+    "examples/models/json/lightmap/stone.jpg"
   ],
   "webgpu_materials_texture_manualmipmap": [
     "examples/textures/758px-Canestra_di_frutta_(Caravaggio).jpg"
@@ -421,6 +432,9 @@
   "webgpu_texturegather": [],
   "webgpu_texturegrad": [
     "examples/textures/uv_grid_opengl.jpg"
+  ],
+  "webgpu_textures_2d-array": [
+    "examples/textures/3d/head256x256x109.zip"
   ],
   "webgpu_textures_2d-array_compressed": [
     "examples/textures/spiritedaway.ktx2"

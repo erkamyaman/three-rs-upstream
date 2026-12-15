@@ -1,4 +1,4 @@
-# Checking the math and animation port
+# Comparing three-rs with Three.js
 
 A passing replay means that the selected Rust functions returned the recorded
 JavaScript values on these inputs. It says nothing about the rest of the
@@ -42,6 +42,69 @@ Running the static gate on the entire dependency also scans the renderer,
 examples in nested crates and the Node image grader. It flags size, file
 access and subprocesses. The isolated gate and full replay answer different
 questions. The full library has no passing static gate here.
+
+## Check state, geometry and texture sizes
+
+Run the second adapter from the same checkout with the environment above.
+
+```sh
+tools/verify/native/run.sh
+```
+
+This adapter reads the pinned sources from Git. It records calls before
+building the native bridge against the full crate. Rust Anything 6.1.0
+matched 4,694 calls across 12 probes on the M4, including 660 explicit
+inputs. The earlier 4,812 calls use a separate recording. Keep both reports
+when comparing revisions. A Rust edit during a build can invalidate a
+replay. Rebuild the bridge after the edit and retain the original digest.
+
+- Random probes feed both sides the same seeded draws. UUID checks compare
+  byte order and version bits. They make no claim about entropy.
+- The LOD probe compares two consecutive selections, every child's
+  visibility and a separate distance lookup. The second selection depends
+  on which child was visible in the first frame.
+- The crease probe compares ordered Float32 words from both edge and
+  wireframe buffers for folds and near-coincident vertices.
+- Other probes check typed components, asset URL resolution and the byte
+  length of eight texture formats. `cargo test --test extras_texture_utils`
+  exercises a wider format and type matrix, including rejected values.
+
+The adapter checks each explicit input and the full list of functions.
+A Rust replay must match every result and keep the original digest. A
+passing run does not measure unexecuted paths or prove rendering parity.
+
+## Four WebGPU scenes
+
+Use the same pinned checkout, with its Node dependencies installed.
+The native tests call Three's existing comparator on the rendered image.
+The browser command builds the web shell and runs the same four examples
+through Chrome's software WebGPU adapter.
+
+```sh
+cargo test --locked -p three-rs --test e2e -- \
+  webgpu_textures_2d_array webgpu_lines_fat_wireframe \
+  webgpu_materials_lightmap webgpu_loader_gltf_dispersion --test-threads=1
+web/build.sh
+node tools/web_gate.mjs webgpu_textures_2d-array webgpu_lines_fat_wireframe \
+  webgpu_materials_lightmap webgpu_loader_gltf_dispersion
+```
+
+The comparator requires fewer than 100 differing pixels at 400 × 250.
+The browser column uses the percentage printed by the web gate, rounded
+to two decimals.
+
+| Scene | M4 Metal pixels over tolerance | Chrome 159 SwiftShader |
+| --- | ---: | ---: |
+| Wide wireframe with inset | 58 | 0.00% |
+| Scalar data array, layer 54 at time zero | 0 | 0.00% |
+| Phong light map | 0 | 0.00% |
+| glTF dispersion | 0 | 0.03% |
+
+The light map test also changes its intensity and requires the pixels to
+change. The dispersion test disables the wavelength split on 20 prisms
+after timing the normal render. This raised the mismatch count from zero
+to 233 on Metal and failed the same reference as expected. The four tests
+cover the rendered content. They do not exercise the browser inspector.
 
 ## A green result that missed a bug
 

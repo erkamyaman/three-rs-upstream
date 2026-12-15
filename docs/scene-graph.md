@@ -484,8 +484,9 @@ ported.
 
 Still missing:
 
-- No `LOD` or `BundleGroup` arm in `project_object`.
-- No multi-material meshes: a mesh holds one material, so the
-  `geometry.groups` arm that picks `material[ group.materialIndex ]` is absent.
+- `BundleGroup` rendering is still missing. The renderer selects LOD levels
+  before walking their children and uses geometry groups to select materials
+  on multi-material meshes. See `tests/objects_lod.rs` and
+  `tests/loaders_object.rs`.
 - Sprite fog reads the mesh `positionView` rather than the sprite's billboarded
   one (see `tests/renderer_sprites.rs`); no graded rung has a fogged sprite.

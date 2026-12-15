@@ -54,3 +54,26 @@ reference misses also occur in the original JavaScript. The direct comparison
 finds zero pixels over the threshold in those frames. This check covers one
 deterministic frame per page. It cannot establish parity for animation,
 interaction or other devices.
+
+## Four more scenes
+
+The following run used the same M4, Chrome 159 and pinned Three.js sources.
+The depth scene is a passing control. Reproduce it with the environment
+from the first section.
+
+```sh
+node tools/metal-parity.mjs webgpu_depth_texture webgpu_lines_fat_wireframe \
+  webgpu_textures_2d-array webgpu_loader_gltf_dispersion webgpu_materials_lightmap
+```
+
+| Example | Rust vs JPEG | JS vs JPEG | Rust vs JS | Rust vs JS at any RGB difference |
+| --- | ---: | ---: | ---: | ---: |
+| `webgpu_depth_texture` | 0 | 0 | 0 | 0 |
+| `webgpu_lines_fat_wireframe` | 58 | 58 | 0 | 6 |
+| `webgpu_textures_2d-array` | 0 | 0 | 0 | 0 |
+| `webgpu_loader_gltf_dispersion` | 0 | 0 | 0 | 190 |
+| `webgpu_materials_lightmap` | 0 | 0 | 0 | 1,507 |
+
+The wireframe's 58 misses occur at the same locations in both renders.
+All four scenes pass at the original threshold. Only the texture array
+and depth control also agree on every scaled RGB pixel.

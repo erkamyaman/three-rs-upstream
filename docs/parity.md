@@ -10,6 +10,27 @@ This table preserves the upstream snapshot and its totals. The historical
 `tests/animation_keyframe_track.rs` and `tests/animation_animation_mixer.rs`
 for the current checks. No new WebGPU page is counted for that change.
 
+The current WebGPU suite adds four scenes to the original 100. The 215
+gradeable pages comprise 104 graded entries, 15 ignored reference tests
+and 96 other pages. An entry in the suite can still fail on a given GPU.
+Run the [verification steps](verification.md#four-webgpu-scenes) to check
+the new entries on your machine.
+
+The table below supersedes the corresponding older rows for the listed
+features. The export totals under Summary remain a historical snapshot.
+An implementation of one path does not imply all overloads work.
+
+| Area | Current support | Evidence |
+| --- | --- | --- |
+| Math and time | MathUtils random functions, UUIDs, proper Euler angles, normalized components, Clock and FrustumArray | `math_native`, `core_clock`, `math_frustum_array` |
+| Objects | LOD levels, hysteresis, selection, cloning and raycasting. No JSON serialization | `objects_lod`, render list unit test |
+| Geometry | EdgesGeometry, WireframeGeometry, BoxLineGeometry, wide wireframes and line distances | `geometries_edges`, `webgpu_lines_fat_wireframe` |
+| Texture utilities | contain, cover, fill, byte lengths, block rounding and nearest-filtered red data arrays | `extras_texture_utils`, `webgpu_textures_2d-array` |
+| Loading | AnimationLoader, Cache, Loader, LoaderUtils, default and explicit LoadingManager, synchronous FileLoader for local and preloaded assets | `loaders_animation`, `loaders_manager` |
+| Mesh files | STL and PLY with binary and text decoding. PLY stores double values as Float32. Invalid data and polygons larger than quads are rejected | `loaders_stl`, `loaders_ply` |
+| JSON and Phong | ObjectLoader for a single static mesh. MaterialLoader for Phong with local textures. Phong consumes light and specular maps | `loaders_object`, `webgpu_materials_lightmap` |
+| Physical materials | glTF dispersion and per-channel transmission, including the dispersion uniform | `gltf_loader`, `webgpu_loader_gltf_dispersion` |
+
 ## Summary
 
 | area | rows | Present | Partial | Absent | N.A. | Present of applicable |
@@ -52,7 +73,7 @@ TSL by family:
 | materialx | 49 | 48 | 0 | 1 | 0 |
 | utils | 77 | 47 | 16 | 4 | 10 |
 
-Graded examples: 100 (the rows of the README's graded table, `webgpu_textures_2d-array_compressed` among them; its `rung!` spells the name with an underscore). 15 more are ported but `#[ignore]`d because three.js fails its own reference on this machine; a row whose only check is one of those is Partial.
+Graded examples: 104 (the rows of the README's graded table, `webgpu_textures_2d-array_compressed` among them; its `rung!` spells the name with an underscore). 15 more are ported but `#[ignore]`d because three.js fails its own reference on this machine; a row whose only check is one of those is Partial.
 
 ### Pages
 
