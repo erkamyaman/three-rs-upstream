@@ -2439,8 +2439,22 @@ impl Renderer {
                 Some(Side::Front) => VARIANT_FRONT_SIDE,
                 _ => 0,
             };
-            let key = MaterialKey::of(material).variant(side_variant);
+            let mut key = MaterialKey::of(material).variant(side_variant);
             let mut material = material.clone();
+            // One scene override may draw meshes with different displacement
+            // maps. A cached shader holds the actual texture, so distinguish
+            // source bindings even when their sampler settings are identical.
+            if scene.override_material.is_some() && self.outline_selection.is_none() {
+                let source = item.material(&object).unwrap_or(&self.default_material);
+                if source.displacement_map.is_some() || material.displacement_map.is_some() {
+                    key = key.variant(hash_of(&(
+                        "override displacement",
+                        side_variant,
+                        source.displacement_map.as_ref().map(|map| map.id()),
+                    )));
+                    material.copy_displacement_from(source);
+                }
+            }
             if let Some(side) = side {
                 material.side = side;
             }
@@ -3952,6 +3966,8 @@ impl Renderer {
                 material_metalness: item.material.metalness,
                 material_roughness: item.material.roughness,
                 material_bump_scale: item.material.bump_scale,
+                material_displacement_scale: item.material.displacement_scale,
+                material_displacement_bias: item.material.displacement_bias,
                 material_ior: item.material.ior,
                 material_specular_intensity: item.material.specular_intensity,
                 material_specular_color: item.material.specular_color,

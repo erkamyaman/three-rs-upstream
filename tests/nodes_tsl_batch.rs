@@ -1014,6 +1014,22 @@ fn parallax_matches() {
 }
 
 #[test]
+fn parallax_uses_the_mapped_normal_only_for_the_requested_graph() {
+    // A displacement lookup outside the normal sub-build should depend on
+    // the sampled normal. The normal texture itself still needs the plain
+    // geometry frame, and later materials must get that frame back.
+    let page = |coords: NodeRef| fragment(vec4_join(vec![coords.xy(), float(0.0), float(1.0)]));
+    let original = page(parallax_uv(uv(), float(0.5)));
+    let map = three_rs::Texture::new(1, 1, Some(vec![128, 64, 255, 255]));
+    let mapped = normal_map(texture(&map));
+    let shifted = page(parallax_uv_with_normal(uv(), float(0.5), mapped));
+    assert!(shifted.contains("textureSample("), "{shifted}");
+    assert!(shifted.contains("NORMAL_TBNViewMatrix"), "{shifted}");
+    assert!(!original.contains("textureSample("));
+    assert_eq!(original, page(parallax_uv(uv(), float(0.5))));
+}
+
+#[test]
 fn camera_near_far_and_normal_matrix_match() {
     assert_body(
         "camera_near_far",

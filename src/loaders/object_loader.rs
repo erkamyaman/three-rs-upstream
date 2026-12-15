@@ -401,6 +401,9 @@ impl MaterialLoader {
         material.light_map_intensity = number(row, "lightMapIntensity", 1.)?;
         material.bump_map = map("bumpMap")?;
         material.bump_scale = number(row, "bumpScale", 1.)?;
+        material.displacement_map = map("displacementMap")?;
+        material.displacement_scale = number(row, "displacementScale", 1.)?;
+        material.displacement_bias = number(row, "displacementBias", 0.)?;
         material.specular_map = map("specularMap")?;
         material.emissive_map = map("emissiveMap")?;
         material.ao_map = map("aoMap")?;

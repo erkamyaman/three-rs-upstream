@@ -133,3 +133,43 @@ fn an_unlit_phong_material_samples_its_map() {
     assert_texel(&pixels, 0, 1, BLUE, "phong");
     assert_texel(&pixels, 1, 1, WHITE, "phong");
 }
+
+/// A shared override needs the *source* texture at each draw, even with
+/// identical sampler states. Non-unit normals distinguish normalized offsets
+/// from a naive multiply. Nearest filtering exercises the vertex textureLoad.
+#[test]
+fn displacement_maps_remain_distinct_under_a_shared_override() {
+    let mut scene = Scene::new();
+    scene.set_background(Color::from_hex(0));
+    scene.override_material = Some(MeshBasicNodeMaterial::new());
+    let mut plane = plane_geometry(4., 4., 1, 1);
+    plane.set_attribute(
+        "normal",
+        three_rs::core::BufferAttribute::new([2., 0., 0.].repeat(4), 3),
+    );
+    let plane = Rc::new(plane);
+    for (x, texel) in [(16., RED), (48., GREEN)] {
+        let map = Texture::new(1, 1, Some(texel.to_vec()));
+        map.set_min_filter(MinFilter::Nearest);
+        map.set_mag_filter(TextureFilter::Nearest);
+        let mut material = MeshBasicNodeMaterial::standard(Color::from_hex(0xffffff), 1., 0.);
+        material.displacement_map = Some(map);
+        material.displacement_scale = 8.;
+        material.displacement_bias = -4.;
+        let mesh = Mesh::new(plane.clone(), material);
+        mesh.borrow_mut().position.set(x, 32., 0.);
+        scene.add(&mesh);
+    }
+    let mut camera = OrthographicCamera::new(0., W as f64, H as f64, 0., -1., 1.);
+    let mut renderer = Renderer::new(RendererParameters::default()).unwrap();
+    renderer.set_size(W as f64, H as f64);
+    renderer.render(&scene, &mut camera);
+    let (_, _, pixels) = renderer.read_canvas_pixels().unwrap();
+    // Red has height 1, green has height 0. Thus x = 16 + 4 and 48 - 4.
+    for x in [20, 44] {
+        assert_eq!(rgb(&pixels, x, 32), [255; 3]);
+    }
+    for x in [12, 16, 24, 40, 48, 52] {
+        assert_eq!(rgb(&pixels, x, 32), [0; 3]);
+    }
+}
