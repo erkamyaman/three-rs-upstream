@@ -48,13 +48,13 @@ export THREE_JS_DIR=~/src/vendor/three.js   # this is the default location
 cargo test -p sdf-text --lib                # sdf-text unit tests; no GPU
 cargo test -p three-rs --lib                # three-rs unit tests; no GPU
 tools/ci_tests.sh no-gpu                    # every integration test that needs no GPU
-cargo test --workspace --no-fail-fast       # everything, the grader included; needs a Vulkan device
+cargo test --workspace --no-fail-fast       # all tests including the grader (Metal or Vulkan)
 cargo test --test e2e -- --nocapture        # the grader alone
 ```
 
-`tests/gpu_only` lists the integration tests that need a Vulkan adapter. A
-new test that creates a `Renderer` goes on it, or CI's no-GPU job fails with
-`NoAdapter`.
+`tests/gpu_only` lists the integration tests that need a GPU. Apple
+targets use Metal. Other native targets use Vulkan. Add any new test that
+creates a `Renderer` to this list so the no-GPU job skips it.
 
 The repository is laid out as a bare repo with one worktree per branch;
 `CLAUDE.md` describes it. That layout is the maintainer's habit, not a
@@ -67,7 +67,7 @@ Run what applies. CI (`.github/workflows/ci.yml`) now enforces `cargo fmt
 build and the tests on every push to `main` and every PR, the ones in
 `tests/gpu_only` on lavapipe (software Vulkan), so these are no longer just
 courtesy checks; the e2e grader remains the manual pre-merge gate described
-below, since it needs a real Vulkan adapter that no runner here has yet:
+below. Use a physical GPU and report which backend you ran.
 
 - `cargo fmt` on your new code. Do not reformat lines you did not otherwise
   change; it buries the diff.

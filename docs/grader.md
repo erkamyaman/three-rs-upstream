@@ -18,10 +18,11 @@ reproduce exactly, because three's screenshots were taken under them:
   `Math.random` uses it.
 - **`window.TESTING = true`.** A few examples branch on it; their ports take
   the testing branch.
-- **Pass** is pixelmatch at threshold 0.1 *and* fewer than 0.1% of pixels
-  different: at most 100 of the 100000 in the downscaled frame. The
-  comparison is `image.js`'s `compare()`, unchanged
-  (`three_rs::testing::compare` runs it under node).
+- **Pass** requires fewer than 0.1% of pixels to differ. At 400 × 250,
+  99 pixels pass and 100 fail. Three's `Image.compare` counts a pixel
+  when its squared RGB distance divided by `3 × 255²` exceeds `0.1²`.
+  `three_rs::testing::compare` runs that code unchanged under Node.
+  For a failing frame on Apple Silicon, [compare both renderers on the same device](metal.md).
 
 ## Calibration
 

@@ -104,7 +104,7 @@ pub enum Error {
     },
     /// A track name `PropertyBinding` cannot parse.
     TrackName(ParseTrackNameError),
-    /// No adapter to render on — no Vulkan device natively, or
+    /// No adapter to render on — no suitable Metal or Vulkan device natively, or
     /// `navigator.gpu.requestAdapter()` resolving to null in a browser.
     /// `wanted` is the `THREE_RS_ADAPTER_NAME` filter, when one was set and
     /// matched nothing; it is always `None` on wasm32, where the browser picks
@@ -242,9 +242,9 @@ impl fmt::Display for Error {
             ),
             Self::TrackName(error) => write!(f, "{error}"),
             Self::NoAdapter { wanted: Some(name) } => {
-                write!(f, "no Vulkan adapter matching THREE_RS_ADAPTER_NAME={name}")
+                write!(f, "no GPU adapter matching THREE_RS_ADAPTER_NAME={name}")
             }
-            Self::NoAdapter { wanted: None } => write!(f, "no Vulkan adapter found"),
+            Self::NoAdapter { wanted: None } => write!(f, "no GPU adapter found"),
             #[cfg(target_arch = "wasm32")]
             Self::NoAdoptedDevice => write!(
                 f,
