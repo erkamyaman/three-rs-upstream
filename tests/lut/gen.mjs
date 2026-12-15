@@ -57,7 +57,15 @@ function fnv1a64( bytes ) {
 
 }
 
-const f32Bytes = ( f32 ) => new Uint8Array( f32.buffer, f32.byteOffset, f32.byteLength );
+function f32Bytes( f32 ) {
+
+	const words = new Uint32Array( f32.buffer, f32.byteOffset, f32.length );
+	const bytes = Buffer.alloc( f32.byteLength );
+	for ( let i = 0; i < words.length; i ++ ) bytes.writeUInt32LE( words[ i ], i * 4 );
+	return bytes;
+
+}
+
 const f32Bits = ( f32 ) => Array.from( new Uint32Array( f32.buffer, f32.byteOffset, f32.length ) );
 
 function run( parse ) {
@@ -195,7 +203,11 @@ for ( const [ name, text ] of Object.entries( threeDlInputs ) ) {
 		f32: run( () => {
 
 			const r = new LUT3dlLoader().setType( FloatType ).parse( text );
-			return { size: r.size, bits: f32Bits( r.texture3D.image.data ) };
+			// The sign of the default NaN from 0 / 0 in RGB depends on the CPU.
+			const bits = f32Bits( r.texture3D.image.data ).map( ( word, i ) =>
+				name === 'zeros' && i % 4 !== 3 && word === 0xffc00000 ? 0x7fc00000 : word
+			);
+			return { size: r.size, bits };
 
 		} ),
 	};

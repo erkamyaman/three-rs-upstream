@@ -46,9 +46,7 @@ function fnv1a64( bytes ) {
 
 }
 
-const bits = ( f32 ) => Array.from( new Uint32Array( f32.buffer, f32.byteOffset, f32.length ) );
-
-function describe( text ) {
+function describe( text, label ) {
 
 	const group = new OBJLoader().parse( text );
 	return {
@@ -60,10 +58,24 @@ function describe( text ) {
 			for ( const name of Object.keys( geometry.attributes ) ) {
 
 				const array = geometry.attributes[ name ].array;
+				const words = new Uint32Array( array.buffer, array.byteOffset, array.length );
+				const bytes = Buffer.alloc( array.byteLength );
+				const head = [];
+				for ( let i = 0; i < words.length; i ++ ) {
+
+					// The sign of the default NaN from -Infinity - -Infinity in
+					// the malformed face's normal.z depends on the CPU.
+					let word = words[ i ];
+					if ( label === 'malformed_numbers' && name === 'normal' && i % 3 === 2 && word === 0xffc00000 ) word = 0x7fc00000;
+					bytes.writeUInt32LE( word, i * 4 );
+					if ( i < 18 ) head.push( word );
+
+				}
+
 				attributes[ name ] = {
 					count: geometry.attributes[ name ].count,
-					hash: fnv1a64( new Uint8Array( array.buffer, array.byteOffset, array.byteLength ) ),
-					head: bits( array.subarray( 0, 18 ) ),
+					hash: fnv1a64( bytes ),
+					head,
 				};
 
 			}
@@ -95,7 +107,7 @@ const synthetic = {
 
 const oracle = {
 	tree: describe( fs.readFileSync( path.join( THREE, 'examples/models/obj/tree.obj' ), 'utf8' ) ),
-	synthetic: Object.fromEntries( Object.entries( synthetic ).map( ( [ name, text ] ) => [ name, { text, ...describe( text ) } ] ) ),
+	synthetic: Object.fromEntries( Object.entries( synthetic ).map( ( [ name, text ] ) => [ name, { text, ...describe( text, name ) } ] ) ),
 };
 
 fs.writeFileSync( new URL( './oracle.json', import.meta.url ), JSON.stringify( oracle, null, '\t' ) + '\n' );

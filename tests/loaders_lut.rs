@@ -261,12 +261,33 @@ fn cube_quirks_match_three() {
     }
 }
 
-/// The float cases compare NaNs by bit pattern, and the oracle's were made on
-/// x86-64: the all-zero 3dl table divides 0 by 0 at run time, which x86's SSE
-/// answers with the default NaN `0xffc00000` (sign set), in node and in Rust
-/// alike. AArch64 and most other targets answer `0x7fc00000`, so on those
-/// this test and the oracle disagree until `gen.mjs` is rerun there. The NaN
-/// a malformed token parses to is `0x7fc00000` everywhere.
+// In the all-zero table, 0 / 0 in RGB can give the default quiet NaN
+// either sign. Match lut/gen.mjs without changing alpha or parsed NaNs.
+fn three_dl_bits(name: &str, index: usize, bits: u32) -> u32 {
+    if name == "zeros" && index % 4 != 3 && bits == 0xffc0_0000 {
+        0x7fc0_0000
+    } else {
+        bits
+    }
+}
+
+#[test]
+fn only_the_zero_table_rgb_nan_sign_is_portable() {
+    let nan = 0xffc0_0000;
+    assert_eq!(three_dl_bits("zeros", 0, nan), 0x7fc0_0000);
+    assert_eq!(three_dl_bits("zeros", 3, nan), nan);
+    assert_eq!(three_dl_bits("nan", 0, nan), nan);
+    for bits in [
+        0x8000_0000,
+        0xbf80_0000,
+        0xff80_0000,
+        0xffc0_0001,
+        0xff80_0001,
+    ] {
+        assert_eq!(three_dl_bits("zeros", 0, bits), bits);
+    }
+}
+
 #[test]
 fn three_dl_quirks_match_three() {
     let oracle = oracle();
@@ -294,11 +315,11 @@ fn three_dl_quirks_match_three() {
             "{label}: data"
         );
         let float = float_loader_3dl().parse(input).expect("parses");
-        assert_eq!(
-            f32_bits(&float.texture_3d),
-            words(&case["f32"]["bits"]),
-            "{label}: float data"
-        );
+        let mut bits = f32_bits(&float.texture_3d);
+        for (i, word) in bits.iter_mut().enumerate() {
+            *word = three_dl_bits(name, i, *word);
+        }
+        assert_eq!(bits, words(&case["f32"]["bits"]), "{label}: float data");
     }
 }
 
