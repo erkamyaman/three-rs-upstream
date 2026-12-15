@@ -1397,10 +1397,16 @@ fn setup_phong(
                 phong::direct_light(
                     light,
                     material.received_shadow_position_node.as_ref(),
-                    specular,
+                    specular.then(|| material_specular_strength(material)),
                     fragment,
                 );
             }
+        }
+
+        // NodeMaterial.setupLightMap adds an IrradianceNode after the scene
+        // lights. It contributes to indirect diffuse before the AO multiply.
+        if specular && material.light_map.is_some() && !ctx.lighting_disabled {
+            fragment.push(irradiance().assign(irradiance().add(material_light_map(material))));
         }
 
         // `AONode`, after the scene's lights and before `indirect()`. A pass
@@ -1757,6 +1763,7 @@ fn setup_standard(
     } else {
         None
     };
+    let use_dispersion = table.reads(Field::Dispersion) && material.dispersion > 0.0;
     if opaque_frame.is_some() {
         // `MaterialNode.TRANSMISSION`: the factor times the map's red channel.
         let transmission_value = match &material.transmission_map {
@@ -1772,6 +1779,9 @@ fn setup_standard(
         fragment.push(thickness().assign(thickness_value));
         fragment.push(attenuation_distance().assign(material_attenuation_distance()));
         fragment.push(attenuation_color().assign(material_attenuation_color()));
+        if use_dispersion {
+            fragment.push(dispersion().assign(material_dispersion()));
+        }
     }
 
     fragment.push(emissive_color().assign(material_emissive_value(material)));
@@ -1808,6 +1818,7 @@ fn setup_standard(
             use_clearcoat,
             use_diffuse_roughness,
             use_iridescence,
+            use_dispersion,
             opaque_frame,
             fragment,
         );

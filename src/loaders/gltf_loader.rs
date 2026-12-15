@@ -29,7 +29,7 @@
 //! `coffeeMug.glb` is one.
 //!
 //! The PBR material extensions `KHR_materials_anisotropy`, `_clearcoat`,
-//! `_diffuse_roughness`, `_emissive_strength`, `_ior`, `_iridescence`,
+//! `_diffuse_roughness`, `_dispersion`, `_emissive_strength`, `_ior`, `_iridescence`,
 //! `_sheen`, `_specular`, `_transmission` and `_volume` are read into
 //! [`GltfMaterial`] and onto the built material, as three's
 //! `GLTFMaterials*Extension.extendMaterialParams` do. `KHR_texture_transform`
@@ -44,7 +44,7 @@
 //! that merely uses it loads without it, as in three.
 //!
 //! Not ported (explicit TODOs): every other extension (among them
-//! `KHR_lights_punctual`, `KHR_materials_dispersion`, `EXT_texture_avif` and
+//! `KHR_lights_punctual`, `EXT_texture_avif` and
 //! `EXT_mesh_gpu_instancing`), `CUBICSPLINE` interpolation (needs
 //! `GLTFCubicSplineInterpolant`), cameras, primitive-key geometry
 //! deduplication and the `groups` it implies, and
@@ -283,6 +283,8 @@ pub struct GltfMaterial {
     pub clearcoat_normal_texture: Option<GltfTextureRef>,
     /// `KHR_materials_clearcoat.clearcoatNormalTexture.scale`, default 1.
     pub clearcoat_normal_scale: f64,
+    /// `KHR_materials_dispersion.dispersion` (default 0 when present).
+    pub dispersion: Option<f64>,
     /// `KHR_materials_transmission.transmissionFactor` (default 0).
     pub transmission_factor: Option<f64>,
     /// `KHR_materials_transmission.transmissionTexture`, a data map (R =
@@ -1749,6 +1751,10 @@ impl GltfLoader {
                     .pointer("/extensions/KHR_materials_clearcoat/clearcoatNormalTexture/scale")
                     .and_then(Value::as_f64)
                     .unwrap_or(1.0),
+                // `GLTFMaterialsDispersionExtension.extendMaterialParams`
+                dispersion: material_def
+                    .pointer("/extensions/KHR_materials_dispersion")
+                    .map(|ext| ext.get("dispersion").and_then(Value::as_f64).unwrap_or(0.0)),
                 // `GLTFMaterialsTransmission.extendMaterialParams`
                 transmission_factor: material_def
                     .pointer("/extensions/KHR_materials_transmission")
@@ -2172,6 +2178,7 @@ impl GltfLoader {
             || material.anisotropy_strength.is_some()
             || material.iridescence.is_some()
             || material.clearcoat_factor.is_some()
+            || material.dispersion.is_some()
             || material.transmission_factor.is_some()
             || material.thickness_factor.is_some();
         let mut out = if physical {
@@ -2341,6 +2348,9 @@ impl GltfLoader {
             out.clearcoat_normal_scale = Vector2::new(scale, scale);
         }
 
+        if let Some(dispersion) = material.dispersion {
+            out.dispersion = dispersion;
+        }
         // `GLTFMaterialsTransmission` / `GLTFMaterialsVolume`.
         if let Some(factor) = material.transmission_factor {
             out.transmission = factor;
@@ -2650,6 +2660,7 @@ const SUPPORTED_EXTENSIONS: &[&str] = &[
     "KHR_materials_anisotropy",
     "KHR_materials_clearcoat",
     "KHR_materials_diffuse_roughness",
+    "KHR_materials_dispersion",
     "KHR_materials_emissive_strength",
     "KHR_materials_ior",
     "KHR_materials_iridescence",
