@@ -8,13 +8,12 @@
 //! `LineLoop` is deliberately absent. `Renderer._projectObject()` errors on it
 //! ("Objects of type THREE.LineLoop are not supported. Please use THREE.Line or
 //! THREE.LineSegments."), so there is nothing to port.
-//!
-//! `computeLineDistances()` is not ported either: its only consumer is
-//! `LineDashedMaterial` / `dashSize`, which no rung needs.
 
 use std::rc::Rc;
 
-use crate::core::{BufferGeometry, Intersection, Object3D, ObjectRef, Raycaster, TypedArray};
+use crate::core::{
+    BufferAttribute, BufferGeometry, Intersection, Object3D, ObjectRef, Raycaster, TypedArray,
+};
 use crate::materials::MeshBasicNodeMaterial;
 use crate::math::{Matrix4, Ray, Sphere, Vector3};
 use crate::objects::Payload;
@@ -42,6 +41,46 @@ impl Line {
     #[allow(clippy::new_ret_no_self)] // `new` mirrors three.js's constructor and returns a scene-graph `ObjectRef`, not `Self`; public API, not changing.
     pub fn new(geometry: Rc<BufferGeometry>, material: MeshBasicNodeMaterial) -> ObjectRef {
         Self::node(geometry, material, false)
+    }
+
+    /// `Line.computeLineDistances()`. Accumulate in double precision and
+    /// store a Float32 distance per vertex. Only non-indexed lines support
+    /// this attribute. When geometry is shared, attach it to this node's
+    /// copy so a line strip and a list of segments can have different gaps.
+    pub fn compute_line_distances(object: &ObjectRef) -> &ObjectRef {
+        let mut node = object.borrow_mut();
+        let Some(line) = node.payload.line_mut() else {
+            return object;
+        };
+        let Some(position) = line.geometry.position() else {
+            return object;
+        };
+        if line.geometry.index.is_some() || position.item_size < 3 {
+            return object;
+        }
+
+        let mut distances = Vec::with_capacity(position.count());
+        let mut distance = 0.0_f64;
+        let step = if line.is_line_segments {
+            2
+        } else {
+            // Line.js starts its array with [ 0 ], even for an empty strip.
+            distances.push(0.);
+            1
+        };
+        for end in (1..position.count()).step_by(step) {
+            if line.is_line_segments {
+                // The gap from the previous segment does not count.
+                distances.push(distance as f32);
+            }
+            distance += position
+                .get_vector3(end - 1)
+                .distance_to(&position.get_vector3(end));
+            distances.push(distance as f32);
+        }
+        Rc::make_mut(&mut line.geometry)
+            .set_attribute("lineDistance", BufferAttribute::new(distances, 1));
+        object
     }
 
     /// The geometry half of `Line.intersectsFrustum( frustum )`, i.e.
@@ -215,6 +254,12 @@ impl LineSegments {
     #[allow(clippy::new_ret_no_self)] // `new` mirrors three.js's constructor and returns a scene-graph `ObjectRef`, not `Self`; public API, not changing.
     pub fn new(geometry: Rc<BufferGeometry>, material: MeshBasicNodeMaterial) -> ObjectRef {
         Line::node(geometry, material, true)
+    }
+
+    /// `LineSegments.computeLineDistances()`. Each pair starts at the
+    /// previous pair's cumulative distance.
+    pub fn compute_line_distances(object: &ObjectRef) -> &ObjectRef {
+        Line::compute_line_distances(object)
     }
 }
 

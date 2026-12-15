@@ -1,10 +1,12 @@
 //! Ports of `three.js/src/geometries`.
 
 mod box_geometry;
+mod box_line;
 mod capsule;
 mod circle;
 mod cone;
 mod cylinder;
+mod edges;
 mod extrude;
 mod lathe;
 mod plane;
@@ -20,10 +22,13 @@ mod torus_knot;
 mod tube;
 
 pub use box_geometry::{box_geometry, box_geometry_default};
+pub use box_line::{box_line_geometry, box_line_geometry_default};
 pub use capsule::capsule_geometry;
 pub use circle::{circle_geometry, circle_geometry_full};
 pub use cone::{cone_geometry, cone_geometry_full};
 pub use cylinder::{cylinder_geometry, cylinder_geometry_full};
+pub(crate) use edges::wireframe_positions;
+pub use edges::{edges_geometry, edges_geometry_default, wireframe_geometry};
 pub use extrude::{
     extrude_geometry, extrude_geometry_default_shape, ExtrudeGeometryOptions, UvGenerator,
 };

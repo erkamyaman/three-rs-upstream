@@ -1,6 +1,6 @@
 //! Ports of `three.js/src/extras/`: the `Curve` base class and its 2D / 3D
 //! subclasses, `CurvePath` / `Path` / `Shape` / `ShapePath`, `Earcut` and
-//! `ShapeUtils`, and `DataUtils`.
+//! `ShapeUtils`, `TextureUtils`, and `DataUtils`.
 
 pub(crate) mod bezier_curves;
 pub(crate) mod catmull_rom_curve3;
@@ -17,6 +17,7 @@ pub(crate) mod shape;
 pub(crate) mod shape_path;
 pub mod shape_utils;
 pub(crate) mod spline_curve;
+pub mod texture_utils;
 
 pub use bezier_curves::{
     BezierVector, CubicBezierCurve, CubicBezierCurve3, QuadraticBezierCurve, QuadraticBezierCurve3,
