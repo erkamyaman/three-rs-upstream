@@ -2,11 +2,9 @@
 
 Branch `dof-node`.
 
-**Not graded, and it cannot be.** three lists `webgpu_postprocessing_dof` in
-its own e2e exception list (`test/e2e/puppeteer.js`, under "Black screen").
-three's harness does not grade the page. `examples/screenshots/webgpu_postprocessing_dof.jpg`
-does exist, but three's CI does not hold its page to it. This is the same
-position as `webgpu_postprocessing_traa`.
+Three skips this page in its automated sweep. The pinned JPEG exists,
+but the [first and second JS frames](verification.md#what-the-six-ungraded-scenes-show)
+disagree. This example stays outside the graded table.
 
 ## What is checked instead
 

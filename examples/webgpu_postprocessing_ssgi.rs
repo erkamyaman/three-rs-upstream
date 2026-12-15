@@ -8,9 +8,9 @@
 //! an AO and a one-bounce GI texture, the page composites them as `color · ao
 //! + diffuse · gi`, and [`traa`] resolves the per-frame noise.
 //!
-//! **There is no rung.** three lists `webgpu_postprocessing_ssgi` in
-//! `test/e2e/puppeteer.js`'s exception list, so it has no reference
-//! screenshot to grade against. What the port checks instead is the SSGI and
+//! Three skips this page in its browser sweep. The pinned JPEG exists,
+//! but the first-frame comparison is diagnostic (see docs/verification.md).
+//! What the port checks instead is the SSGI and
 //! composite shaders, against three's dump in `tests/nodes_display_wgsl.rs`,
 //! and the AO / GI targets over several frames in `tests/ssgi_frames.rs`.
 //!

@@ -68,3 +68,29 @@ label) instead of being printed as an opaque handle.
 
 Nothing under `target/dumps/` is committed; regenerate it with the tool
 whenever you need to re-check a divergence.
+
+## Compare the first two frames
+
+For a page with one self-scheduling animation loop, `--second-frame`
+records one additional callback with time still frozen. Use a new output
+directory. This mode preserves the first screenshot and GPU trace. It
+writes `second-frame/frame.png` and `second-frame/passes.json` only after
+the next callback makes a clean draw. It rejects an ambiguous loop and
+refuses to mix diagnostic runs in the same folder.
+
+```sh
+example=webgpu_postprocessing_dof
+mkdir -p target
+dir=$(mktemp -d "$PWD/target/dof-XXXXXXXX")
+node tools/dump-webgpu.mjs "$example" --out "$dir" --second-frame
+for frame in actual_full.png second-frame/frame.png
+do
+  node src/testing/compare.mjs "$THREE_JS_DIR" "$dir/$frame" \
+    "$THREE_JS_DIR/examples/screenshots/$example.jpg" "$(dirname "$dir/$frame")"
+done
+```
+
+In the [M4 run](verification.md#what-the-six-ungraded-scenes-show),
+the first depth-of-field composite sampled a 1 × 1 target. On the
+second callback it saw the full 800 × 500 input. Rendering a second
+time inside the first callback did not have the same effect.
