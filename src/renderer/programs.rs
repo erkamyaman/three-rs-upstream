@@ -832,6 +832,19 @@ impl UniformContext<'_> {
         let mut data = vec![0u8; size as usize];
 
         for member in members {
+            let offset = member.offset as usize;
+            // A multi-row dispatch can exceed the exact integer range of
+            // f32. Write baked u32 uniforms (including the tail guard)
+            // directly from their original f64 values.
+            if let UniformSource::Value(values) = &member.source {
+                if member.ty.component_type() == Type::U32 {
+                    for (slot, &v) in values.iter().enumerate() {
+                        let start = offset + slot * 4;
+                        data[start..start + 4].copy_from_slice(&(v as u32).to_ne_bytes());
+                    }
+                    continue;
+                }
+            }
             let values: Vec<f32> = match &member.source {
                 UniformSource::CameraProjectionMatrix => {
                     self.camera_projection.to_f32_array().to_vec()
@@ -1102,14 +1115,6 @@ impl UniformContext<'_> {
                     .collect(),
             };
 
-            let offset = member.offset as usize;
-            // The two members whose bits are not an f32's: `ComputeNode`'s
-            // element count, `uniform( count, 'uint' )`, and PMREM's
-            // `uniform( INTEGRATION_SIZE, 'int' )` loop bound. They ride
-            // `UniformSource::Value` like every other baked value, so the type
-            // is what says how to write them. Exact for magnitudes below 2^24,
-            // which is every count a `dispatchWorkgroups` limit of 65535 groups
-            // of 64 can reach anyway.
             if member.ty.component_type() == Type::U32 {
                 let raw: Vec<u32> = values.iter().map(|&v| v as u32).collect();
                 data[offset..offset + raw.len() * 4].copy_from_slice(bytemuck::cast_slice(&raw));

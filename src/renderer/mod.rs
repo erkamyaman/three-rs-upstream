@@ -1289,6 +1289,13 @@ pub const BACKENDS: wgpu::Backends = wgpu::Backends::METAL;
 #[cfg(target_arch = "wasm32")]
 pub const BACKENDS: wgpu::Backends = wgpu::Backends::BROWSER_WEBGPU;
 
+#[cfg(not(target_arch = "wasm32"))]
+thread_local! {
+    static HOST_INSTANCE: std::cell::RefCell<Option<wgpu::Instance>> = const {
+        std::cell::RefCell::new(None)
+    };
+}
+
 #[cfg(target_arch = "wasm32")]
 thread_local! {
     /// The `(Adapter, Device, Queue)` a browser host created asynchronously
@@ -1325,16 +1332,35 @@ pub fn adopt_device(adapter: wgpu::Adapter, device: wgpu::Device, queue: wgpu::Q
 }
 
 impl Renderer {
+    /// Use the window's instance for every `Renderer::new` inside a synchronous
+    /// scene initializer on this thread. Compute kernels and render targets
+    /// created during initialization must stay on the device used for drawing.
+    /// The previous instance is restored on return or unwind.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn with_default_instance<T>(instance: wgpu::Instance, init: impl FnOnce() -> T) -> T {
+        struct Restore(Option<wgpu::Instance>);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                HOST_INSTANCE.set(self.0.take());
+            }
+        }
+        let _restore = Restore(HOST_INSTANCE.replace(Some(instance)));
+        init()
+    }
+
     /// `new WebGPURenderer( parameters )`, plus the `init()` three.js does
     /// lazily: picking an adapter and creating a device, either of which the
     /// machine can refuse.
     ///
-    /// Natively every `Renderer::new` in a process shares one instance and one
+    /// By default native renderers in a process share one instance and one
     /// adapter, picked by the first call (so `THREE_RS_ADAPTER_NAME` is read
     /// once); each renderer still gets its own device. See `shared_adapter`
     /// for why.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn new(parameters: RendererParameters) -> Result<Self, Error> {
+        if let Some(instance) = HOST_INSTANCE.with(|slot| slot.borrow().clone()) {
+            return Self::with_instance(parameters, instance);
+        }
         let adapter = shared_adapter()?;
         pollster::block_on(Self::with_adapter_async(parameters, adapter))
     }
@@ -1700,17 +1726,10 @@ impl Renderer {
     /// Rebuilds this renderer on `instance`, carrying over everything an
     /// example's `init()` set after `new()`.
     ///
-    /// A host with a window has to hand the renderer an instance that owns a
-    /// display handle, or there is no surface to present to. An example's
-    /// `init()` is the page's code and builds its own instance, so the host
-    /// swaps this one in underneath — and must not lose the
-    /// `RendererParameters` the example chose, the shadow map and tone mapping
-    /// it set, or how far it has already advanced the page's `Math.random`.
-    /// Doing it here rather than in the host means the host needs no table of
-    /// per-example renderer settings.
-    ///
-    /// The scene itself carries over untouched: every buffer, texture and
-    /// pipeline is uploaded lazily on the first render.
+    /// This copies renderer settings onto a new device. Textures and
+    /// buffers already allocated on the old device cannot move with them.
+    /// Use [`Renderer::with_default_instance`] before scene initialization
+    /// when a scene may submit GPU work before its first render.
     ///
     /// Native only — a browser host has no second instance to move to.
     #[cfg(not(target_arch = "wasm32"))]
@@ -4484,6 +4503,9 @@ impl Renderer {
     /// `onInit` is run when the outer kernel's pipeline is created, i.e. once
     /// for the life of the renderer, matching three's
     /// `computeNode.onInitFunction = null` after the first call.
+    ///
+    /// Returns [`Error::ComputeDispatch`] if the scalar count, the padded grid
+    /// or its flattened indices cannot be represented safely.
     pub fn compute(&mut self, flow: &ComputeFlow) -> Result<(), Error> {
         self.compute_dispatch(flow, None)
     }
@@ -4559,6 +4581,20 @@ impl Renderer {
         flow: &ComputeFlow,
         indirect: Option<&crate::core::IndirectStorageBufferAttribute>,
     ) -> Result<(), Error> {
+        let invalid_dispatch = || Error::ComputeDispatch {
+            count: flow.count,
+            workgroup_size: flow.workgroup_size,
+        };
+        if u32::try_from(flow.count).is_err()
+            || flow.workgroup_size.contains(&0)
+            || flow
+                .workgroup_size
+                .into_iter()
+                .try_fold(1u32, u32::checked_mul)
+                .is_none()
+        {
+            return Err(invalid_dispatch());
+        }
         let key = compute_flow_key(flow);
         let program = match self.compute_programs.get(&key) {
             Some(entry) if entry.is_for(flow) => entry.program.clone(),
@@ -4568,13 +4604,19 @@ impl Renderer {
                 // and never renders, which never reaches `sweep_caches()`.
                 self.compute_programs.retain(|_, entry| entry.is_live());
                 self.info.build.programs_compiled += 1;
-                let program = Rc::new(NodeBuilder::new().build_compute(flow));
+                let limit = self.device.limits().max_compute_workgroups_per_dimension;
+                let program = Rc::new(NodeBuilder::new().build_compute_for_limit(flow, limit));
                 self.compute_programs
                     .insert(key, ComputeEntry::new(flow, program.clone()));
                 program
             }
         };
 
+        // An indirect dispatch supplies its own dimensions. It can reuse
+        // this shader even if the equivalent direct grid is too large.
+        if indirect.is_none() && !program.direct_dispatch_valid {
+            return Err(invalid_dispatch());
+        }
         if self.subgroups_unsupported(program.subgroups) {
             return Ok(());
         }
@@ -4609,7 +4651,7 @@ impl Renderer {
         }
 
         // `time` is the render group's one uniform a kernel can read; it is
-        // the `NodeFrame`'s, which the last `render()` advanced.
+        // which the last `render()` advanced.
         let uniforms = UniformContext {
             time: self.node_frame.time,
             ..Default::default()
