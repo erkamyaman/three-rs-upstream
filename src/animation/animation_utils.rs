@@ -1,9 +1,6 @@
 //! Port of `three.js/src/animation/AnimationUtils.js`.
 //!
-//! Only the clip-independent helpers live here. The three.js module also
-//! exports `subclip()` and `makeClipAdditive()`, which operate on
-//! `AnimationClip` / `KeyframeTrack`; they are **deferred to the clip port**
-//! and will land next to those types rather than here.
+//! Includes clip editing and the array helpers used by keyframe tracks.
 //!
 //! Three's `convertArray( array, type )` and `isTypedArray( object )` have no
 //! Rust counterpart and are deliberately not exposed:
@@ -156,6 +153,8 @@ pub fn subclip(
 
         let mut times = Vec::new();
         let mut values = Vec::new();
+        let mut strings = Vec::new();
+        let mut handles = Vec::new();
 
         for j in 0..track.times.len() {
             let frame = track.times[j] * fps;
@@ -166,8 +165,14 @@ pub fn subclip(
 
             times.push(track.times[j]);
 
-            for k in 0..value_size {
-                values.push(track.values[j * value_size + k]);
+            let range = j * value_size..(j + 1) * value_size;
+            if track.value_type() == TrackValueType::String {
+                strings.extend_from_slice(&track.strings[range]);
+            } else {
+                values.extend_from_slice(&track.values[range.clone()]);
+                if !track.bezier_handles.is_empty() {
+                    handles.extend_from_slice(track.bezier_handles.get(range).unwrap_or_default());
+                }
             }
         }
 
@@ -177,6 +182,8 @@ pub fn subclip(
 
         track.times = times;
         track.values = values;
+        track.strings = strings;
+        track.bezier_handles = handles;
 
         tracks.push(track.clone_track());
     }
@@ -237,12 +244,10 @@ pub fn make_clip_additive(
         }
     };
 
-    let num_tracks = reference.tracks.len();
     let reference_time = reference_frame / fps;
 
     // Make each track's values relative to the values at the reference frame
-    for i in 0..num_tracks {
-        let reference_track = &reference.tracks[i];
+    for reference_track in &reference.tracks {
         let reference_track_type = reference_track.value_type();
 
         // Skip this track if it's non-numeric
@@ -289,8 +294,7 @@ pub fn make_clip_additive(
                     interpolant.evaluate(reference_time);
                     interpolant.result_buffer()[start_index..end_index].to_vec()
                 }
-                // No interpolant exists only for a Bezier track, which Three
-                // would crash on here; fall back to the first keyframe.
+                // Non-numeric tracks were filtered out above.
                 None => reference_track.values[start_index..end_index].to_vec(),
             };
         }
@@ -329,6 +333,17 @@ pub fn make_clip_additive(
                 );
             } else {
                 let value_end = target_value_size - target_offset * 2;
+
+                // Tangent values are absolute, so translate them as well.
+                if let Some(handles) = target_track
+                    .bezier_handles
+                    .get_mut(value_start..value_start + value_end)
+                {
+                    for (pair, r) in handles.iter_mut().zip(&reference_value) {
+                        pair.incoming[1] -= *r;
+                        pair.outgoing[1] -= *r;
+                    }
+                }
 
                 // Subtract each value for all other numeric track types
                 for (t, r) in target_track.values[value_start..value_start + value_end]

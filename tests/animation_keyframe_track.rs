@@ -252,6 +252,26 @@ fn quaternion_keyframe_track() {
     assert!((actual[3] - eighth.cos()).abs() < 1e-12);
 }
 
+#[test]
+fn quaternion_bezier_without_handles_interpolates_components() {
+    // three.js 5f610f5: the same keys in mode 2301 take the SLERP path.
+    let mut track = KeyframeTrack::quaternion(
+        ".quaternion",
+        vec![0.0, 1.0],
+        vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0],
+        Some(InterpolationMode::Bezier),
+    )
+    .unwrap();
+    assert_eq!(track.get_interpolation(), InterpolationMode::Bezier);
+    let mut sampler = track.create_interpolant(None).unwrap();
+    assert_eq!(sampler.evaluate(0.5), &[0.0, 0.0, 0.5, 0.5]);
+
+    track.set_interpolation(InterpolationMode::Smooth).unwrap();
+    assert_eq!(track.get_interpolation(), InterpolationMode::Linear);
+    let mut sampler = track.create_interpolant(None).unwrap();
+    assert!((sampler.evaluate(0.5)[2] - std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-12);
+}
+
 // StringKeyframeTrack — name: '.name', times: [ 0 ], values: [ 'foo' ]
 #[test]
 fn string_keyframe_track() {
@@ -287,4 +307,129 @@ fn no_keyframes_is_an_error() {
         error.to_string(),
         "no keyframes in track named .material.opacity"
     );
+}
+
+#[test]
+fn bezier_without_handles_is_linear_and_bad_pairs_are_rejected() {
+    let mut data = serde_json::json!({
+        "name": ".weight", "type": "number", "times": [0,2], "values": [2,10],
+        "interpolation": 2303
+    });
+    let track = KeyframeTrack::parse(&data).unwrap();
+    let mut sampler = track.create_interpolant(Some(vec![])).unwrap();
+    assert_eq!(sampler.evaluate(0.5), [4.0]);
+    data["settings"] = serde_json::json!({"inTangents":[0,2,1,9]});
+    let partial = KeyframeTrack::parse(&data).unwrap();
+    assert_eq!(partial, track);
+    for bad in [
+        serde_json::json!([0, 2]),
+        serde_json::json!([0, "x", 2, 10]),
+    ] {
+        data["settings"]["outTangents"] = bad;
+        assert!(KeyframeTrack::parse(&data).is_err());
+    }
+}
+
+#[test]
+fn bezier_handles_follow_keys_through_clip_edits() {
+    use three_rs::animation::{animation_utils, AnimationClip};
+    let mut track = KeyframeTrack::parse(&serde_json::json!({
+        "name": ".weight", "type": "number", "times": [0,1,2], "values": [1,1,1],
+        "interpolation": 2303,
+        "settings": {
+            "inTangents": [0,1,0.75,2,1.75,5],
+            "outTangents": [0.25,2,1.25,5,2,1]
+        }
+    }))
+    .unwrap();
+    assert!(track.validate());
+    track.optimize();
+    assert_eq!(track.times.len(), 3);
+    let source = AnimationClip::from_tracks("curve", vec![track.clone_track()]);
+    let mut part = animation_utils::subclip(&source, "tail", 1., 3., 1.);
+    track.trim(1., 2.).shift(-1.);
+    assert_eq!(part.tracks[0], track);
+    assert_eq!(track.bezier_handles[0].outgoing, [0.25, 5.0]);
+    let sample = |t: &KeyframeTrack| t.create_interpolant(None).unwrap().evaluate(0.5)[0];
+    assert_eq!(sample(&track), 4.);
+    animation_utils::make_clip_additive(&mut part, 0., None, 1.);
+    assert_eq!(sample(&part.tracks[0]), 3.);
+    assert_eq!(sample(&source.tracks[0]), 1.75);
+}
+
+#[test]
+fn subclip_keeps_strings_in_step_with_numeric_tracks() {
+    use three_rs::animation::{animation_utils, AnimationClip};
+    let labels = KeyframeTrack::string(
+        ".name",
+        vec![0., 1., 2.],
+        vec!["a".into(), "b".into(), "c".into()],
+    )
+    .unwrap();
+    let source = AnimationClip::from_tracks("names", vec![labels]);
+    let tail = animation_utils::subclip(&source, "tail", 1., 3., 1.);
+    assert_eq!(tail.tracks[0].times, [0., 1.]);
+    assert_eq!(tail.tracks[0].strings, ["b", "c"]);
+}
+
+#[test]
+fn bezier_scale_preserves_large_adjacent_key_times_and_handles() {
+    use three_rs::math::BezierHandles;
+
+    let mut track = KeyframeTrack::number(
+        ".weight",
+        vec![100_000_000.0, 100_000_001.0],
+        vec![0.0, 0.0],
+        Some(InterpolationMode::Bezier),
+    )
+    .unwrap();
+    track.bezier_handles = vec![
+        BezierHandles {
+            incoming: [100_000_000.0, 0.0],
+            outgoing: [100_000_000.25, 1.0],
+        },
+        BezierHandles {
+            incoming: [100_000_000.75, 1.0],
+            outgoing: [100_000_001.0, 0.0],
+        },
+    ];
+
+    track.scale(0.5);
+    assert_eq!(track.times, [50_000_000.0, 50_000_000.5]);
+    assert_eq!(track.bezier_handles[0].outgoing, [50_000_000.125, 1.0]);
+    assert_eq!(track.bezier_handles[1].incoming, [50_000_000.375, 1.0]);
+    let mut sampler = track.create_interpolant(None).unwrap();
+    assert_eq!(sampler.evaluate(50_000_000.25), [0.75]);
+}
+
+// Three 5f610f5, AnimationClip.parse followed by createInterpolant([]).
+#[test]
+fn bezier_clip_rounds_before_and_after_frame_rate_conversion() {
+    use three_rs::animation::AnimationClip;
+    for (times, values, expected) in [
+        ([0., 30.], [0., 1.], 0.7789532807934993),
+        ([0.3, 29.3], [0.1, 0.7], 0.6858781423661254),
+    ] {
+        let clip = AnimationClip::parse(&serde_json::json!({
+            "name":"ease", "fps":30, "tracks":[{
+                "name":".weight", "type":"number", "times":times, "values":values,
+                "interpolation":2303,
+                "settings":{"inTangents":[0,0,8,1],"outTangents":[7,0,30,1]}
+            }]
+        }))
+        .unwrap();
+        let track = &clip.tracks[0];
+        // At 0.3 and 29.3 frames the first Float32Array write changes
+        // which representable time is nearest after conversion to seconds.
+        let seconds = |frame: f64| f64::from((f64::from(frame as f32) / 30.0) as f32);
+        assert_eq!(track.times, times.map(seconds));
+        assert_eq!(track.bezier_handles[0].outgoing[0], seconds(7.0));
+        assert_eq!(track.bezier_handles[1].incoming[0], seconds(8.0));
+        let sample = track.create_interpolant(None).unwrap().evaluate(0.5)[0];
+        assert!((sample - expected).abs() < 1e-12, "{sample} != {expected}");
+        assert_eq!(
+            AnimationClip::parse(&clip.to_json()).unwrap().tracks,
+            clip.tracks
+        );
+    }
 }

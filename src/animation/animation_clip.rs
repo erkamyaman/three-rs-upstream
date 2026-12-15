@@ -149,6 +149,9 @@ impl AnimationClip {
 
     /// `AnimationClip.parse( json )`.
     ///
+    /// Imported Bézier keys and handles use Three's `Float32Array` precision
+    /// both when read and when converting frame times to seconds.
+    ///
     /// Three throws from `parseKeyframeTrack()` for an unknown or missing track
     /// type; that propagates as `Err` here.
     pub fn parse(json: &Value) -> Result<Self, Error> {
@@ -167,7 +170,7 @@ impl AnimationClip {
 
         for json_track in json_tracks {
             let mut track = KeyframeTrack::parse(json_track)?;
-            track.scale(frame_time);
+            track.scale_from_frames(frame_time);
             tracks.push(track);
         }
 
