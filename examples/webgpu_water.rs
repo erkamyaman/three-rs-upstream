@@ -1,9 +1,9 @@
 //! Port of `three.js/examples/webgpu_water.html`, calling the three-rs API in
 //! the same order the page's `init()` does.
 //!
-//! The page is in three.js' e2e exception list (`'webgpu_water', // 1 min`),
-//! so it has no rung: it is gated by `tests/nodes_water_wgsl.rs` (the water's
-//! WGSL against three's own) and `tests/water2_frames.rs` (frames on the GPU).
+//! Three skips this slow page in its automated browser sweep. The native
+//! rung uses the pinned JPEG and the original comparator. Additional checks
+//! cover the shaders in `nodes_water_wgsl` and flow in `water2_frames`.
 //! The constants below are still the harness's: `400 * 2` x `250 * 2` with no
 //! `deviceScaleFactor`, so `window.innerWidth` / `innerHeight` /
 //! `devicePixelRatio` are 800, 500 and 1. The page draws from `Math.random()`

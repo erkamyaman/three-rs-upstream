@@ -1,15 +1,19 @@
 # `webgpu_water`
 
-Status: **ported, ungraded.** Three.js lists the page in its e2e exception
-list (`'webgpu_water', // 1 min`), so it has no rung. The water's WGSL is
-gated by `tests/nodes_water_wgsl.rs` and its frames by
-`tests/water2_frames.rs`. Scored informally with
-`three_rs::testing::compare` (three's `test/e2e/image.js` comparator,
-threshold 0.1%), the port's first frame differs from
-`examples/screenshots/webgpu_water.jpg` in 6 of 100000 pixels (0.006%). It
-differs from a local dump of three.js 5f610f5's page in 0 pixels. Intel Iris
-Xe, Mesa 25.3.6, wgpu on Vulkan. Steady frame 4.0 ms (release, the viewer
-headless), 29 draw calls, 48 560 triangles.
+The native and browser suites now grade the pool. Three.js skips it in
+its automated browser sweep because of the time it can take to load.
+The pinned JPEG remains available. On M4 Metal, Rust missed 5 pixels and
+the original JavaScript missed 6 of 100,000. Both passed the original
+threshold and their direct comparison had zero pixels above tolerance.
+The Rust browser build passed with 0.01% on SwiftShader. The native test
+also tints the water red and checks for a visible change.
+
+The shader checks in `tests/nodes_water_wgsl.rs` and flow tests in
+`tests/water2_frames.rs` remain in place. An earlier informal run on
+Intel Iris Xe, Mesa 25.3.6, wgpu on Vulkan, missed 6 pixels against the
+JPEG and zero against a local dump of Three at 5f610f5. That run measured
+a steady frame of 4.0 ms in the release viewer, 29 draws and 48,560
+triangles.
 
 "The Night Pool" (`models/gltf/pool.glb`, Draco with WebP textures) is
 scaled to a tenth. A `Water2Mesh` fills its basin 0.2 above the floor, and
