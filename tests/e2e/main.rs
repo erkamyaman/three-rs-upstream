@@ -503,6 +503,9 @@ mod webgpu_skinning;
 #[path = "../../examples/webgpu_skinning_points.rs"]
 #[allow(dead_code)]
 mod webgpu_skinning_points;
+#[path = "../../examples/webgpu_storage_buffer.rs"]
+#[allow(dead_code)]
+mod webgpu_storage_buffer;
 #[path = "../../examples/webgpu_tsl_galaxy.rs"]
 #[allow(dead_code)]
 mod webgpu_tsl_galaxy;
@@ -512,6 +515,9 @@ mod webgpu_tsl_interoperability;
 #[path = "../../examples/webgpu_tsl_vfx_flames.rs"]
 #[allow(dead_code)]
 mod webgpu_tsl_vfx_flames;
+#[path = "../../examples/webgpu_tsl_vfx_tornado.rs"]
+#[allow(dead_code)]
+mod webgpu_tsl_vfx_tornado;
 
 #[path = "../../examples/webgpu_tsl_raging_sea.rs"]
 #[allow(dead_code)]
@@ -6830,6 +6836,32 @@ fn webgpu_compute_particles() {
 }
 
 #[test]
+#[ignore = "the last WebGPU bar changes between identical Three.js runs on M4. See docs/verification.md and tests/renderer_storage_buffer.rs"]
+fn webgpu_storage_buffer() {
+    let name = "webgpu_storage_buffer";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_storage_buffer::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_storage_buffer::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, webgpu_storage_buffer::animate, |app| {
+        app.renderer.device()
+    });
+}
+
+#[test]
 fn compute_particles_bounce_and_respond_to_pointer_hits() {
     use three_rs::nodes::tsl::{instance_index, instanced_array, vec4_join};
     use three_rs::nodes::{ComputeFlow, Type};
@@ -7120,6 +7152,49 @@ fn webgpu_tsl_vfx_flames() {
         out.display()
     );
     steady_frame(name, &mut app, webgpu_tsl_vfx_flames::animate, |app| {
+        app.renderer.device()
+    });
+}
+
+#[test]
+fn webgpu_tsl_vfx_tornado() {
+    let name = "webgpu_tsl_vfx_tornado";
+    let out = out_dir(name);
+    let _gpu = gpu();
+
+    let mut app = webgpu_tsl_vfx_tornado::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+
+    webgpu_tsl_vfx_tornado::animate(&mut app);
+    println!("{name}: info {:?}", app.renderer.info());
+
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+
+    let result = compare(name, &actual, &out);
+
+    println!(
+        "{name}: {:.1}% different ({} of {} pixels, {}x{}), limit {}%",
+        result.different_pixels,
+        result.num_different_pixels,
+        result.width * result.height,
+        result.width,
+        result.height,
+        result.max_different_pixels
+    );
+    println!("images: {}", out.display());
+
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, webgpu_tsl_vfx_tornado::animate, |app| {
         app.renderer.device()
     });
 }
@@ -8004,6 +8079,7 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_tsl_galaxy);
     rung!(webgpu_tsl_interoperability);
     rung!(webgpu_tsl_vfx_flames);
+    rung!(webgpu_tsl_vfx_tornado);
     rung!(webgpu_tsl_raging_sea);
     rung!(webgpu_shadowmap);
     rung!(webgpu_shadowmap_vsm);

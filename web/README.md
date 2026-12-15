@@ -68,6 +68,11 @@ download their assets on demand.
 local thumbnail. It then disables WebGPU on one page to check that the browser
 displays a still and reports the missing adapter without issuing a grade.
 
+The two near-blank first frames have extra checks. The particle cloud must
+light pixels. The indirect draw must start clear and fill over a tenth of the
+next frame from the GPU-generated arguments. Only frame one goes to the JPEG
+comparator. A page error or a console error also fails the render check.
+
 For the render tests, every graded
 example (one per committed manifest) is opened as
 `?example=<name>&hold`, which stops the page on the graded frame — no resize,
@@ -102,11 +107,11 @@ rather than the hardware, so the desk and CI grade the same renderer;
 `--hardware` swaps in `test/e2e/puppeteer.js`' own flags to grade the desk's
 GPU instead.
 
-**The finding** (#128 asked whether the web gate can share the native
-references or needs its own): it shares them. On SwiftShader, all 40 then-graded
-examples pass Three's own screenshots at Three's own threshold, with no skip
-list: the worst is `webgpu_mrt` at 0.08% different pixels against a 0.1%
-limit, then `webgpu_deferred` at 0.06%; 29 of the 40 round to 0.00%.
+The browser and native runs share Three's reference images. In a local run
+with Chrome 159 on SwiftShader, all 119 scenes passed without skips or
+console errors. The largest difference was 76 of 100,000 pixels on
+`webgpu_loader_gltf_anisotropy`. A match requires fewer than 100. Device
+results vary, as shown in the [Metal comparison](../docs/metal.md).
 
 ## Where the assets come from
 

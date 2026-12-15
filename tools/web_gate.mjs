@@ -470,7 +470,8 @@ async function main() {
 
 			const row = await gradeOne( browser, origin, name, PNG );
 			row.skipped = skip.has( name ) ? skip.get( name ) : null;
-			row.pass = Boolean( row.result?.pass ) && ! row.error;
+			if ( ! row.error && row.errors.length ) row.error = row.errors[ 0 ].split( '\n' )[ 0 ].slice( 0, 300 ) || 'browser error';
+			row.pass = row.result?.pass === true && ! row.error;
 			rows.push( row );
 			const score = row.result ? `${row.result.differentPixels.toFixed( 2 )}%` : '-';
 			const verdict = row.pass ? 'pass' : ( row.skipped !== null ? 'fail (skipped)' : 'FAIL' );

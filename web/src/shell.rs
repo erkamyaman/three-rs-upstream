@@ -295,6 +295,7 @@ LoaderGltfTransmission, webgpu_loader_gltf_transmission, "../../examples/webgpu_
 LoaderGltfDispersion, webgpu_loader_gltf_dispersion, "../../examples/webgpu_loader_gltf_dispersion.rs";
 MaterialsTextureManualmipmap, webgpu_materials_texture_manualmipmap, "../../examples/webgpu_materials_texture_manualmipmap.rs";
 TslVfxFlames, webgpu_tsl_vfx_flames, "../../examples/webgpu_tsl_vfx_flames.rs";
+TslVfxTornado, webgpu_tsl_vfx_tornado, "../../examples/webgpu_tsl_vfx_tornado.rs";
 ProceduralTexture, webgpu_procedural_texture, "../../examples/webgpu_procedural_texture.rs";
 PostprocessingSobel, webgpu_postprocessing_sobel, "../../examples/webgpu_postprocessing_sobel.rs";
 PostprocessingFxaa, webgpu_postprocessing_fxaa, "../../examples/webgpu_postprocessing_fxaa.rs";
@@ -719,7 +720,7 @@ async fn run() -> Result<(), String> {
     ));
 
     if requested_hold() {
-        return publish_graded_frame(example.renderer()).await;
+        return publish_graded_frame(&mut example).await;
     }
 
     let page = Rc::new(RefCell::new(Page {
@@ -753,11 +754,45 @@ async fn run() -> Result<(), String> {
 /// Reads the renderer's canvas texture back and hands it to the page's
 /// JavaScript as `window.__three_rs_graded`, then sets `data-graded`. See
 /// "Held on the graded frame" in the module header.
-async fn publish_graded_frame(renderer: &mut three_rs::Renderer) -> Result<(), String> {
-    let (width, height, pixels) = renderer
+async fn publish_graded_frame(example: &mut Example) -> Result<(), String> {
+    let (width, height, pixels) = example
+        .renderer()
         .read_canvas_pixels_async()
         .await
         .map_err(|error| format!("cannot read the graded frame back: {error}"))?;
+
+    // A blank frame passes the reference comparator on both of these pages.
+    // Mirror the native checks. Keep the original frame for the JPEG comparison.
+    match example {
+        Example::ComputePoints(_) if !pixels.chunks_exact(4).any(|px| px[0] > 0) => {
+            return Err("compute_points drew no particles".into());
+        }
+        Example::StructDrawindirect(_) => {
+            let background = pixels.get(..4).ok_or("empty indirect frame")?;
+            if !pixels.chunks_exact(4).all(|px| px == background) {
+                return Err("indirect draw ran before the kernels filled its arguments".into());
+            }
+            // The first render precedes the compute dispatch. The next render
+            // must consume the draw arguments, even with the clock held at zero.
+            example.animate();
+            let (next_width, next_height, second) = example
+                .renderer()
+                .read_canvas_pixels_async()
+                .await
+                .map_err(|error| format!("cannot read the indirect draw: {error}"))?;
+            if (width, height, pixels.len()) != (next_width, next_height, second.len()) {
+                return Err("indirect frame dimensions changed".into());
+            }
+            let drawn = second
+                .chunks_exact(4)
+                .filter(|px| *px != background)
+                .count();
+            if drawn <= pixels.len() / 4 / 10 {
+                return Err(format!("indirect draw changed only {drawn} pixels"));
+            }
+        }
+        _ => {}
+    }
 
     let graded = js_sys::Object::new();
     let set = |key: &str, value: &JsValue| {
