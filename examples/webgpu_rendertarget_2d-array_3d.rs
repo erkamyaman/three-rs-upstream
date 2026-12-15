@@ -282,7 +282,7 @@ pub fn animate(app: &mut App) {
         let (x, y) = ((i % 2) as f64 * hw, (1 - i / 2) as f64 * hh);
         r.set_scissor(x, y, hw, hh);
         r.set_viewport(x, y, hw, hh);
-        r.render(view, &mut app.camera);
+        r.render_view(view, &mut app.camera);
     }
     r.set_scissor_test(false);
     r.set_viewport(0., 0., w, h);

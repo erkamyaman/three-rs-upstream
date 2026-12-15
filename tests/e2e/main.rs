@@ -7949,7 +7949,10 @@ fn layered_copies_advance_both_targets_without_changing_the_sources() {
     let mut app = init();
     let mut frame = |ms, expected| {
         three_rs::testing::pin_time(Some(ms));
+        let before = app.renderer.node_frame().frame_id;
         animate(&mut app);
+        // Four views and the labels belong to one animation frame.
+        assert_eq!(app.renderer.node_frame().frame_id, before + 1);
         assert_eq!(app.layers, expected);
         app.renderer.read_canvas_pixels().unwrap().2
     };
@@ -11194,8 +11197,7 @@ fn steady_frame_builds_nothing() {
         ($module:ident, $textures:expr, $steady_from:expr) => {{
             rung!($module, $textures, $steady_from, $module::init())
         }};
-        // `$init`: the app, for a page whose `init()` is `async` and has to
-        // be blocked on (`webgpu_lightprobe_cubecamera`).
+        // Use a custom constructor when init is async or already draws a frame.
         ($module:ident, $textures:expr, $steady_from:expr, $init:expr) => {
             rung(|| {
                 let mut app = $init;
@@ -11309,7 +11311,8 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_lights_spotlight);
     rung!(webgpu_lights_projector);
     rung!(webgpu_shadowmap_csm);
-    rung!(webgpu_shadowmap_array);
+    // The page adds the four previews and camera helpers after the first render.
+    rung!(webgpu_shadowmap_array, 0, 2);
     rung!(webgpu_backdrop_water);
     rung!(webgpu_particles_soft);
     rung!(webgpu_postprocessing_fog);
@@ -11342,20 +11345,29 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_volume_lighting);
     rung!(webgpu_volume_lighting_rectarea);
     rung!(webgpu_volume_lighting_traa);
-    rung!(webgpu_hdr);
+    // The second frame binds the other half of the afterimage history.
+    rung!(webgpu_hdr, 0, 2);
     rung!(webgpu_generator_building);
     rung!(webgpu_animation_retargeting);
     rung!(webgpu_skinning_instancing_individual);
     rung!(webgpu_volume_fire);
     rung!(webgpu_caustics);
     rung!(webgpu_volume_caustics);
-    rung!(webgpu_camera_logarithmicdepthbuffer);
+    // init() advances zoom and draws once. Include that draw in the strip.
+    rung!(
+        webgpu_camera_logarithmicdepthbuffer,
+        0,
+        1,
+        webgpu_camera_logarithmicdepthbuffer::before_first_draw()
+    );
     rung!(webgpu_reversed_depth_buffer);
     rung!(webgpu_animation_retargeting_readyplayer);
     rung!(webgpu_geometry_loft);
     rung!(webgpu_lensflares);
     rung!(webgpu_lights_clustered);
-    rung!(webgpu_generator_city);
+    // The first row creates the probe atlas. The subsequent row binds
+    // the populated atlas before reusing that group for the rest of the bake.
+    rung!(webgpu_generator_city, 0, 2);
     rung!(webgpu_shadertoy);
     rung!(webgpu_materials_retroreflection);
     rung!(webgpu_materials_sss);
@@ -11363,7 +11375,8 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_rendertarget_2d_array_3d);
     rung!(webgpu_sculpt);
     rung!(webgpu_gaussian_splat);
-    rung!(webgpu_shadowmap_progressive);
+    // The UV bake alternates two receiver groups. Each initializes once.
+    rung!(webgpu_shadowmap_progressive, 0, 2);
     rung!(webgpu_postprocessing_ssgi_ballpool);
     rung!(webgpu_vxgi);
     rung!(webgpu_shadowmap);

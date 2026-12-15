@@ -153,41 +153,58 @@ impl ClusteredLighting {
             ));
         }
         sorted.sort_by(|a, b| a.0.total_cmp(&b.0));
-        g.lights.with_f32_mut(|data| {
-            for (i, &(_, p, radius, c, power, decay)) in sorted.iter().enumerate() {
-                let a = i * 4;
-                let b = a + MAX_LIGHTS * 4;
-                data[a..a + 4].copy_from_slice(&[
-                    p.x as f32,
-                    p.y as f32,
-                    p.z as f32,
-                    radius as f32,
-                ]);
-                data[b..b + 4].copy_from_slice(&[
+        // Bumping a DataTexture version schedules a full upload. Camera
+        // motion may change only the ranges, and a still frame changes neither.
+        let packed = |i: usize| {
+            let (_, p, radius, c, power, decay) = sorted[i];
+            (
+                [p.x as f32, p.y as f32, p.z as f32, radius as f32],
+                [
                     (c.r * power) as f32,
                     (c.g * power) as f32,
                     (c.b * power) as f32,
                     decay as f32,
-                ]);
-            }
+                ],
+            )
+        };
+        let changed = g.lights.with_f32(|data| {
+            (0..sorted.len()).any(|i| {
+                let (position, color) = packed(i);
+                let j = 4 * i;
+                let k = j + MAX_LIGHTS * 4;
+                data[j..j + 4] != position || data[k..k + 4] != color
+            })
         });
-        g.ranges.with_f32_mut(|ranges| {
-            let depth = |z: u32| -near * (far / near).powf(f64::from(z) / f64::from(Z_SLICES));
-            for z in 0..Z_SLICES {
-                let (front, back) = (depth(z), depth(z + 1));
-                let mut start = None;
-                let mut end = 0;
-                for (i, &(vz, _, radius, ..)) in sorted.iter().enumerate() {
-                    if f64::from(vz) + radius >= back && f64::from(vz) - radius <= front {
-                        start.get_or_insert(i);
-                        end = i + 1;
-                    }
+        if changed {
+            g.lights.with_f32_mut(|data| {
+                for i in 0..sorted.len() {
+                    let (position, color) = packed(i);
+                    let j = 4 * i;
+                    let k = j + MAX_LIGHTS * 4;
+                    data[j..j + 4].copy_from_slice(&position);
+                    data[k..k + 4].copy_from_slice(&color);
                 }
-                let a = z as usize * 4;
-                ranges[a] = start.unwrap_or(0) as f32;
-                ranges[a + 1] = end as f32;
+            });
+        }
+        let mut ranges = [0.; Z_SLICES as usize * 4];
+        let depth = |z: u32| -near * (far / near).powf(f64::from(z) / f64::from(Z_SLICES));
+        for z in 0..Z_SLICES {
+            let (front, back) = (depth(z), depth(z + 1));
+            let mut start = None;
+            let mut end = 0;
+            for (i, &(vz, _, radius, ..)) in sorted.iter().enumerate() {
+                if f64::from(vz) + radius >= back && f64::from(vz) - radius <= front {
+                    start.get_or_insert(i);
+                    end = i + 1;
+                }
             }
-        });
+            let a = z as usize * 4;
+            ranges[a] = start.unwrap_or(0) as f32;
+            ranges[a + 1] = end as f32;
+        }
+        if g.ranges.with_f32(|old| old != ranges) {
+            g.ranges.with_f32_mut(|data| data.copy_from_slice(&ranges));
+        }
         mask
     }
 
@@ -357,7 +374,20 @@ mod tests {
             assert_eq!(&data[12..14], &[2., 3.]); // Slice 3 spans depth 2.
             assert_eq!(&data[56..58], &[0., 2.]); // Slice 14 spans depth 25.
         });
+        let versions = || {
+            (
+                grid.0.lights.borrow().version,
+                grid.0.ranges.borrow().version,
+            )
+        };
+        let initial = versions();
+        grid.update(&inputs, &camera);
+        assert_eq!(versions(), initial);
+        inputs[0].borrow_mut().light_mut().unwrap().light.intensity += 1.;
+        grid.update(&inputs, &camera);
+        assert_eq!(versions(), (initial.0 + 1, initial.1));
         grid.update(&[], &camera);
+        assert_eq!(versions().1, initial.1 + 1);
         grid.0
             .ranges
             .with_f32(|data| assert!(data.iter().all(|&x| x == 0.)));

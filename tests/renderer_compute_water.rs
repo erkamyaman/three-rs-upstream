@@ -103,3 +103,64 @@ fn surface_drag_temporarily_takes_the_pointer_from_orbit() {
             .wireframe
     );
 }
+
+#[test]
+fn both_wave_directions_reuse_pipelines_and_keep_the_step_cadence() {
+    let mut app = page::init();
+    // Count the whole frame, including compute calls before render().
+    app.renderer.info_mut().auto_reset = false;
+    let mut current = app.renderer.read_storage_buffer(app.pool.active()).unwrap();
+    let mut previous = app
+        .renderer
+        .read_storage_buffer(&app.pool.previous)
+        .unwrap();
+    let mut ducks = app
+        .renderer
+        .read_storage_buffer(&app.pool.instances)
+        .unwrap();
+    assert!(current.iter().any(|h| h.abs() > 0.01));
+    assert_eq!(previous, current);
+    assert_eq!(
+        app.renderer
+            .read_storage_buffer(&app.pool.heights[1])
+            .unwrap(),
+        current
+    );
+    assert!(ducks
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .all(|d| d[1] == 0. && d[4] == 0. && d[5] == 0.));
+
+    for frame in 1..=10 {
+        app.renderer.info_mut().reset();
+        page::animate(&mut app);
+        let info = app.renderer.info();
+        assert!(info.render.calls > 0);
+        if frame > 1 {
+            assert_eq!(
+                info.build.total(),
+                0,
+                "frame {frame} built resources {info}"
+            );
+        }
+        let heights = app.renderer.read_storage_buffer(app.pool.active()).unwrap();
+        let updated = app
+            .renderer
+            .read_storage_buffer(&app.pool.instances)
+            .unwrap();
+        if frame % 2 == 0 {
+            let next = expected(&current, &previous, 0.);
+            for i in 0..W * W {
+                close(heights[i], next[i]);
+            }
+            assert_ne!(updated, ducks);
+            previous = current;
+            current = heights;
+            ducks = updated;
+        } else {
+            assert_eq!(updated, ducks);
+            assert_eq!(heights, current);
+        }
+    }
+}

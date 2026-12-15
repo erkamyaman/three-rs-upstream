@@ -104,7 +104,8 @@ fn scenes() -> [Scene; 2] {
     }
     scenes
 }
-pub fn init() -> App {
+/// Construct both panels so the renderer test can measure the first draw.
+pub fn before_first_draw() -> App {
     let mut renderer = Renderer::new(Default::default()).unwrap();
     renderer.set_pixel_ratio(DPR);
     // The composite applies the transfer function before drawing the captions.
@@ -126,6 +127,11 @@ pub fn init() -> App {
         min_zoom_speed: 0.015,
     };
     resize(&mut app, INNER_WIDTH, INNER_HEIGHT);
+    app
+}
+
+pub fn init() -> App {
+    let mut app = before_first_draw();
     // init().then(animate) draws immediately before the first animation
     // callback. Zoom advances once even when the harness freezes time.
     animate(&mut app);

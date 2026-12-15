@@ -162,6 +162,23 @@ struct IntegrationMaterial {
     source_lod: SettableValue,
 }
 
+// Material clones get fresh MaterialIds. Retain the drawables across
+// captures so only uniforms and texture contents change on each redraw.
+fn box_scene(geometry: &Rc<BufferGeometry>, material: MeshBasicNodeMaterial) -> Scene {
+    let scene = Scene::new();
+    scene.add(&Mesh::new(geometry.clone(), material));
+    scene
+}
+
+struct Filters {
+    ggx: Scene,
+    ggx_roughness: SettableValue,
+    lod_bias: SettableValue,
+    integration: Scene,
+    integration_roughness: SettableValue,
+    source_lod: SettableValue,
+}
+
 /// `new PMREMGenerator( renderer )`.
 ///
 /// The renderer is not held: every entry point takes it, because a `Renderer`
@@ -181,10 +198,10 @@ pub struct PmremGenerator {
     face_targets: HashMap<(u32, bool), RenderTarget>,
     /// `this._boxMesh.geometry` — `new BoxGeometry( 5, 5, 5 )`.
     box_geometry: Rc<BufferGeometry>,
-    cubemap_material: Option<MeshBasicNodeMaterial>,
-    equirect_material: Option<MeshBasicNodeMaterial>,
-    ggx: Option<GgxMaterial>,
-    integration: Option<IntegrationMaterial>,
+    /// One conversion per input kind, keyed by the bound source texture.
+    cubemap: Option<(usize, Rc<Scene>)>,
+    equirect: Option<(usize, Rc<Scene>)>,
+    filters: Option<Rc<Filters>>,
 }
 
 impl Default for PmremGenerator {
@@ -201,10 +218,9 @@ impl PmremGenerator {
             source: None,
             face_targets: HashMap::new(),
             box_geometry: Rc::new(box_geometry(5.0, 5.0, 5.0, 1, 1, 1)),
-            cubemap_material: None,
-            equirect_material: None,
-            ggx: None,
-            integration: None,
+            cubemap: None,
+            equirect: None,
+            filters: None,
         }
     }
 
@@ -224,8 +240,7 @@ impl PmremGenerator {
         };
         if fresh {
             self.source = Some((CubeTexture::pmrem_render_target(size, None), depth_buffer));
-            self.ggx = None;
-            self.integration = None;
+            self.filters = None;
         }
         self.source
             .as_ref()
@@ -260,7 +275,7 @@ impl PmremGenerator {
     fn render_faces(
         &mut self,
         renderer: &mut super::Renderer,
-        scene: &mut Scene,
+        scene: &Scene,
         target: &CubeTexture,
         lod: u32,
         near: f64,
@@ -303,14 +318,11 @@ impl PmremGenerator {
         renderer: &mut super::Renderer,
         target: &CubeTexture,
         lod: u32,
-        material: &MeshBasicNodeMaterial,
+        scene: &Scene,
     ) -> Result<(), Error> {
-        let mesh = Mesh::new(self.box_geometry.clone(), material.clone());
-        let mut scene = Scene::new();
-        scene.add(&mesh);
         self.render_faces(
             renderer,
-            &mut scene,
+            scene,
             target,
             lod,
             CUBE_NEAR,
@@ -427,22 +439,22 @@ impl PmremGenerator {
         renderer: &mut super::Renderer,
         source: &PmremSource,
     ) -> Result<(), Error> {
-        // Three assigns `envMap.value = texture` on one material per kind; the
-        // port bakes the source into the node, so the material is built for
-        // the texture it is first asked about. `PmremEnvironment` owns one
-        // generator per source texture, so a generator never sees two.
-        let material = match source {
-            PmremSource::Cube(cube) => self
-                .cubemap_material
-                .get_or_insert_with(|| cubemap_material(cube))
-                .clone(),
-            PmremSource::Equirectangular(map) => self
-                .equirect_material
-                .get_or_insert_with(|| equirect_material(map))
-                .clone(),
+        // Sampling nodes hold their source texture. Refilling the same
+        // cube keeps the pass; binding another texture replaces it.
+        let (cached, id) = match source {
+            PmremSource::Cube(cube) => (&mut self.cubemap, cube.id()),
+            PmremSource::Equirectangular(map) => (&mut self.equirect, map.id()),
         };
+        if cached.as_ref().is_none_or(|(old, _)| *old != id) {
+            let material = match source {
+                PmremSource::Cube(cube) => cubemap_material(cube),
+                PmremSource::Equirectangular(map) => equirect_material(map),
+            };
+            *cached = Some((id, Rc::new(box_scene(&self.box_geometry, material))));
+        }
+        let scene = cached.as_ref().unwrap().1.clone();
         let target = self.source_target(false);
-        self.render_cube(renderer, &target, 0, &material)?;
+        self.render_cube(renderer, &target, 0, &scene)?;
         renderer.generate_cube_mipmaps(&target);
         Ok(())
     }
@@ -457,36 +469,34 @@ impl PmremGenerator {
     ) -> Result<(), Error> {
         let size = self.cube_size;
         let source = self.source_target(false);
-        if self.ggx.is_none() {
-            self.ggx = Some(ggx_material(&source));
-            self.integration = Some(integration_material(&source));
-        }
-        let max_lod = pmrem.mip_level_count() - 1;
-
-        let (ggx, integration) = (
-            self.ggx.as_ref().expect("three-rs: built above"),
-            self.integration.as_ref().expect("three-rs: built above"),
-        );
-        let (ggx_material, ggx_roughness, ggx_lod_bias) = (
-            ggx.material.clone(),
-            ggx.roughness.clone(),
-            ggx.lod_bias.clone(),
-        );
-        let (integration_material, integration_roughness) =
-            (integration.material.clone(), integration.roughness.clone());
-        integration
+        let filters = self
+            .filters
+            .get_or_insert_with(|| {
+                let ggx = ggx_material(&source);
+                let integration = integration_material(&source);
+                Rc::new(Filters {
+                    ggx: box_scene(&self.box_geometry, ggx.material),
+                    ggx_roughness: ggx.roughness,
+                    lod_bias: ggx.lod_bias,
+                    integration: box_scene(&self.box_geometry, integration.material),
+                    integration_roughness: integration.roughness,
+                    source_lod: integration.source_lod,
+                })
+            })
+            .clone();
+        filters
             .source_lod
             .set(vec![(size as f64 / INTEGRATION_SIZE as f64).log2()]);
-
+        let max_lod = pmrem.mip_level_count() - 1;
         for lod in 0..=max_lod {
             let roughness = lod_to_roughness(lod, max_lod);
             if uses_integration(lod, max_lod) {
-                integration_roughness.set(vec![roughness]);
-                self.render_cube(renderer, pmrem, lod, &integration_material)?;
+                filters.integration_roughness.set(vec![roughness]);
+                self.render_cube(renderer, pmrem, lod, &filters.integration)?;
             } else {
-                ggx_roughness.set(vec![roughness]);
-                ggx_lod_bias.set(vec![lod_bias(size, roughness)]);
-                self.render_cube(renderer, pmrem, lod, &ggx_material)?;
+                filters.ggx_roughness.set(vec![roughness]);
+                filters.lod_bias.set(vec![lod_bias(size, roughness)]);
+                self.render_cube(renderer, pmrem, lod, &filters.ggx)?;
             }
         }
         Ok(())
@@ -509,10 +519,12 @@ impl PmremGenerator {
 
         let (forward, forward_sigma) = blur_material(&source);
         forward_sigma.set(vec![sigma]);
+        let forward = box_scene(&self.box_geometry, forward);
         self.render_cube(renderer, pmrem, 0, &forward)?;
 
         let (back, back_sigma) = blur_material(pmrem);
         back_sigma.set(vec![sigma]);
+        let back = box_scene(&self.box_geometry, back);
         self.render_cube(renderer, &source, 0, &back)?;
         renderer.generate_cube_mipmaps(&source);
         Ok(())

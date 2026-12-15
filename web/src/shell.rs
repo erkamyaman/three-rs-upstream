@@ -952,6 +952,17 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
                 let _ = canvas.focus();
                 event.prevent_default();
                 let mut page = page.borrow_mut();
+                if let Example::ComputeWater(app) = &mut page.example {
+                    if event.button() == 0 {
+                        webgpu_compute_water::pointer_move(
+                            app,
+                            event.offset_x().into(),
+                            event.offset_y().into(),
+                        );
+                        webgpu_compute_water::pointer_down(app);
+                    }
+                }
+
                 if event.button() == 0 {
                     if let Example::Sculpt(app) = &mut page.example {
                         webgpu_sculpt::pointer_down(
@@ -987,6 +998,14 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
             move |event: web_sys::PointerEvent| {
                 event.prevent_default();
                 let mut page = page.borrow_mut();
+                if let Example::ComputeWater(app) = &mut page.example {
+                    webgpu_compute_water::pointer_move(
+                        app,
+                        event.offset_x().into(),
+                        event.offset_y().into(),
+                    );
+                }
+
                 if let Example::Lensflares(app) = &mut page.example {
                     app.controls
                         .pointer_move(f64::from(event.offset_x()), f64::from(event.offset_y()));
@@ -1041,6 +1060,12 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
         listen(canvas, name, true, move |event: web_sys::PointerEvent| {
             let _ = canvas_for_release.release_pointer_capture(event.pointer_id());
             let mut page = page.borrow_mut();
+            if let Example::ComputeWater(app) = &mut page.example {
+                if name == "pointercancel" || event.button() == 0 {
+                    webgpu_compute_water::pointer_up(app);
+                }
+            }
+
             if let Example::Sculpt(app) = &mut page.example {
                 if name == "pointercancel" {
                     webgpu_sculpt::pointer_cancel(app);
