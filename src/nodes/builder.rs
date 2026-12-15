@@ -18,9 +18,9 @@ use crate::core::{AttributeDesc, AttributeLayout};
 
 use super::frame::{NodeUpdate, NodeUpdateType, UpdateNode};
 use super::node::{
-    BufferNode, BufferSource, Builtin, ContextValue, CustomNode, FnDef, InstanceBuffer, Node,
-    NodeRef, SampleMode, TextureSource, Type, UniformGroup, UniformNode, UniformSource, UpdateType,
-    VaryingDef,
+    BufferNode, BufferSource, Builtin, ContextValue, CustomNode, FnDef, InstanceBuffer,
+    Interpolation, Node, NodeRef, SampleMode, TextureSource, Type, UniformGroup, UniformNode,
+    UniformSource, UpdateType, VaryingDef,
 };
 use super::wgsl::{self, TextureKind};
 
@@ -783,7 +783,7 @@ pub struct NodeBuilder {
     /// two bindings of one texture, with two names.
     texture_names: HashMap<(usize, bool), (String, TextureKind, Vec<usize>)>,
     /// Varyings the fragment stage asked for, in allocation order.
-    varyings: Vec<(String, Type, bool)>,
+    varyings: Vec<(String, Type, &'static str)>,
     varying_slots: HashMap<usize, String>,
     /// Varyings the vertex stage has assigned to (`positionLocal.assign( …
     /// )`) before the fragment stage asked for them; see `Node::Varying`.
@@ -1081,7 +1081,7 @@ impl NodeBuilder {
             Node::Var(v) => vec![v.value.clone()],
             Node::VarIntent(v) => vec![v.value.clone()],
             Node::Let(v) => vec![v.value.clone()],
-            Node::Varying(v) => vec![v.value.clone()],
+            Node::Varying(v) | Node::InterpolatedVarying(v, _) => vec![v.value.clone()],
             Node::Assign { target, value } => vec![value.clone(), target.clone()],
             Node::Op { a, b, .. } => vec![a.clone(), b.clone()],
             Node::Math { args, .. } => args.clone(),
@@ -2367,10 +2367,11 @@ impl NodeBuilder {
 
     #[inline(never)]
     fn generate_varying(&mut self, node: &NodeRef) -> String {
-        let Node::Varying(v) = node.node() else {
-            unreachable!()
+        let (v, mode) = match node.node() {
+            Node::Varying(v) => (v, Interpolation::Default),
+            Node::InterpolatedVarying(v, mode) => (v, *mode),
+            _ => unreachable!(),
         };
-        let v = v.clone();
         if let Some(name) = self.varying_slots.get(&node.key()).cloned() {
             // A varying is read through the `varyings` struct in the
             // vertex stage and as a `main` parameter in the fragment
@@ -2403,7 +2404,8 @@ impl NodeBuilder {
                         n
                     }
                 };
-                self.varyings.push((name.clone(), v.ty, v.flat));
+                self.varyings
+                    .push((name.clone(), v.ty, interpolation_attribute(mode, v.flat)));
                 self.varying_slots.insert(node.key(), name.clone());
                 // The vertex-side chain is flowed into the vertex stage
                 // at the point the fragment stage asks for it.
@@ -2849,7 +2851,12 @@ impl NodeBuilder {
         // first assigns to it, and the temps the value needs are
         // numbered after it.
         let lhs = self.generate(&target);
-        if self.stage == Stage::Vertex && matches!(target.node(), Node::Varying(_)) {
+        if self.stage == Stage::Vertex
+            && matches!(
+                target.node(),
+                Node::Varying(_) | Node::InterpolatedVarying(..)
+            )
+        {
             self.reassigned_varyings.insert(target.key());
         }
         let snippet = self.format(&value, want);
@@ -3164,7 +3171,7 @@ impl NodeBuilder {
                 name
             }
 
-            Node::Varying(_) => self.generate_varying(node),
+            Node::Varying(_) | Node::InterpolatedVarying(..) => self.generate_varying(node),
 
             Node::Assign { .. } => self.generate_assign(node),
 
@@ -3253,7 +3260,11 @@ impl NodeBuilder {
             Node::VaryingProperty { name, ty, flat } => {
                 let (name, ty, flat) = (*name, *ty, *flat);
                 if !self.varyings.iter().any(|(n, _, _)| n == name) {
-                    self.varyings.push((name.to_string(), ty, flat));
+                    self.varyings.push((
+                        name.to_string(),
+                        ty,
+                        interpolation_attribute(Interpolation::Default, flat),
+                    ));
                 }
                 // `NodeBuilder.getPropertyName()`: `varyings.x` while building
                 // the vertex stage, the bare `main` parameter in the fragment
@@ -4506,12 +4517,7 @@ impl NodeBuilder {
 
         if stage == Stage::Vertex {
             out.push_str("// varyings\n\nstruct VaryingsStruct {\n");
-            for (name, ty, flat) in &self.varyings {
-                let interp = if *flat {
-                    "@interpolate(flat, either) "
-                } else {
-                    ""
-                };
+            for (name, ty, interp) in &self.varyings {
                 let loc = self
                     .varyings
                     .iter()
@@ -4577,12 +4583,7 @@ impl NodeBuilder {
                 ));
             }
         } else {
-            for (i, (name, ty, flat)) in self.varyings.iter().enumerate() {
-                let interp = if *flat {
-                    "@interpolate(flat, either) "
-                } else {
-                    ""
-                };
+            for (i, (name, ty, interp)) in self.varyings.iter().enumerate() {
                 params.push(format!(
                     "@location( {i} ) {interp}{name} : {}",
                     wgsl::type_name(*ty)
@@ -4631,9 +4632,88 @@ impl NodeBuilder {
     }
 }
 
+// WGSLNodeBuilder formats explicit sampling separately from its implicit
+// integer fallback. Both shader interfaces must carry the same attribute.
+fn interpolation_attribute(mode: Interpolation, flat: bool) -> &'static str {
+    match mode {
+        Interpolation::Default if flat => "@interpolate(flat, either) ",
+        Interpolation::Default => "",
+        Interpolation::PerspectiveCentroid => "@interpolate( perspective, centroid ) ",
+        Interpolation::PerspectiveSample => "@interpolate( perspective, sample ) ",
+        Interpolation::FlatFirst => "@interpolate( flat, first ) ",
+        Interpolation::FlatEither => "@interpolate( flat, either ) ",
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{current_context, push_context};
+    use super::{current_context, push_context, NodeBuilder, NodeProgram, NodeRef};
+    use crate::materials::{setup, MeshBasicNodeMaterial, SetupContext};
+    use crate::nodes::tsl::{
+        float, to_varying, to_varying_with_interpolation, uint, uv, vec4_join, Interpolation,
+    };
+
+    fn varying_program(fragment: NodeRef) -> NodeProgram {
+        let mut material = MeshBasicNodeMaterial::new();
+        material.fragment_node = Some(fragment);
+        NodeBuilder::new().build(&setup(&material, &SetupContext::default(), None))
+    }
+
+    #[test]
+    fn interpolation_matches_on_both_stages_and_participates_in_the_cache_key() {
+        let render = |value| varying_program(vec4_join(vec![value, float(0.), float(1.)]));
+        let legacy = render(to_varying(Some("testUV"), uv()));
+        let mut keys = std::collections::HashSet::new();
+        for (mode, attribute) in [
+            (Interpolation::Default, ""),
+            (
+                Interpolation::PerspectiveCentroid,
+                "@interpolate( perspective, centroid ) ",
+            ),
+            (
+                Interpolation::PerspectiveSample,
+                "@interpolate( perspective, sample ) ",
+            ),
+            (Interpolation::FlatFirst, "@interpolate( flat, first ) "),
+            (Interpolation::FlatEither, "@interpolate( flat, either ) "),
+        ] {
+            let program = render(to_varying_with_interpolation(Some("testUV"), uv(), mode));
+            let declaration = format!("@location( 0 ) {attribute}testUV : vec2<f32>");
+            for shader in [&program.vertex_wgsl, &program.fragment_wgsl] {
+                assert_eq!(shader.matches(&declaration).count(), 1, "{shader}");
+            }
+            assert!(program.vertex_wgsl.contains("varyings.testUV ="));
+            assert!(keys.insert(program.cache_key));
+            if mode == Interpolation::Default {
+                assert_eq!(program.vertex_wgsl, legacy.vertex_wgsl);
+                assert_eq!(program.fragment_wgsl, legacy.fragment_wgsl);
+            }
+        }
+    }
+
+    #[test]
+    fn interpolation_is_local_to_the_varying() {
+        let source = uv();
+        let first = to_varying_with_interpolation(
+            Some("firstUV"),
+            source.clone(),
+            Interpolation::FlatFirst,
+        );
+        let ordinary = to_varying(Some("otherUV"), source);
+        let index = to_varying(Some("id"), uint(5));
+        let program = varying_program(vec4_join(vec![first, ordinary.x(), index.to_float()]));
+        for shader in [&program.vertex_wgsl, &program.fragment_wgsl] {
+            assert!(shader.contains("@interpolate( flat, first ) firstUV : vec2<f32>"));
+            assert!(shader.contains("@location( 1 ) otherUV : vec2<f32>"));
+            assert!(shader.contains("@interpolate(flat, either) id : u32"));
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "perspective interpolation requires float")]
+    fn integer_varying_rejects_perspective_interpolation() {
+        let _ = to_varying_with_interpolation(None, uint(5), Interpolation::PerspectiveCentroid);
+    }
 
     #[test]
     fn build_context_nests_and_restores() {

@@ -1299,6 +1299,23 @@ pub struct VarDef {
     pub ty: Type,
 }
 
+/// Sampling choices used by `webgpu_centroid_sampling`. The variants pair
+/// each interpolation type with a sampling mode valid for that type in WGSL.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Interpolation {
+    /// Use the ordinary varying declaration, including flat integer inputs.
+    #[default]
+    Default,
+    /// Interpolate at a covered point inside the primitive.
+    PerspectiveCentroid,
+    /// Interpolate at each multisample location.
+    PerspectiveSample,
+    /// Use the first vertex of each primitive.
+    FlatFirst,
+    /// Use a vertex selected by the implementation.
+    FlatEither,
+}
+
 /// `VaryingNode` — a value computed in the vertex stage and interpolated.
 #[derive(Debug)]
 pub struct VaryingDef {
@@ -1629,6 +1646,9 @@ pub enum Node {
     Let(Rc<VarDef>),
     /// `VaryingNode`.
     Varying(Rc<VaryingDef>),
+    /// `VaryingNode.setInterpolation( type, sampling )`. Keeping the mode on
+    /// this node preserves the public fields of an ordinary `VaryingDef`.
+    InterpolatedVarying(Rc<VaryingDef>, Interpolation),
     /// A `var<private>` with a fixed name that the setup code assigns
     /// explicitly — `PropertyNode` (`DiffuseColor`, `Output`, …).
     Property {
@@ -2037,7 +2057,7 @@ impl NodeRef {
             Node::Var(v) => v.ty,
             Node::VarIntent(v) => v.ty,
             Node::Let(v) => v.ty,
-            Node::Varying(v) => v.ty,
+            Node::Varying(v) | Node::InterpolatedVarying(v, _) => v.ty,
             Node::TextureSize { .. } => Type::UVec2,
             Node::VaryingProperty { ty, .. } => *ty,
             Node::Property { ty, .. } => *ty,
