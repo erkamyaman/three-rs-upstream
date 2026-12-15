@@ -18,7 +18,7 @@ cd "$(dirname "$0")/../../.."
 ra=${RUST_ANYTHING:-rust-anything}
 three=${THREE_JS_DIR:-"$HOME/src/vendor/three.js"}
 pin=5f610f516730eb11e0166d9fc21dfc34538dcdeb
-if [ "$(git -C "$three" rev-parse HEAD)" != "$pin" ] || ! git -C "$three" diff --quiet HEAD -- src; then
+if [ "$(git -C "$three" rev-parse HEAD)" != "$pin" ] || ! git -C "$three" diff --quiet HEAD -- src package.json build/three.core.js build/three.tsl.js examples/jsm/gpgpu/BitonicSort.js; then
     echo "Expected clean three.js sources at $pin" >&2
     exit 2
 fi
@@ -29,8 +29,9 @@ echo "Evidence in $work"
 js=$work/original
 unit=$work/bridge
 mkdir -p "$js"
-git -C "$three" archive "$pin" src | tar -x -C "$js"
-printf '%s\n' '{"type":"module"}' >"$js/package.json"
+# The add-on imports three/tsl through the pinned package's own exports.
+git -C "$three" archive "$pin" src package.json build/three.core.js build/three.tsl.js \
+    examples/jsm/gpgpu/BitonicSort.js | tar -x -C "$js"
 mkdir -p "$js/src/probes"
 cp tools/verify/native/probes.js "$js/src/probes/"
 "$ra" bridge "$js" src/probes/ --kind napi --out "$unit"

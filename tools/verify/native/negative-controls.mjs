@@ -47,6 +47,19 @@ try {
   reject(first, /duplicate explicit input line/);
   copyFileSync(path.join(source, 'bridge/cases.jsonl'), file);
 
+  // A duplicate size can replace another case without changing the total.
+  // Check the input grid independently of the recorded line numbers.
+  const inputFile = path.join(work, 'inputs.jsonl');
+  const inputs = readFileSync(inputFile, 'utf8').trimEnd().split('\n');
+  const pair = inputs.findIndex(line => JSON.parse(line).fn === 'bitonicTrace');
+  assert.ok(pair >= 0);
+  inputs[pair] = inputs[pair + 1];
+  writeFileSync(inputFile, inputs.join('\n') + '\n');
+  const grid = check();
+  assert.equal(grid.status, 1, grid.stderr);
+  assert.match(grid.stderr, /missing bitonic count or workgroup size/);
+  copyFileSync(path.join(source, 'inputs.jsonl'), inputFile);
+
   // Even an older receipt without a portable digest must fail a requested pin.
   const mismatch = check({ ...env, THREE_EXPECT_CASES: '0'.repeat(64) });
   assert.equal(mismatch.status, 1);
