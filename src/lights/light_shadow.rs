@@ -5,7 +5,7 @@
 use crate::cameras::{OrthographicCamera, PerspectiveCamera};
 use crate::math::{Matrix4, Vector2, Vector3, RAD2DEG};
 use crate::nodes::NodeRef;
-use crate::textures::CubeDepthTexture;
+use crate::textures::{CubeDepthTexture, TextureType};
 
 use super::shadow_filter::ShadowFilterFn;
 
@@ -145,6 +145,9 @@ pub struct LightShadow {
     pub blur_samples: usize,
     /// `this.mapSize`.
     pub map_size: Vector2,
+    /// `shadow.mapType` for a planar shadow's transmitted colour. Use
+    /// HalfFloat for HDR caustics, UnsignedByte for ordinary shadows.
+    pub map_type: TextureType,
     /// `this.matrix` — the bias matrix composed with
     /// `projectionMatrix * matrixWorldInverse`.
     pub matrix: Matrix4,
@@ -180,6 +183,7 @@ impl Clone for LightShadow {
             radius: self.radius,
             blur_samples: self.blur_samples,
             map_size: self.map_size,
+            map_type: self.map_type,
             matrix: self.matrix,
             focus: self.focus,
             aspect: self.aspect,
@@ -222,6 +226,7 @@ impl LightShadow {
             radius: 1.0,
             blur_samples: 8,
             map_size: Vector2::new(512.0, 512.0),
+            map_type: TextureType::UnsignedByte,
             matrix: Matrix4::identity(),
             focus: 1.0,
             aspect: 1.0,
@@ -321,6 +326,14 @@ impl LightShadow {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn planar_shadow_keeps_the_selected_colour_type_when_copied() {
+        let mut shadow = LightShadow::spot();
+        assert_eq!(shadow.map_type, TextureType::UnsignedByte);
+        shadow.map_type = TextureType::HalfFloat;
+        assert_eq!(shadow.clone().map_type, TextureType::HalfFloat);
+    }
 
     #[test]
     fn clone_does_not_share_the_point_depth_texture() {

@@ -314,6 +314,9 @@ mod webgpu_backdrop_water;
 #[path = "webgpu_camera_array.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_camera_array;
+#[path = "webgpu_caustics.rs"]
+#[allow(dead_code)]
+mod webgpu_caustics;
 #[path = "webgpu_clearcoat.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_clearcoat;
@@ -428,6 +431,9 @@ mod webgpu_tsl_procedural_terrain;
 #[path = "webgpu_tsl_wood.rs"]
 #[allow(dead_code)]
 mod webgpu_tsl_wood;
+#[path = "webgpu_volume_caustics.rs"]
+#[allow(dead_code)]
+mod webgpu_volume_caustics;
 
 #[path = "webgpu_loader_gltf_diffuse_roughness.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -889,6 +895,10 @@ const GRADED: &[(&str, fn())] = &[
     }),
     ("webgpu_animation_retargeting", || {
         drop(webgpu_animation_retargeting::init())
+    }),
+    ("webgpu_caustics", || drop(webgpu_caustics::init())),
+    ("webgpu_volume_caustics", || {
+        drop(webgpu_volume_caustics::init())
     }),
 ];
 

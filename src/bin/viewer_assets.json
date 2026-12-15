@@ -14,6 +14,16 @@
     "examples/textures/water.jpg"
   ],
   "webgpu_camera_array": [],
+  "webgpu_camera_logarithmicdepthbuffer": [
+    "examples/fonts/gentilis_bold.typeface.json",
+    "examples/fonts/helvetiker_regular.typeface.json"
+  ],
+  "webgpu_caustics": [
+    "examples/models/gltf/duck.glb",
+    "examples/textures/colors.png",
+    "examples/textures/hardwood2_diffuse.jpg",
+    "examples/textures/opengameart/Caustic_Free.jpg"
+  ],
   "webgpu_centroid_sampling": [],
   "webgpu_clearcoat": [
     "examples/textures/carbon/Carbon.png",
@@ -384,6 +394,9 @@
   "webgpu_materials_transmission": [
     "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
   ],
+  "webgpu_materials_video": [
+    "examples/textures/sintel.mp4"
+  ],
   "webgpu_materialx_noise": [
     "examples/fonts/helvetiker_regular.typeface.json",
     "examples/textures/cube/pisaHDR/nx.hdr",
@@ -587,6 +600,9 @@
     "examples/textures/noises/perlin/rgb-256x256.png",
     "examples/textures/uv_grid_directx.jpg"
   ],
+  "webgpu_reversed_depth_buffer": [
+    "examples/fonts/gentilis_bold.typeface.json"
+  ],
   "webgpu_rtt": [
     "examples/textures/uv_grid_opengl.jpg"
   ],
@@ -677,6 +693,10 @@
   ],
   "webgpu_upscaling_taau": [
     "examples/models/gltf/LittlestTokyo.glb"
+  ],
+  "webgpu_volume_caustics": [
+    "examples/models/gltf/duck.glb",
+    "examples/textures/opengameart/Caustic_Free.jpg"
   ],
   "webgpu_volume_cloud": [],
   "webgpu_volume_fire": [],

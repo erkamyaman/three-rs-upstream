@@ -455,6 +455,12 @@ mod webgpu_animation_retargeting;
 #[path = "../../examples/webgpu_backdrop_water.rs"]
 #[allow(dead_code)]
 mod webgpu_backdrop_water;
+#[path = "../../examples/webgpu_camera_logarithmicdepthbuffer.rs"]
+#[allow(dead_code)]
+mod webgpu_camera_logarithmicdepthbuffer;
+#[path = "../../examples/webgpu_caustics.rs"]
+#[allow(dead_code)]
+mod webgpu_caustics;
 #[path = "../../examples/webgpu_centroid_sampling.rs"]
 #[allow(dead_code)]
 mod webgpu_centroid_sampling;
@@ -569,6 +575,9 @@ mod webgpu_materials_envmaps_bpcem;
 #[path = "../../examples/webgpu_materials_matcap.rs"]
 #[allow(dead_code)]
 mod webgpu_materials_matcap;
+#[path = "../../examples/webgpu_materials_video.rs"]
+#[allow(dead_code)]
+mod webgpu_materials_video;
 #[path = "../../examples/webgpu_materialx_noise.rs"]
 #[allow(dead_code)]
 mod webgpu_materialx_noise;
@@ -590,6 +599,9 @@ mod webgpu_reflection_blurred;
 #[path = "../../examples/webgpu_reflection_roughness.rs"]
 #[allow(dead_code)]
 mod webgpu_reflection_roughness;
+#[path = "../../examples/webgpu_reversed_depth_buffer.rs"]
+#[allow(dead_code)]
+mod webgpu_reversed_depth_buffer;
 #[path = "../../examples/webgpu_sandbox.rs"]
 #[allow(dead_code)]
 mod webgpu_sandbox;
@@ -650,6 +662,9 @@ mod webgpu_tsl_vfx_tornado;
 #[path = "../../examples/webgpu_tsl_wood.rs"]
 #[allow(dead_code)]
 mod webgpu_tsl_wood;
+#[path = "../../examples/webgpu_volume_caustics.rs"]
+#[allow(dead_code)]
+mod webgpu_volume_caustics;
 #[path = "../../examples/webgpu_volume_fire.rs"]
 #[allow(dead_code)]
 mod webgpu_volume_fire;
@@ -7238,6 +7253,242 @@ fn webgpu_animation_retargeting() {
     steady_frame(name, &mut app, animate, |app| app.renderer.device());
 }
 
+#[test]
+#[ignore = "Requires ffmpeg on PATH to decode the Sintel trailer."]
+fn webgpu_materials_video() {
+    use webgpu_materials_video::{animate, init};
+    let name = "webgpu_materials_video";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+    let frame = app.texture.version();
+    three_rs::testing::pin_time(Some(50.));
+    animate(&mut app);
+    three_rs::testing::pin_time(Some(0.));
+    assert_eq!(app.texture.version(), frame + 1);
+    let (_, _, later) = app.renderer.read_canvas_pixels().unwrap();
+    assert_ne!(later, pixels);
+}
+
+#[test]
+fn video_wall_tracks_mouse_pixels_and_reverses_motion() {
+    use webgpu_materials_video::{animate, from_frame, pointer_move, tile_position};
+    let _gpu = gpu();
+    let mut app = from_frame(vec![0; 480 * 204 * 4]);
+    animate(&mut app);
+    let start = tile_position(&app, 0);
+    assert_eq!(start, three_rs::Vector3::new(-240., -102., 0.));
+    let (_, _, black) = app.renderer.read_canvas_pixels().unwrap();
+    app.texture.set_data(vec![255; 480 * 204 * 4]);
+    app.counter = 200;
+    animate(&mut app);
+    let (_, _, lit) = app.renderer.read_canvas_pixels().unwrap();
+    // Specular highlights remain even on a black Phong surface.
+    let brighter = lit
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(black.as_chunks::<4>().0)
+        .filter(|(a, b)| (0..3).any(|i| a[i].saturating_sub(b[i]) > 50))
+        .count();
+    assert!(
+        brighter > 80000,
+        "only {brighter} pixels responded to the new frame"
+    );
+    assert_eq!(tile_position(&app, 0), start);
+    pointer_move(&mut app, 600., 150.);
+    animate(&mut app);
+    assert_ne!(tile_position(&app, 0), start);
+    assert_eq!(
+        app.camera.node.borrow().position,
+        three_rs::Vector3::new(10., 1.5, 500.)
+    );
+    app.counter = 1000;
+    animate(&mut app);
+    app.counter = 201;
+    animate(&mut app);
+    assert!(tile_position(&app, 0).distance_to(&start) < 1e-9);
+}
+
+#[test]
+#[ignore = "M4 JPEG differences: Rust 2206, Three 2097. See docs/parity.md for the direct comparison."]
+fn webgpu_reversed_depth_buffer() {
+    use webgpu_reversed_depth_buffer::{animate, init};
+    let name = "webgpu_reversed_depth_buffer";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn webgpu_caustics() {
+    use webgpu_caustics::{animate, init};
+    let name = "webgpu_caustics";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn caustics_switches_shadow_casters() {
+    use webgpu_caustics::{animate, init, resize, show_glass};
+    let _gpu = gpu();
+    let mut app = init();
+    resize(&mut app, 400., 250.);
+    let initial = app.duck.borrow().rotation;
+    animate(&mut app);
+    let (_, _, duck) = app.renderer.read_canvas_pixels().unwrap();
+    // Replay the same pose, isolating the occlusion uniform from rotation.
+    app.duck.borrow_mut().set_rotation_from_euler(&initial);
+    app.occlusion.set(vec![1.]);
+    animate(&mut app);
+    let (_, _, strong) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(
+        strong
+            .iter()
+            .zip(&duck)
+            .filter(|(a, b)| a.abs_diff(**b) > 10)
+            .count()
+            > 500
+    );
+    show_glass(&mut app, true);
+    animate(&mut app);
+    let (_, _, glass) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(!app.duck.borrow().visible && app.glass.as_ref().unwrap().borrow().visible);
+    assert!(
+        glass
+            .iter()
+            .zip(&duck)
+            .filter(|(a, b)| a.abs_diff(**b) > 10)
+            .count()
+            > 500
+    );
+}
+
+#[test]
+fn webgpu_volume_caustics() {
+    use webgpu_volume_caustics::{animate, init};
+    let name = "webgpu_volume_caustics";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn volume_caustics_bloom_changes_the_light_shaft() {
+    use webgpu_volume_caustics::{animate, init, resize};
+    let _gpu = gpu();
+    let mut app = init();
+    resize(&mut app, 400., 250.);
+    animate(&mut app);
+    let initial = app.duck.borrow().rotation;
+    animate(&mut app);
+    let (_, _, lit) = app.renderer.read_canvas_pixels().unwrap();
+    app.duck.borrow_mut().set_rotation_from_euler(&initial);
+    let volume = app.volume.as_ref().unwrap();
+    assert_eq!(volume.fog_pass.texture().size(), (200, 125));
+    volume.intensity.set(vec![0.]);
+    animate(&mut app);
+    let (_, _, clear) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(
+        lit.iter()
+            .zip(&clear)
+            .filter(|(l, c)| **l > c.saturating_add(8))
+            .count()
+            > 1000
+    );
+}
+
+#[test]
+#[ignore = "M4 JPEG differences: Rust 1485, Three 1461. See docs/parity.md for the direct comparison."]
+fn webgpu_camera_logarithmicdepthbuffer() {
+    use webgpu_camera_logarithmicdepthbuffer::{animate, init};
+    let name = "webgpu_camera_logarithmicdepthbuffer";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
 /// Exercise a compute-written 3D texture, including the second dispatch row.
 #[test]
 fn webgpu_compute_texture_3d() {
@@ -10325,6 +10576,10 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_animation_retargeting);
     rung!(webgpu_skinning_instancing_individual);
     rung!(webgpu_volume_fire);
+    rung!(webgpu_caustics);
+    rung!(webgpu_volume_caustics);
+    rung!(webgpu_camera_logarithmicdepthbuffer);
+    rung!(webgpu_reversed_depth_buffer);
     rung!(webgpu_shadowmap);
     rung!(webgpu_shadowmap_vsm);
     rung!(webgpu_shadowmap_pointlight);

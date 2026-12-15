@@ -91,6 +91,13 @@ fn record(path: &Path) {
     });
 }
 
+/// Include an asset streamed by an external decoder in the same recording
+/// as the synchronous loaders. The decoder opens the path and reports errors.
+#[doc(hidden)]
+pub fn record_stream(path: &Path) {
+    record(path);
+}
+
 /// `std::fs::read`, or the preloaded map on wasm32.
 pub(crate) fn read(path: &Path) -> Result<Vec<u8>, Error> {
     record(path);

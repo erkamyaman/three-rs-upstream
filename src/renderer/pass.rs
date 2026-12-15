@@ -100,6 +100,7 @@ pub struct PassState {
     camera_far: (NodeRef, SettableValue),
     /// `PassNode.autoClearDepth`.
     auto_clear_depth: bool,
+    samples: Option<u32>,
     /// Whether the depth attachment is this pass's own. A pass handed another
     /// pass's depth texture must not resize it — the owner already did, and
     /// `set_size` on a shared handle would drop the contents this pass exists
@@ -165,6 +166,8 @@ pub fn depth_pass(scene: SceneRef, camera: CameraRef) -> PassNode {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct PassOptions {
+    /// Explicit sample count. None follows the renderer, Some(0) disables MSAA.
+    pub samples: Option<u32>,
     /// Disable when a pass only writes colour and never samples its own depth.
     pub depth_buffer: bool,
     /// `options.minFilter` — the pass's colour texture's minification filter.
@@ -187,6 +190,7 @@ impl Default for PassOptions {
     /// `DepthTexture`, and `autoClearDepth` on.
     fn default() -> Self {
         Self {
+            samples: None,
             depth_buffer: true,
             min_filter: TextureFilter::Linear,
             mag_filter: TextureFilter::Linear,
@@ -261,6 +265,7 @@ impl PassNode {
             camera_near,
             camera_far,
             auto_clear_depth: options.auto_clear_depth,
+            samples: options.samples,
             owns_depth_texture: options.depth_buffer && options.depth_texture.is_none(),
             layers: RefCell::new(None),
             size_divisor: std::cell::Cell::new(1),
@@ -685,7 +690,8 @@ impl PassState {
         self.render_target
             .set_size_keeping_depth(width, height, !self.owns_depth_texture);
         // `PassNode.setup()`: `renderTarget.samples = renderer.samples`.
-        self.render_target.set_samples(renderer.samples());
+        self.render_target
+            .set_samples(self.samples.unwrap_or_else(|| renderer.samples()));
 
         // `for ( const name in this._previousTextures ) this.toggleTexture(
         // name );` — before the render, not after.
@@ -762,13 +768,26 @@ impl NodeUpdate for PassState {
     /// after — this is what three's `setup()` does during graph analysis
     /// and `render_with` alone cannot reproduce.
     fn sync_before_build(&self, samples: u32) {
-        self.render_target.set_samples(samples);
+        self.render_target
+            .set_samples(self.samples.unwrap_or(samples));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fog_pass_can_disable_msaa_while_the_scene_inherits_it() {
+        for (samples, expected) in [(None, 4), (Some(0), 0), (Some(1), 1)] {
+            let pass = PassNode::new_with_options(PassOptions {
+                samples,
+                ..PassOptions::default()
+            });
+            pass.sync_before_build(4);
+            assert_eq!(pass.render_target().samples(), expected);
+        }
+    }
 
     /// `dump-difference/dump.json` has two quad bind groups: 63, built with
     /// the previous node on texture 4, and 64 — the one pass 0 actually binds

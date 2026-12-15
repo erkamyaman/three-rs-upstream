@@ -238,6 +238,9 @@ VolumeLightingTraa, webgpu_volume_lighting_traa, "../../examples/webgpu_volume_l
 Hdr, webgpu_hdr, "../../examples/webgpu_hdr.rs";
 SkinningInstancingIndividual, webgpu_skinning_instancing_individual, "../../examples/webgpu_skinning_instancing_individual.rs";
 VolumeFire, webgpu_volume_fire, "../../examples/webgpu_volume_fire.rs";
+CameraLogarithmicdepthbuffer, webgpu_camera_logarithmicdepthbuffer, "../../examples/webgpu_camera_logarithmicdepthbuffer.rs";
+ReversedDepthBuffer, webgpu_reversed_depth_buffer, "../../examples/webgpu_reversed_depth_buffer.rs";
+MaterialsVideo, webgpu_materials_video, "../../examples/webgpu_materials_video.rs";
 LightsProjector, webgpu_lights_projector, "../../examples/webgpu_lights_projector.rs";
 LightsSpotlight, webgpu_lights_spotlight, "../../examples/webgpu_lights_spotlight.rs";
 PostprocessingMasking, webgpu_postprocessing_masking, "../../examples/webgpu_postprocessing_masking.rs";
@@ -325,6 +328,8 @@ LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../example
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
 CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
+VolumeCaustics, webgpu_volume_caustics, "../../examples/webgpu_volume_caustics.rs";
+Caustics, webgpu_caustics, "../../examples/webgpu_caustics.rs";
 AnimationRetargeting, webgpu_animation_retargeting, "../../examples/webgpu_animation_retargeting.rs";
 GeneratorBuilding, webgpu_generator_building, "../../examples/webgpu_generator_building.rs";
 SkinningInstancing, webgpu_skinning_instancing, "../../examples/webgpu_skinning_instancing.rs";
@@ -983,6 +988,16 @@ impl ApplicationHandler for Viewer {
                     let (w, h) = (f64::from(gpu.size.0), f64::from(gpu.size.1));
                     match scene {
                         Example::LightsSunlight(app) => app.controls.pointer_move(x, y),
+                        Example::MaterialsVideo(app) => {
+                            webgpu_materials_video::pointer_move(app, x, y)
+                        }
+                        Example::CameraLogarithmicdepthbuffer(app) => {
+                            if self.dragging == Some(MouseButton::Left) {
+                                webgpu_camera_logarithmicdepthbuffer::set_split(app, x / w.max(1.));
+                            } else {
+                                webgpu_camera_logarithmicdepthbuffer::pointer_move(app, x, y);
+                            }
+                        }
                         Example::Hdr(app) => webgpu_hdr::pointer_move(app, x, y),
                         Example::ComputeWater(app) => webgpu_compute_water::pointer_move(app, x, y),
                         Example::TslProceduralTerrain(app) => {
@@ -1055,6 +1070,9 @@ impl ApplicationHandler for Viewer {
                 let Some(scene) = self.scene.as_mut() else {
                     return;
                 };
+                if let Example::CameraLogarithmicdepthbuffer(app) = scene {
+                    webgpu_camera_logarithmicdepthbuffer::wheel(app, delta_y);
+                }
                 if let Example::LoaderTextureKtx2(app) = scene {
                     let pixels = if matches!(event.delta_mode, WheelDelta::Line) {
                         event.delta_y * 24.
