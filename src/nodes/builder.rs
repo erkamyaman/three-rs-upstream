@@ -325,6 +325,27 @@ impl NodeUpdate for ComputeFlow {
     }
 }
 
+/// Convert a scalar invocation count to the workgroup grid used by
+/// WebGPUBackend.compute(). A large grid spills into Y. WGSL flattens
+/// the rows through numWorkgroups.x and guards the padded tail by count.
+///
+/// This gives the same grid as Three. The renderer also checks that Y
+/// fits on the device and that the padded grid has at most 2^32 lanes.
+/// Workgroup dimensions and the device limit must be nonzero. As in Three,
+/// barrier kernels must guard their own accesses in the final row.
+pub fn compute_dispatch(count: u32, workgroup_size: [u32; 3], max_per_dimension: u32) -> [u32; 3] {
+    let invocations = workgroup_size
+        .into_iter()
+        .try_fold(1u32, u32::checked_mul)
+        .expect("workgroup size exceeds u32");
+    let groups = count.div_ceil(invocations);
+    [
+        groups.min(max_per_dimension),
+        groups.div_ceil(max_per_dimension).max(1),
+        1,
+    ]
+}
+
 /// The built compute shader and everything its pipeline and dispatch need.
 pub struct ComputeProgram {
     /// The generated `@compute` entry point's WGSL source.
@@ -335,6 +356,7 @@ pub struct ComputeProgram {
     pub workgroup_size: [u32; 3],
     /// The `dispatchWorkgroups` arguments.
     pub dispatch: [u32; 3],
+    pub(crate) direct_dispatch_valid: bool,
     /// The kernel reads a subgroup builtin or calls a subgroup function, so
     /// its WGSL has `enable subgroups;` and it needs a device with
     /// `wgpu::Features::SUBGROUP` (`WGSLNodeBuilder.enableSubGroups()`).
@@ -3795,10 +3817,21 @@ impl MaterialFlow {
 }
 
 impl NodeBuilder {
-    /// `NodeBuilder.build()`: analyse both stages, generate fragment then
-    /// vertex, and assemble the two shader strings.
-    /// `ComputeNode` — one `Fn( ... )().compute( count, workgroupSize )`.
-    pub fn build_compute(mut self, flow: &ComputeFlow) -> ComputeProgram {
+    /// Build a compute program for the default WebGPU device limits.
+    pub fn build_compute(self, flow: &ComputeFlow) -> ComputeProgram {
+        self.build_compute_for_limit(
+            flow,
+            wgpu::Limits::default().max_compute_workgroups_per_dimension,
+        )
+    }
+
+    pub(crate) fn build_compute_for_limit(
+        mut self,
+        flow: &ComputeFlow,
+        limit: u32,
+    ) -> ComputeProgram {
+        let count =
+            u32::try_from(flow.count).expect("ComputeNode count must fit the WGSL u32 index");
         self.stage = Stage::Compute;
         for stmt in &flow.statements {
             self.analyze(stmt);
@@ -3819,7 +3852,7 @@ impl NodeBuilder {
         let guard = if self.stages[Stage::Compute.index()].barrier {
             None
         } else {
-            let count = super::tsl::uniform_value(Type::U32, vec![flow.count as f64]);
+            let count = super::tsl::uniform_value(Type::U32, vec![f64::from(count)]);
             let cond = super::tsl::instance_index().greater_than_equal(count);
             let snippet = self.generate(&cond);
             Some(format!("\tif {snippet} {{ return; }}"))
@@ -3863,16 +3896,17 @@ impl NodeBuilder {
         groups.hash(&mut hasher);
         let cache_key = hasher.finish();
 
-        // `WebGPUBackend.compute()`: one workgroup per `workgroupSize` elements,
-        // rounded up — the tail invocations are what the bounds check is for.
-        // Three's split across `y` once `x` would pass
-        // `maxComputeWorkgroupsPerDimension` is not ported; no dispatch this
-        // rung comes near 65 535.
-        let per_group =
-            (flow.workgroup_size[0] * flow.workgroup_size[1] * flow.workgroup_size[2]) as usize;
-        let dispatch = [flow.count.div_ceil(per_group) as u32, 1, 1];
+        let dispatch = compute_dispatch(count, flow.workgroup_size, limit);
+
+        // Padding at the end of the last row can overflow the flattened
+        // u32 index even when count itself fits. A wrapped index would
+        // repeat an earlier write instead of failing the bounds check.
+        let total_groups = u64::from(dispatch[0]) * u64::from(dispatch[1]);
+        let lanes: u64 = flow.workgroup_size.into_iter().map(u64::from).product();
+        let direct_dispatch_valid = dispatch[1] <= limit && total_groups <= (1u64 << 32) / lanes;
 
         ComputeProgram {
+            direct_dispatch_valid,
             wgsl,
             groups,
             workgroup_size: flow.workgroup_size,

@@ -137,6 +137,13 @@ pub enum Error {
     NoAdoptedDevice,
     /// `adapter.request_device()` failed.
     Device(wgpu::RequestDeviceError),
+    /// A direct dispatch would exceed the device grid or wrap the shader index.
+    ComputeDispatch {
+        /// Requested invocation count.
+        count: usize,
+        /// Workgroup dimensions in the shader.
+        workgroup_size: [u32; 3],
+    },
     /// Reading pixels back off the GPU failed; `reason` is what wgpu said.
     Readback {
         /// What wgpu said.
@@ -278,6 +285,8 @@ impl fmt::Display for Error {
             ),
             Self::Device(source) => write!(f, "cannot create the device: {source}"),
             Self::Readback { reason } => write!(f, "cannot read pixels back: {reason}"),
+            Self::ComputeDispatch { count, workgroup_size } => write!(f,
+                "cannot dispatch {count} invocations with workgroup size {workgroup_size:?} within the device and u32 index limits"),
             Self::Unsupported { field, kind } => {
                 write!(
                     f,

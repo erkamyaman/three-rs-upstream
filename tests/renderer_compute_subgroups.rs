@@ -94,3 +94,55 @@ fn barrier_runs_the_tail() {
     let expected: Vec<u32> = (0..128).map(|i| if i < 100 { i + 1 } else { 0 }).collect();
     assert_eq!(out, expected, "the guarded stores stay below count");
 }
+
+/// The first integer that f32 would round down. Index count - 1 must
+/// reach the last workgroup row, but index count must never run.
+#[test]
+fn large_dispatch_preserves_the_last_valid_index_and_rejects_the_tail() {
+    let mut renderer = Renderer::new(RendererParameters::default()).unwrap();
+    let out = instanced_array(3, Type::U32);
+    let last = 1 << 24;
+    let id = instance_index();
+    let flow = ComputeFlow::new(
+        vec![if_then(
+            id.greater_than_equal(uint(last - 1))
+                .and(id.less_than(uint(last + 2))),
+            vec![out.element(id.sub(uint(last - 1))).assign(id)],
+        )],
+        (last + 1) as usize,
+    );
+    renderer.compute(&flow).unwrap();
+    assert_eq!(
+        renderer.read_storage_buffer_u32(&out).unwrap(),
+        [last - 1, last, 0]
+    );
+}
+
+#[test]
+fn reject_oversized_direct_grids_before_they_can_wrap() {
+    use three_rs::core::IndirectStorageBufferAttribute;
+    use three_rs::Error;
+
+    let mut renderer = Renderer::new(RendererParameters::default()).unwrap();
+    let out = instanced_array(1, Type::U32);
+    let mut flow = ComputeFlow::new(
+        vec![if_then(
+            instance_index().equal(uint(0)),
+            vec![out.element(uint(0)).assign(uint(7))],
+        )],
+        u32::MAX as usize,
+    );
+    // The count fits, but rounding the last row up would repeat index
+    // zero. An indirect dispatch using one group is still well-defined.
+    let one = IndirectStorageBufferAttribute::new(vec![1, 1, 1], 3);
+    renderer.compute_indirect(&flow, &one).unwrap();
+    assert_eq!(renderer.read_storage_buffer_u32(&out).unwrap(), [7]);
+    for size in [[64, 1, 1], [1, 1, 1], [0, 1, 1], [u32::MAX, 2, 1]] {
+        flow.workgroup_size = size;
+        assert!(matches!(
+            renderer.compute(&flow),
+            Err(Error::ComputeDispatch { .. })
+        ));
+    }
+    assert_eq!(renderer.info().compute.calls, 1);
+}

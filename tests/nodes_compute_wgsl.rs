@@ -194,3 +194,30 @@ fn points_material_reads_the_storage_buffer() {
         other => panic!("expected the storage buffer at binding 0, got {other:?}"),
     }
 }
+
+#[test]
+fn scalar_dispatch_spills_into_y_at_the_device_limit() {
+    use three_rs::nodes::{compute_dispatch, ComputeFlow};
+
+    let size = [8, 4, 2];
+    for (count, grid) in [
+        (0, [0, 1, 1]),
+        (1, [1, 1, 1]),
+        (64, [1, 1, 1]),
+        (65, [2, 1, 1]),
+        (7 * 64, [7, 1, 1]),
+        (7 * 64 + 1, [7, 2, 1]),
+        (14 * 64 + 1, [7, 3, 1]),
+    ] {
+        assert_eq!(compute_dispatch(count, size, 7), grid, "count = {count}");
+    }
+    let flow = ComputeFlow::new(vec![], 200 * 200 * 200);
+    assert_eq!(
+        NodeBuilder::new().build_compute(&flow).dispatch,
+        [65_535, 2, 1]
+    );
+    assert_eq!(
+        compute_dispatch(8_000_000, [64, 1, 1], 131_072),
+        [125_000, 1, 1]
+    );
+}

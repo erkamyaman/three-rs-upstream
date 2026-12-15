@@ -21,8 +21,8 @@ pub mod velocity;
 pub mod wgsl;
 
 pub use builder::{
-    BindingDesc, ComputeFlow, ComputeProgram, MaterialFlow, NodeBuilder, NodeProgram,
-    UniformMember, Visibility,
+    compute_dispatch, BindingDesc, ComputeFlow, ComputeProgram, MaterialFlow, NodeBuilder,
+    NodeProgram, UniformMember, Visibility,
 };
 pub(crate) use frame::UpdateNode;
 pub use frame::{NodeFrameState, NodeUpdate, NodeUpdateType};
