@@ -11,8 +11,8 @@ This table preserves the upstream snapshot and its totals. The historical
 for the current checks. No new WebGPU page is counted for that change.
 
 The current WebGPU suite adds nineteen graded scenes to the original 100. The 215
-gradeable pages comprise 119 graded entries, 20 ignored reference tests
-and 76 other pages. An entry in the suite can still fail on a given GPU.
+gradeable pages comprise 119 graded entries, 21 ignored reference tests
+and 75 other pages. An entry in the suite can still fail on a given GPU.
 Run the [verification steps](verification.md#four-webgpu-scenes) to check
 the new entries on your machine.
 
@@ -77,7 +77,7 @@ TSL by family:
 | materialx | 49 | 48 | 0 | 1 | 0 |
 | utils | 77 | 47 | 16 | 4 | 10 |
 
-Graded examples: 119 (the rows of the README's graded table, `webgpu_textures_2d-array_compressed` among them; its `rung!` spells the name with an underscore). 20 more have opt-in screenshot tests because Three itself fails the reference on the hardware listed below. A row whose only check is one of those is Partial.
+Graded examples: 119 (the rows of the README's graded table, `webgpu_textures_2d-array_compressed` among them; its `rung!` spells the name with an underscore). 21 more have opt-in screenshot tests because Three itself fails the reference on the hardware listed below. A row whose only check is one of those is Partial.
 
 ### Pages
 
@@ -128,6 +128,7 @@ Ported, `#[ignore]`d. Each row gives three's own score against its reference JPE
 | `webgpu_lights_pointlights` | 208 | 208 | identical (0) | Same 208 pixels on Apple M4. Both moving lights independently displace the mesh. | [local frame and deformation checks](verification.md#six-graded-scenes-and-two-controls) |
 | `webgpu_compute_particles` | 464 | 464 | identical (0) | Both implementations draw the same particle grid on Apple M4. | [local frame and buffer checks](verification.md#six-graded-scenes-and-two-controls) |
 | `webgpu_storage_buffer` | 864 | 864 | 0 first, up to 630 over four runs | Three missed 239 to 864 pixels. The final bar on the WebGPU side changes across four captures. Rust uses exactly 32 lanes for its 32 elements. | [buffer readback and timing](verification.md#storage-buffer-and-tornado) |
+| `webgpu_centroid_sampling` | 422 | 450 | 325 | All RGB changes are in the 24-pixel caption band on M4. | [Five sampling modes](verification.md#centroid-sampling) |
 | `webgpu_compute_sort_bitonic` | 378 | 16758 | 16574 on timers, 0 at step one | The timer can run more than one sorting step before the screenshot. | [GPU state and first-step comparison](verification.md#gpu-bitonic-sort) |
 
 ## math
