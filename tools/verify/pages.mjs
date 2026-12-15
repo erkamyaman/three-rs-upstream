@@ -32,6 +32,7 @@ const stems = (dir, suffix) => readdirSync(path.join(root, dir))
   .filter(name => name.startsWith('webgpu_') && name.endsWith(suffix))
   .map(name => name.slice(0, -suffix.length)).sort();
 const examples = new Set(stems('examples', '.rs'));
+assert.deepEqual(graded, stems('docs/gallery', '.jpg'), 'gallery thumbnails differ from graded pages');
 for (const name of [...graded, ...ignored]) {
   assert.ok(examples.has(name), 'missing example: ' + name);
 }

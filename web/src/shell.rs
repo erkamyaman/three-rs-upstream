@@ -81,7 +81,7 @@
 //! # Nothing of Three's is committed
 //!
 //! The manifests hold paths relative to a three.js checkout and the assets are
-//! fetched at run time from a pinned tag, the same promise `examples/gallery.rs`
+//! fetched at run time from a pinned commit, the same promise `examples/gallery.rs`
 //! keeps for the README's thumbnails.
 
 use std::cell::RefCell;
@@ -368,10 +368,8 @@ MaterialsTransmission, webgpu_materials_transmission, "../../examples/webgpu_mat
 const THREE_JS_REV: &str = "5f610f516730eb11e0166d9fc21dfc34538dcdeb";
 const ASSET_BASE: &str = "https://raw.githubusercontent.com/mrdoob/three.js";
 
-/// Our own rendered frame for each example, for the browsers that cannot run
-/// one. Same raw-GitHub URLs the README's gallery grid uses.
-const GALLERY_BASE: &str =
-    "https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery";
+/// Serve the same still as the menu, from this build even before upstream merges.
+const GALLERY_BASE: &str = "./gallery";
 
 /// One running example and the browser state it needs per frame.
 ///

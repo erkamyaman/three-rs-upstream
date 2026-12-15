@@ -61,6 +61,8 @@ wasm-bindgen \
     "$target_root/wasm32-unknown-unknown/$target_dir/three_rs_web.wasm"
 
 cp "$here/index.html" "$dist/index.html"
+mkdir -p "$dist/gallery"
+cp "$root"/docs/gallery/webgpu_*.jpg "$dist/gallery/"
 
 echo
 echo "built $dist ($profile):"

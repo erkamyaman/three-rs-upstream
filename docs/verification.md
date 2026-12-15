@@ -9,7 +9,7 @@ JavaScript values on these inputs. It says nothing about the rest of the
 
 Run `node tools/verify/pages.mjs` with `THREE_JS_DIR` pointing to the
 pinned Git checkout. The JSON lists each upstream WebGPU page once.
-It checks the graded list against the web manifests and browser menu,
+It checks the graded list against the web manifests, gallery thumbnails and browser menu,
 and the graded and ignored pages against the native test names.
 
 | Category | Pages | Meaning |
