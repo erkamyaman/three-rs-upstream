@@ -1,0 +1,11 @@
+[
+  "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.bin",
+  "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf",
+  "examples/models/gltf/DamagedHelmet/glTF/Default_AO.jpg",
+  "examples/models/gltf/DamagedHelmet/glTF/Default_albedo.jpg",
+  "examples/models/gltf/DamagedHelmet/glTF/Default_emissive.jpg",
+  "examples/models/gltf/DamagedHelmet/glTF/Default_metalRoughness.jpg",
+  "examples/models/gltf/DamagedHelmet/glTF/Default_normal.jpg",
+  "examples/textures/equirectangular/752-hdri-skies-com_1k.hdr",
+  "examples/textures/equirectangular/pedestrian_overpass_1k.hdr"
+]

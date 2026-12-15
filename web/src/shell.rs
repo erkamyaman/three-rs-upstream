@@ -260,9 +260,12 @@ MeshBatch, webgpu_mesh_batch, "../../examples/webgpu_mesh_batch.rs";
 PostprocessingRadialBlur, webgpu_postprocessing_radial_blur, "../../examples/webgpu_postprocessing_radial_blur.rs";
 Materials, webgpu_materials, "../../examples/webgpu_materials.rs";
 PostprocessingSsaa, webgpu_postprocessing_ssaa, "../../examples/webgpu_postprocessing_ssaa.rs";
+PostprocessingAo, webgpu_postprocessing_ao, "../../examples/webgpu_postprocessing_ao.rs";
+PostprocessingSss, webgpu_postprocessing_sss, "../../examples/webgpu_postprocessing_sss.rs";
 PmremCubemap, webgpu_pmrem_cubemap, "../../examples/webgpu_pmrem_cubemap.rs";
 PostprocessingBloomSelective, webgpu_postprocessing_bloom_selective, "../../examples/webgpu_postprocessing_bloom_selective.rs";
 ComputePoints, webgpu_compute_points, "../../examples/webgpu_compute_points.rs";
+ComputeGeometry, webgpu_compute_geometry, "../../examples/webgpu_compute_geometry.rs";
 LinesFat, webgpu_lines_fat, "../../examples/webgpu_lines_fat.rs";
 LinesFatRaycasting, webgpu_lines_fat_raycasting, "../../examples/webgpu_lines_fat_raycasting.rs";
 LinesFatWireframe, webgpu_lines_fat_wireframe, "../../examples/webgpu_lines_fat_wireframe.rs";
@@ -329,6 +332,7 @@ TexturesPartialupdate, webgpu_textures_partialupdate, "../../examples/webgpu_tex
 Layers, webgpu_layers, "../../examples/webgpu_layers.rs";
 LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../examples/webgpu_loader_gltf_diffuse_roughness.rs";
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
+CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
 TslHalftone, webgpu_tsl_halftone, "../../examples/webgpu_tsl_halftone.rs";
 TslEarth, webgpu_tsl_earth, "../../examples/webgpu_tsl_earth.rs";
@@ -336,10 +340,12 @@ Lightprobe, webgpu_lightprobe, "../../examples/webgpu_lightprobe.rs";
 LightprobeCubecamera, webgpu_lightprobe_cubecamera, "../../examples/webgpu_lightprobe_cubecamera.rs", await;
 Sky, webgpu_sky, "../../examples/webgpu_sky.rs";
 Backdrop, webgpu_backdrop, "../../examples/webgpu_backdrop.rs";
+BackdropArea, webgpu_backdrop_area, "../../examples/webgpu_backdrop_area.rs";
 PostprocessingMotionBlur, webgpu_postprocessing_motion_blur, "../../examples/webgpu_postprocessing_motion_blur.rs";
 Portal, webgpu_portal, "../../examples/webgpu_portal.rs";
 DisplayStereo, webgpu_display_stereo, "../../examples/webgpu_display_stereo.rs";
 Ocean, webgpu_ocean, "../../examples/webgpu_ocean.rs";
+Sandbox, webgpu_sandbox, "../../examples/webgpu_sandbox.rs";
 Water, webgpu_water, "../../examples/webgpu_water.rs";
 PostprocessingGodrays, webgpu_postprocessing_godrays, "../../examples/webgpu_postprocessing_godrays.rs";
 PostprocessingLensflare, webgpu_postprocessing_lensflare, "../../examples/webgpu_postprocessing_lensflare.rs";
@@ -883,6 +889,22 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
             move |event: web_sys::PointerEvent| {
                 event.prevent_default();
                 let mut page = page.borrow_mut();
+                if event.buttons() == 0 {
+                    let (x, y) = (f64::from(event.offset_x()), f64::from(event.offset_y()));
+                    let (w, h) = page.size;
+                    match &mut page.example {
+                        Example::ComputeGeometry(app) => {
+                            webgpu_compute_geometry::pointer_move(app, x, y, w, h)
+                        }
+                        Example::LinesFatRaycasting(app) => {
+                            webgpu_lines_fat_raycasting::pointer_move(app, x, y, w, h)
+                        }
+                        Example::PostprocessingOutline(app) => {
+                            webgpu_postprocessing_outline::pointer_move(app, x, y, w, h)
+                        }
+                        _ => {}
+                    }
+                }
                 if let Some((controls, mut camera)) = page.example.controls_and_camera() {
                     controls.pointer_move(&mut camera, &pointer_event(&event));
                 };

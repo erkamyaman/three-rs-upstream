@@ -14,13 +14,13 @@ and the graded and ignored pages against the native test names.
 
 | Category | Pages | Meaning |
 | --- | ---: | --- |
-| Graded | 112 | In the default image tests. A particular device can still fail. |
-| Ignored | 16 | An opt-in reference comparison exists. |
+| Graded | 118 | In the default image tests. A particular device can still fail. |
+| Ignored | 18 | An opt-in reference comparison exists. |
 | Excluded | 16 | The page needs a different test, for example XR or a benchmark. |
-| Ungraded | 6 | A matching Rust example exists without a reference test. |
-| Missing | 81 | No Rust example file of that name. Individual APIs may already work. |
+| Ungraded | 4 | A matching Rust example exists without a reference test. |
+| Missing | 75 | No Rust example file of that name. Individual APIs may already work. |
 
-### What the six ungraded scenes show
+### What the four ungraded scenes show
 
 On the same M4 and Chrome as [the Metal comparison](metal.md), the
 following exploratory runs used the pinned JPEG and fresh frames at
@@ -29,15 +29,13 @@ time zero. Each count is out of 100,000 scaled pixels, with the original
 
 | Postprocessing example | Rust vs JPEG | Three vs JPEG | Rust vs Three |
 | --- | ---: | ---: | ---: |
-| `ao` | 152 | 29 | 96 |
 | `dof` | 0 | 17,080 | 17,683 |
-| `ssgi` | 21,040 | 21,335 | 416 |
-| `ssr_denoise` | 2,704 | 2,619 | 983 |
-| `sss` | 246 | 18 | 185 |
-| `traa` | 3,664 | 4,222 | 985 |
+| `ssgi` | 21,441 | 21,335 | 11 |
+| `ssr_denoise` | 2,679 | 2,619 | 303 |
+| `traa` | 4,220 | 4,222 | 0 |
 
-For `sss`, Three passes the JPEG and Rust misses both comparisons.
-That makes it a useful starting point for renderer work. In `dof`, the
+The TRAA page matches the local JavaScript at the comparison threshold.
+Both implementations still miss the stored JPEG. In `dof`, the
 first JS frame uses a 1 × 1 target and the Rust scene updates its input
 before choosing a size. A second JS frame at the same clock value passed
 both comparisons with zero pixels above tolerance. 13,969 pixels still
@@ -91,12 +89,15 @@ tools/verify/native/run.sh
 ```
 
 This adapter reads the pinned sources from Git. It records calls before
-building the native bridge against the full crate. Rust Anything 6.1.0
-matched 4,694 calls across 12 probes on the M4, including 660 explicit
+building the native bridge against the full crate. A local Rust Anything
+6.1.0 build with portable receipt checks matched 4,979 calls across 13
+probes on the M4, including 920 explicit
 inputs. The earlier 4,812 calls use a separate recording. Keep both reports
 when comparing revisions. A Rust edit during a build can invalidate a
 replay. Rebuild the bridge after the edit and retain the original digest.
 
+- The sandbox probe turns an sRGB hex color into the four bytes a data
+  texture receives. It checks every component value and four solid colors.
 - Random probes feed both sides the same seeded draws. UUID checks compare
   byte order and version bits. They make no claim about entropy.
 - The LOD probe compares two consecutive selections, every child's
@@ -117,7 +118,7 @@ with the directory printed by the script. The controls use temporary copies.
 When using a Rust Anything build that supports `contract --expect-cases`,
 set `THREE_EXPECT_CASES` to the reviewed 64-character lowercase portable
 digest. For this recording the value was
-`31aeedea7a9df2f6d28f761b62fa9c018fc6cef3155eed8b25dfe4aebf439b0e`.
+`bebb8210e233d50b3487fdd80aff0c672dff209d937e5769e6396f42aea088e4`.
 An empty or malformed pin fails before recording. Leave the variable
 unset for 6.1.0. In both modes the full digest stays mandatory.
 
@@ -347,3 +348,41 @@ with handles because equal
 endpoints can still describe a moving curve. The JS editing methods can leave
 old handle positions attached to new keys or discard such curves. The
 sampling checks above do not claim equivalence for these editing operations.
+
+## Six graded scenes and two controls
+
+On the M4, the original AO and SSS pages install temporal callbacks inside
+the first render. The animation clock has ticked once before that render.
+Starting the clock and deferring jitter until the next frame reduced the
+reference misses from 152 to 29 for AO and from 246 to 18 for SSS. A second
+frame compared to JavaScript also passed for both pages.
+
+The native columns count pixels out of 100,000. The fourth column counts
+any RGB change, including changes below the grading threshold. The last
+column compares the Wasm build in Chrome 159 on SwiftShader with each JPEG.
+
+| WebGPU example | Rust and JS each vs JPEG | Rust vs JS | Any RGB change | Browser |
+| --- | ---: | ---: | ---: | ---: |
+| postprocessing_ao | 29 | 0 | 1,429 | 0.04% |
+| postprocessing_sss | 18 | 0 | 5 | 0.05% |
+| sandbox | 51 | 0 | 43 | 0.00% |
+| backdrop_area | 0 | 0 | 7,861 | 0.00% |
+| cubemap_adjustments | 32 | 0 | 1,012 | 0.04% |
+| compute_geometry | 0 | 0 | 56 | 0.00% |
+| lights_pointlights | 208 | 0 | 0 | outside web suite |
+| compute_particles | 464 | 0 | 0 | outside web suite |
+
+The last two JPEG tests remain opt-in. The default tests isolate the mesh
+deformation from illumination, inspect all 200,000 particle positions after
+a bounce and check which particles respond to a pointer hit. The geometry
+test checks 9,279 vertex positions against a CPU spring model. The backdrop
+and cubemap tests change material controls after taking the reference frame.
+The sandbox checks the 1,000 points and four lines separately.
+
+```sh
+node tools/metal-parity.mjs webgpu_postprocessing_ao webgpu_postprocessing_sss \
+  webgpu_sandbox webgpu_backdrop_area webgpu_cubemap_adjustments webgpu_compute_geometry
+cargo test --locked -p three-rs --test e2e -- both_point_lights compute_particles_bounce
+# These two comparisons deliberately report reference failures on the M4.
+node tools/metal-parity.mjs webgpu_lights_pointlights webgpu_compute_particles
+```
