@@ -10,9 +10,9 @@ This table preserves the upstream snapshot and its totals. The historical
 `tests/animation_keyframe_track.rs` and `tests/animation_animation_mixer.rs`
 for the current checks. No new WebGPU page is counted for that change.
 
-The current WebGPU suite adds nineteen graded scenes to the original 100. The 215
-gradeable pages comprise 119 graded entries, 21 ignored reference tests
-and 75 other pages. An entry in the suite can still fail on a given GPU.
+The current WebGPU suite adds twenty graded scenes to the original 100. The 215
+gradeable pages comprise 120 graded entries, 21 ignored reference tests
+and 74 other pages. An entry in the suite can still fail on a given GPU.
 Run the [verification steps](verification.md#four-webgpu-scenes) to check
 the new entries on your machine.
 
@@ -77,11 +77,11 @@ TSL by family:
 | materialx | 49 | 48 | 0 | 1 | 0 |
 | utils | 77 | 47 | 16 | 4 | 10 |
 
-Graded examples: 119 (the rows of the README's graded table, `webgpu_textures_2d-array_compressed` among them; its `rung!` spells the name with an underscore). 21 more have opt-in screenshot tests because Three itself fails the reference on the hardware listed below. A row whose only check is one of those is Partial.
+Graded examples: 120 (the rows of the README's graded table, `webgpu_textures_2d-array_compressed` among them; its `rung!` spells the name with an underscore). 21 more have opt-in screenshot tests because Three itself fails the reference on the hardware listed below. A row whose only check is one of those is Partial.
 
 ### Pages
 
-three ships 231 `webgpu_*` pages at 5f610f5. The README headline counts graded pages out of the gradeable ones, and the two tables below are what takes a page out of that denominator or keeps it out of the graded count (#293). A page is **N.A.** when no frame of it can be diffed against three's reference on a headless, session-less, media-less grading machine; the pieces of an N.A. page that are portable are judged as rows above, and the page itself is not a port target. A page is **ignored** when it is ported and its e2e test exists but is `#[ignore]`d because three.js itself fails its own reference screenshot on a tested GPU. The original 15 results use Intel Iris Xe, Mesa 25.3, Vulkan. The ping-pong, point light, particle, storage buffer and bitonic sort results use Apple M4 Metal. Of the 17 pages #293 lists, 16 are N.A. and one (`webgpu_sandbox`) turns out to be an ordinary scene and now passes the grader. In total, 20 pages are ignored. The suite grades 119 of the 215 gradeable pages.
+three ships 231 `webgpu_*` pages at 5f610f5. The README headline counts graded pages out of the gradeable ones, and the two tables below are what takes a page out of that denominator or keeps it out of the graded count (#293). A page is **N.A.** when no frame of it can be diffed against three's reference on a headless, session-less, media-less grading machine; the pieces of an N.A. page that are portable are judged as rows above, and the page itself is not a port target. A page is **ignored** when it is ported and its e2e test exists but is `#[ignore]`d because three.js itself fails its own reference screenshot on a tested GPU. The original 15 results use Intel Iris Xe, Mesa 25.3, Vulkan. The ping-pong, point light, particle, storage buffer, bitonic sort and centroid sampling results use Apple M4 Metal. Of the 17 pages #293 lists, 16 are N.A. and one (`webgpu_sandbox`) turns out to be an ordinary scene and now passes the grader. In total, 21 pages are ignored. The suite grades 120 of the 215 gradeable pages.
 
 Three's own `test/e2e/puppeteer.js` still screenshots 13 of the 17 (it excepts only the three TSL editors and `webgpu_compute_audio`), so most have a reference JPEG; the third column says what that JPEG is a picture of and why diffing the port against it would not verify the page.
 
@@ -502,7 +502,7 @@ Ported, `#[ignore]`d. Each row gives three's own score against its reference JPE
 | `ReadbackBuffer` | Partial | Renderer::read_storage_buffer (src/renderer/mod.rs:3863) | tests/renderer_compute_points.rs | synchronous one-shot read; no reusable ReadbackBuffer object |
 | `CubeRenderTarget` | Present | CubeRenderTarget (src/renderer/cube_render_target.rs:70) | webgpu_sky, webgpu_lightprobe_cubecamera (graded); tests/renderer_cube_camera.rs | layered cube target for CubeCamera plus from_equirectangular_texture |
 | `StorageTexture` | Present | Texture::storage (src/textures/texture.rs:225), tsl::storage_texture (src/nodes/tsl.rs:3169) | webgpu_compute_texture |  |
-| `Storage3DTexture` | Partial | Data3DTexture::storage (src/textures/data3d_texture.rs:103) | tests/nodes_texture_wgsl.rs (naga only) | no graded rung or oracle |
+| `Storage3DTexture` | Partial | Data3DTexture::storage (src/textures/data3d_texture.rs:103) | tests/nodes_texture_wgsl.rs (naga at the audit revision) | now graded by `webgpu_compute_texture_3d` and checked by voxel readback |
 | `StorageArrayTexture` | Absent | — | — | not ported |
 | `StorageBufferAttribute` | Partial | StorageArray via tsl::storage_data (src/nodes/tsl.rs:3708) | webgpu_compute_points | no attribute class; storage buffer is a node-side StorageArray |
 | `StorageInstancedBufferAttribute` | Partial | StorageArray via tsl::instanced_array / storage_data (src/nodes/tsl.rs:3633) | webgpu_instance_points, webgpu_particles | no attribute class; storage buffer is a node-side StorageArray |

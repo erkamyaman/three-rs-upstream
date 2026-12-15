@@ -3086,8 +3086,8 @@ Issue #166. Two texture kinds and the node plumbing around them:
   3-D texture with `isStorageTexture` set, and the renderer path is the same.
 
 `webgpu_compute_texture` grades the 2-D storage path and
-`webgpu_volume_perlin` the sampled 3-D path. `Storage3DTexture` has no graded
-rung (§31.6); `tests/nodes_texture_wgsl.rs` builds a kernel that writes one
+`webgpu_volume_perlin` the sampled 3-D path. `webgpu_compute_texture_3d`
+grades the compute-written volume. `tests/nodes_texture_wgsl.rs` builds a kernel that writes one
 and a material that samples it, and validates both modules with naga.
 
 ### 31.1 A storage binding is a different binding
@@ -3212,11 +3212,11 @@ way (`trunc` then `rem_euclid( 256 )`).
   missed the same 11,169 reference pixels. Their scaled RGB frames agreed
   exactly. The [readback test](verification.md#check-the-gpu-blur) checks
   the blur and frame order without assuming a portable noise pattern.
-* **`webgpu_compute_texture_3d`.** It writes a `Storage3DTexture` from a
-  kernel, which is here and tested (§31), but it also needs `CanvasTexture`
-  for the sky's gradient and MaterialX's `mx_noise_vec3` with the time, which
-  are other issues. The storage-3D path has a WGSL and naga test but no
-  graded frame until that rung lands.
+* **`webgpu_compute_texture_3d`.** The [cloud example](verification.md#compute-generated-clouds)
+  combines a compute-written `Storage3DTexture`, MaterialX noise and a
+  raymarch over an sRGB sky. Its 125,000 workgroups span two rows on
+  devices with a limit of 65,535. The dispatch uses the device limit and
+  the shader checks the flattened index against an exact `u32` count.
 * **The unfilterable 3-D sample** (§31.3) and **`RenderTarget3D`** and
   **KTX2** volumes, the last two out of the issue's scope.
 

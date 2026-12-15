@@ -42,13 +42,13 @@ and prints its position at five points in the loop.
 
 ## Coverage
 
-**Status: 119 of 215 gradeable three.js WebGPU pages graded (16 N.A.).**
+**Status: 120 of 215 gradeable three.js WebGPU pages graded (16 N.A.).**
 
 Three ships 231 WebGPU pages at the pinned revision. The [inventory](docs/parity.md)
 identifies the 16 that need a live session, a benchmark or another test
-outside the image grader. Another 19 ports have ignored reference tests.
-Among the other 77 pages, four have Rust examples without a screenshot
-test and 73 lack a matching example file. The [page inventory](docs/verification.md#count-the-pages)
+outside the image grader. Another 21 ports have ignored reference tests.
+Among the other 74 pages, four have Rust examples without a screenshot
+test and 70 lack a matching example file. The [page inventory](docs/verification.md#count-the-pages)
 lists all five categories. The
 [GPU blur test](docs/verification.md#check-the-gpu-blur) exercises five
 frames independently of the ignored screenshot.
@@ -260,8 +260,8 @@ a port of d3-hierarchy 3.1.2 that began in this repository.
 | [`webgpu_volume_cloud`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_volume_cloud.rs) | [`webgpu_materials_envmaps_groundprojected`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_materials_envmaps_groundprojected.rs) | [`webgpu_mrt_mask`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_mrt_mask.rs) | [`webgpu_water`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_water.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_water-progress.md) |
 | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_postprocessing_ao.jpg" alt="webgpu_postprocessing_ao" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_postprocessing_ao) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_postprocessing_sss.jpg" alt="webgpu_postprocessing_sss" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_postprocessing_sss) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_sandbox.jpg" alt="webgpu_sandbox" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_sandbox) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_backdrop_area.jpg" alt="webgpu_backdrop_area" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_backdrop_area) |
 | [`webgpu_postprocessing_ao`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_postprocessing_ao.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_postprocessing_ao-progress.md) | [`webgpu_postprocessing_sss`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_postprocessing_sss.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_postprocessing_sss-progress.md) | [`webgpu_sandbox`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_sandbox.rs) | [`webgpu_backdrop_area`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_backdrop_area.rs) |
-| [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_cubemap_adjustments.jpg" alt="webgpu_cubemap_adjustments" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_cubemap_adjustments) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_compute_geometry.jpg" alt="webgpu_compute_geometry" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_compute_geometry) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_tsl_vfx_tornado.jpg" alt="webgpu_tsl_vfx_tornado" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_tsl_vfx_tornado) |  |
-| [`webgpu_cubemap_adjustments`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_cubemap_adjustments.rs) | [`webgpu_compute_geometry`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_compute_geometry.rs) | [`webgpu_tsl_vfx_tornado`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_tsl_vfx_tornado.rs) |  |
+| [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_cubemap_adjustments.jpg" alt="webgpu_cubemap_adjustments" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_cubemap_adjustments) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_compute_geometry.jpg" alt="webgpu_compute_geometry" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_compute_geometry) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_tsl_vfx_tornado.jpg" alt="webgpu_tsl_vfx_tornado" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_tsl_vfx_tornado) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_compute_texture_3d.jpg" alt="webgpu_compute_texture_3d" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_compute_texture_3d) |
+| [`webgpu_cubemap_adjustments`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_cubemap_adjustments.rs) | [`webgpu_compute_geometry`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_compute_geometry.rs) | [`webgpu_tsl_vfx_tornado`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_tsl_vfx_tornado.rs) | [`webgpu_compute_texture_3d`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_compute_texture_3d.rs) |
 
 <sub>Our own rendered frames, one per graded example. Each thumbnail opens the example running in your browser on WebGPU ([all of them](https://oneilltomhq.github.io/three-rs/)); the caption links the ported source. See [`docs/gallery.md`](https://github.com/oneilltomhq/three-rs/blob/main/docs/gallery.md).</sub>
 <!-- gallery:end -->
@@ -276,7 +276,7 @@ the same example in headless Chrome on software WebGPU, graded against the
 same screenshots at the same threshold (see
 [Grading in the browser](https://github.com/oneilltomhq/three-rs/blob/main/web/README.md#grading-in-the-browser)).
 
-The last thirteen rows were measured on Apple M4 Metal in a development
+The last fourteen rows were measured on Apple M4 Metal in a development
 build. Their frame times are local observations and use a different GPU
 and build profile from the earlier rows. The
 [verification notes](docs/verification.md#four-webgpu-scenes) describe
@@ -403,6 +403,7 @@ the controls for the new material and animation tests.
 | webgpu_cubemap_adjustments | 32 | 1.7 | 5 | 25373 | yes |
 | webgpu_compute_geometry | 0 | 1.4 | 3 | 19669 | yes |
 | webgpu_tsl_vfx_tornado | 38 | 3.4 | 18 | 3215 | yes |
+| webgpu_compute_texture_3d | 0 | 3.5 | 3 | 973 | yes |
 
 `webgpu_compute_points` is graded like the rest and its 4 pixels mean less
 than the rest: its frame is black apart from a 2x2 block at the centre, so
@@ -541,7 +542,7 @@ measured; add `--screenshot out.png` to keep the last frame. It also writes
 the count ladder sits beside the time one. The e2e harness writes the same
 strip per rung (`steady-strip.png`) and one for the geometry-mutation case.
 
-The viewer embeds an asset list for all 133 viewer scenes so it can report a missing
+The viewer embeds an asset list for all 134 viewer scenes so it can report a missing
 file before opening the GPU. After changing a scene, refresh the browser
 manifests first for graded examples. The following command reuses those
 manifests and traces the remaining examples on the GPU.
