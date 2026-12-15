@@ -89,9 +89,16 @@ pub fn rad_to_deg(radians: f64) -> f64 {
     radians * RAD2DEG
 }
 
-/// `MathUtils.isPowerOfTwo()` — JS coerces to an int32 for the bitwise ops.
+/// `MathUtils.isPowerOfTwo()` for signed integer dimensions.
 pub fn is_power_of_two(value: i32) -> bool {
-    (value & (value - 1)) == 0 && value != 0
+    value > 0 && (value as u32).is_power_of_two()
+}
+
+/// `MathUtils.isPowerOfTwo()` on the full JavaScript Number domain.
+/// A positive, finite power of two has no fractional significand bits.
+/// The lower bound excludes fractional powers and subnormals.
+pub fn is_power_of_two_number(value: f64) -> bool {
+    value >= 1.0 && value.is_finite() && value.to_bits() & ((1u64 << 52) - 1) == 0
 }
 
 /// `MathUtils.ceilPowerOfTwo()`.
@@ -108,7 +115,8 @@ pub fn floor_power_of_two(value: f64) -> f64 {
 pub(crate) fn js_min(a: f64, b: f64) -> f64 {
     if a.is_nan() || b.is_nan() {
         f64::NAN
-    } else if a < b {
+    } else if a.total_cmp(&b).is_lt() {
+        // -0 precedes +0
         a
     } else {
         b
@@ -119,7 +127,8 @@ pub(crate) fn js_min(a: f64, b: f64) -> f64 {
 pub(crate) fn js_max(a: f64, b: f64) -> f64 {
     if a.is_nan() || b.is_nan() {
         f64::NAN
-    } else if a > b {
+    } else if a.total_cmp(&b).is_gt() {
+        // +0 follows -0
         a
     } else {
         b

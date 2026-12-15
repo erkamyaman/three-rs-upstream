@@ -130,3 +130,39 @@ fn floor_power_of_two() {
     assert_eq!(m::floor_power_of_two(3.0), 2.0);
     assert_eq!(m::floor_power_of_two(4.0), 4.0);
 }
+
+#[test]
+fn clamp_keeps_the_javascript_zero_sign() {
+    assert_eq!(m::clamp(-0.0, 0.0, 1.0).to_bits(), 0.0f64.to_bits());
+    assert_eq!(m::clamp(0.0, -1.0, -0.0).to_bits(), (-0.0f64).to_bits());
+    assert!(m::clamp(f64::NAN, 0.0, 1.0).is_nan());
+}
+
+#[test]
+fn negative_powers_are_not_texture_sizes() {
+    assert!(!m::is_power_of_two(i32::MIN));
+    assert!(!m::is_power_of_two(-1));
+    assert!(m::is_power_of_two(1 << 30));
+}
+
+#[test]
+fn powers_of_two_use_the_full_number_domain() {
+    for exponent in 0..=1023 {
+        let power = 2.0f64.powi(exponent);
+        assert!(m::is_power_of_two_number(power));
+        assert!(!m::is_power_of_two_number(power.next_up()));
+        assert!(!m::is_power_of_two_number(power.next_down()));
+    }
+    for value in [
+        0.0,
+        -0.0,
+        -1.0,
+        0.5,
+        1.5,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NAN,
+    ] {
+        assert!(!m::is_power_of_two_number(value));
+    }
+}
