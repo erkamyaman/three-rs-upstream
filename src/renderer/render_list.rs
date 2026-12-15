@@ -12,7 +12,7 @@ use std::rc::Rc;
 use crate::cameras::RenderCamera;
 use crate::core::{Group, Layers, Object3D, ObjectRef};
 use crate::materials::MeshBasicNodeMaterial;
-use crate::math::{CoordinateSystem, Frustum, Matrix4};
+use crate::math::{CoordinateSystem, Frustum, FrustumArray, Matrix4, Vector3};
 use crate::nodes::clipping::{ClippingContext, ClippingView};
 use crate::objects::Payload;
 
@@ -142,6 +142,8 @@ impl RenderList {
 /// The camera state `_projectObject()` reads: `camera.layers` plus the
 /// projection used for the sort `z` and for frustum culling.
 pub(crate) struct ProjectCamera {
+    eye: Vector3,
+    zoom: f64,
     /// `camera.layers`.
     pub layers: Layers,
     /// `_projScreenMatrix` — `projectionMatrix * matrixWorldInverse`.
@@ -152,7 +154,7 @@ pub(crate) struct ProjectCamera {
     /// `ArrayCamera` sub-camera, which replaces `frustum` in the culling test:
     /// an object is drawn when any sub-camera sees it. Empty for every other
     /// camera.
-    pub sub_frustums: Vec<Frustum>,
+    pub sub_frustums: FrustumArray,
     /// `renderContext.clippingContext.updateGlobal( scene, camera )` — the
     /// view matrix the `ClippingGroup` planes are projected with, whether
     /// this is a shadow pass (where only `clipShadows` groups clip), and
@@ -185,11 +187,16 @@ impl ProjectCamera {
         let mut frustum = Frustum::default();
         frustum.set_from_projection_matrix(&proj_screen_matrix, coordinate_system, false);
 
+        let mut eye = Vector3::ZERO;
+        let mut world = *matrix_world_inverse;
+        eye.set_from_matrix_position(world.invert());
         Self {
+            eye,
+            zoom: 1.0,
             layers,
             proj_screen_matrix,
             frustum,
-            sub_frustums: Vec::new(),
+            sub_frustums: FrustumArray::new(),
             // Every caller is a shadow pass, which three renders with a
             // `ShadowPassMaterial` as the scene's `overrideMaterial`.
             clipping: ClippingView::new(*matrix_world_inverse, true, hardware_clipping),
@@ -208,19 +215,14 @@ impl ProjectCamera {
         // nothing in the ladder turns it on.
         frustum.set_from_projection_matrix(&proj_screen_matrix, camera.coordinate_system(), false);
 
-        let sub_frustums = camera
-            .sub_cameras()
-            .iter()
-            .map(|sub| {
-                let mut matrix = Matrix4::identity();
-                matrix.multiply_matrices(&sub.projection_matrix, &sub.matrix_world_inverse);
-                let mut frustum = Frustum::default();
-                frustum.set_from_projection_matrix(&matrix, sub.coordinate_system, false);
-                frustum
-            })
-            .collect();
+        let mut sub_frustums = FrustumArray::new();
+        sub_frustums.set_from_cameras(camera.sub_cameras());
 
+        let mut eye = Vector3::ZERO;
+        eye.set_from_matrix_position(&camera.matrix_world());
         Self {
+            eye,
+            zoom: camera.zoom(),
             layers: camera.layers(),
             proj_screen_matrix,
             frustum,
@@ -271,10 +273,11 @@ fn project(
     let visible = object.borrow().layers.test(&camera.layers);
 
     if visible {
-        let (is_group, is_light, is_drawable) = {
+        let (is_group, is_lod, is_light, is_drawable) = {
             let o = object.borrow();
             (
                 o.is_group,
+                o.payload.is_lod(),
                 o.is_light,
                 o.is_mesh() || o.is_line() || o.is_points() || o.payload.is_sprite(),
             )
@@ -288,6 +291,14 @@ fn project(
             if let Payload::ClippingGroup(group) = &o.payload {
                 if group.enabled {
                     clipping = ClippingContext::group_context(&clipping, group, &camera.clipping);
+                }
+            }
+        } else if is_lod {
+            let mut o = object.borrow_mut();
+            let world = o.matrix_world;
+            if let Some(lod) = o.payload.lod_mut() {
+                if lod.auto_update {
+                    lod.update(&world, &camera.eye, camera.zoom);
                 }
             }
         } else if is_light {
@@ -375,10 +386,9 @@ fn project_drawable(
     if o.frustum_culled {
         let inside = match o.payload.bounding_sphere_in(&o.matrix_world) {
             // `FrustumArray.intersectsObject()` under an `ArrayCamera`.
-            Some(sphere) if !camera.sub_frustums.is_empty() => camera
-                .sub_frustums
-                .iter()
-                .any(|frustum| frustum.intersects_sphere(&sphere)),
+            Some(sphere) if !camera.sub_frustums.is_empty() => {
+                camera.sub_frustums.intersects_sphere(&sphere)
+            }
             Some(sphere) => camera.frustum.intersects_sphere(&sphere),
             // A geometry with no position attribute has no bounding sphere;
             // three.js would throw, we treat it as nothing to draw.
@@ -503,6 +513,34 @@ mod tests {
         camera.node.borrow_mut().position.z = 10.0;
         camera.update_matrix_world();
         camera
+    }
+
+    #[test]
+    fn lod_uses_world_space_zoom_and_respects_manual_selection() {
+        let scene = Scene::new();
+        let mut camera = camera();
+        let lod = crate::objects::Lod::new();
+        let near = mesh_at(0.0);
+        let far = mesh_at(0.0);
+        lod.add_level(&near, 0.0, 0.0).add_level(&far, 5.0, 0.1);
+        scene.add(&lod);
+        let list = project(&scene, &camera);
+        assert_eq!(list.opaque.len(), 1);
+        assert!(ObjectRef::ptr_eq(&list.opaque[0].node, &far));
+        camera.zoom = 3.0;
+        let list = project(&scene, &camera);
+        assert!(ObjectRef::ptr_eq(&list.opaque[0].node, &near));
+        lod.set_auto_update(false);
+        camera.zoom = 1.0;
+        assert!(ObjectRef::ptr_eq(
+            &project(&scene, &camera).opaque[0].node,
+            &near
+        ));
+        lod.update(&camera);
+        assert!(ObjectRef::ptr_eq(
+            &project(&scene, &camera).opaque[0].node,
+            &far
+        ));
     }
 
     fn unit_box() -> Rc<BufferGeometry> {

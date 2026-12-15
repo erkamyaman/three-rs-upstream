@@ -241,7 +241,15 @@ impl Clone for Object3D {
             matrix_world: self.matrix_world,
             // `JSON.parse( JSON.stringify( source.userData ) )`: a deep copy.
             user_data: self.user_data.clone(),
-            payload: self.payload.clone(),
+            // Non-recursive copies must never point at the source children.
+            payload: match &self.payload {
+                Payload::Lod(lod) => {
+                    let mut state = crate::objects::LodState::default();
+                    state.auto_update = lod.auto_update;
+                    Payload::Lod(state)
+                }
+                other => other.clone(),
+            },
             listeners: SceneEventListeners::default(),
             on_before_render: None,
             on_after_render: None,

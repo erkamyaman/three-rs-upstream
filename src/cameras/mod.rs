@@ -110,6 +110,8 @@ pub trait RenderCamera: sealed::Sealed {
     fn id(&self) -> u32;
     /// `camera.far` — the sort key scale `BatchedMesh`' custom sort uses.
     fn far(&self) -> f64;
+    /// Camera magnification for LOD selection.
+    fn zoom(&self) -> f64;
     /// `camera.near` — `LineSegments2`' screen-space raycast clips to it.
     fn near(&self) -> f64;
     /// `camera.setViewOffset( fullWidth, fullHeight, x, y, width, height )`,
@@ -169,6 +171,9 @@ impl RenderCamera for PerspectiveCamera {
     fn clear_view_offset(&mut self) {
         self.clear_view_offset();
     }
+    fn zoom(&self) -> f64 {
+        self.zoom
+    }
     fn far(&self) -> f64 {
         self.far
     }
@@ -218,6 +223,9 @@ impl RenderCamera for OrthographicCamera {
     }
     fn clear_view_offset(&mut self) {
         self.clear_view_offset();
+    }
+    fn zoom(&self) -> f64 {
+        self.zoom
     }
     fn far(&self) -> f64 {
         self.far

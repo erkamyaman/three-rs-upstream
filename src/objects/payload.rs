@@ -19,8 +19,8 @@ use crate::lights::LightObject;
 use crate::materials::MeshBasicNodeMaterial;
 use crate::math::{Matrix4, Sphere};
 use crate::objects::{
-    BatchedMesh, ClippingGroup, InstancedBufferAttribute, InstancedMesh, Line, Mesh, Points,
-    SkinnedMesh, Sprite,
+    BatchedMesh, ClippingGroup, InstancedBufferAttribute, InstancedMesh, Line, LodState, Mesh,
+    Points, SkinnedMesh, Sprite,
 };
 
 /// The subclass state of one [`crate::core::Object3D`].
@@ -33,6 +33,8 @@ pub enum Payload {
     /// A plain `Object3D`, a `Group` or a `Bone`: nothing to draw.
     #[default]
     None,
+    /// Distance-dependent child visibility.
+    Lod(LodState),
     /// `Mesh.geometry` / `Mesh.material`.
     Mesh(Mesh),
     /// `InstancedMesh extends Mesh`.
@@ -72,6 +74,7 @@ impl fmt::Debug for Payload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = match self {
             Payload::None => "None",
+            Payload::Lod(_) => "LOD",
             Payload::Mesh(_) => "Mesh",
             Payload::InstancedMesh(_) => "InstancedMesh",
             Payload::SkinnedMesh(_) => "SkinnedMesh",
@@ -93,6 +96,27 @@ impl fmt::Debug for Payload {
 }
 
 impl Payload {
+    /// Whether this node selects a level of detail.
+    pub fn is_lod(&self) -> bool {
+        matches!(self, Self::Lod(_))
+    }
+
+    /// Level selection state of an LOD node.
+    pub fn lod(&self) -> Option<&LodState> {
+        match self {
+            Self::Lod(state) => Some(state),
+            _ => None,
+        }
+    }
+
+    /// Mutable level selection state of an LOD node.
+    pub fn lod_mut(&mut self) -> Option<&mut LodState> {
+        match self {
+            Self::Lod(state) => Some(state),
+            _ => None,
+        }
+    }
+
     /// `object.isMesh` — true for `InstancedMesh` too, exactly as in three.js
     /// where `InstancedMesh extends Mesh`.
     pub fn is_mesh(&self) -> bool {
