@@ -67,6 +67,7 @@ pub(crate) enum Field {
     EmissiveMap,
     GradientMap,
     AoMap,
+    AoNode,
     AoMapIntensity,
     LightMap,
     /// Read with the light map.
@@ -101,6 +102,8 @@ pub(crate) enum Field {
     Transmission,
     TransmissionMap,
     Dispersion,
+    Subsurface,
+    RetroreflectivityNode,
     Thickness,
     ThicknessMap,
     AttenuationDistance,
@@ -126,7 +129,7 @@ pub(crate) enum Field {
 impl Field {
     /// Every field, in declaration order: what the test walks.
     #[cfg(test)]
-    pub(crate) const ALL: [Field; 77] = {
+    pub(crate) const ALL: [Field; 80] = {
         use Field::*;
         [
             Color,
@@ -156,6 +159,7 @@ impl Field {
             EmissiveMap,
             GradientMap,
             AoMap,
+            AoNode,
             AoMapIntensity,
             LightMap,
             LightMapIntensity,
@@ -189,6 +193,8 @@ impl Field {
             Transmission,
             TransmissionMap,
             Dispersion,
+            Subsurface,
+            RetroreflectivityNode,
             Thickness,
             ThicknessMap,
             AttenuationDistance,
@@ -240,6 +246,7 @@ impl Field {
             EmissiveMap => "emissiveMap",
             GradientMap => "gradientMap",
             AoMap => "aoMap",
+            AoNode => "aoNode",
             AoMapIntensity => "aoMapIntensity",
             LightMap => "lightMap",
             LightMapIntensity => "lightMapIntensity",
@@ -273,6 +280,8 @@ impl Field {
             Transmission => "transmission",
             TransmissionMap => "transmissionMap",
             Dispersion => "dispersion",
+            Subsurface => "thicknessColorNode",
+            RetroreflectivityNode => "retroreflectivityNode",
             Thickness => "thickness",
             ThicknessMap => "thicknessMap",
             AttenuationDistance => "attenuationDistance",
@@ -313,6 +322,7 @@ impl Field {
             EmissiveMap => m.emissive_map.is_some(),
             GradientMap => m.gradient_map.is_some(),
             AoMap => m.ao_map.is_some(),
+            AoNode => m.ao_node.is_some(),
             LightMap => m.light_map.is_some(),
             SpecularMap => m.specular_map.is_some(),
             BumpMap => m.bump_map.is_some(),
@@ -325,6 +335,8 @@ impl Field {
             IridescenceThicknessMap => m.iridescence_thickness_map.is_some(),
             ClearcoatNormalMap => m.clearcoat_normal_map.is_some(),
             TransmissionMap => m.transmission_map.is_some(),
+            Subsurface => m.subsurface.is_some(),
+            RetroreflectivityNode => m.retroreflectivity_node.is_some(),
             ThicknessMap => m.thickness_map.is_some(),
             NormalNode => m.normal_node.is_some(),
             ScaleNode => m.scale_node.is_some(),
@@ -497,7 +509,7 @@ const DIFFUSE: &[Field] = &[
 ];
 /// `setupAmbientOcclusion()`, which every flow runs; only Basic's and the lit
 /// flows' lighting then reads `AmbientOcclusion`.
-const AO: &[Field] = &[AoMap, AoMapIntensity];
+const AO: &[Field] = &[AoMap, AoNode, AoMapIntensity];
 /// `setupNormal()`: the material normal the lit flows shade with.
 const NORMAL: &[Field] = &[
     FlatShading,
@@ -554,6 +566,8 @@ const PHYSICAL: &[Field] = &[
     Transmission,
     TransmissionMap,
     Dispersion,
+    Subsurface,
+    RetroreflectivityNode,
     Thickness,
     ThicknessMap,
     AttenuationDistance,
@@ -915,6 +929,7 @@ mod tests {
             EmissiveMap => m.emissive_map = t.map(field),
             GradientMap => m.gradient_map = t.map(field),
             AoMap => m.ao_map = t.map(field),
+            AoNode => m.ao_node = t.node(field).map(|n| n.x()),
             AoMapIntensity => m.ao_map_intensity = 0.5,
             LightMap => m.light_map = t.map(field),
             LightMapIntensity => m.light_map_intensity = 0.5,
@@ -948,6 +963,12 @@ mod tests {
             Transmission => m.transmission = 1.0,
             TransmissionMap => m.transmission_map = t.map(field),
             Dispersion => m.dispersion = 1.0,
+            RetroreflectivityNode => m.retroreflectivity_node = t.node(field).map(|n| n.x()),
+            Subsurface => {
+                m.subsurface = t
+                    .node(field)
+                    .map(|n| crate::materials::SubsurfaceScattering::new(n.xyz()))
+            }
             Thickness => m.thickness = 1.0,
             ThicknessMap => m.thickness_map = t.map(field),
             AttenuationDistance => m.attenuation_distance = 2.0,

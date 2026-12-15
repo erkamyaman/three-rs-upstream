@@ -156,17 +156,20 @@ impl Graph<'_> {
         &self,
         id: Id,
         bones: &HashMap<Id, ObjectRef>,
-    ) -> Result<(BufferGeometry, Skeleton), Error> {
+    ) -> Result<(BufferGeometry, Option<Skeleton>), Error> {
         let geo = self.objects[&id];
         let coordinates = geo.array("Vertices")?;
         let indices = geo.array("PolygonVertexIndex")?;
         if !coordinates.len().is_multiple_of(3) || indices.is_empty() || indices.len() > 1_000_000 {
             return Err(invalid("invalid mesh size"));
         }
+        if self.children(id, "Deformer").is_empty() {
+            return Ok((mesh_geometry(geo, coordinates, indices, &[])?, None));
+        }
         let count = coordinates.len() / 3;
         let (influences, skeleton) = self.clusters(id, bones, count)?;
         let data = mesh_geometry(geo, coordinates, indices, &influences)?;
-        Ok((data, skeleton))
+        Ok((data, Some(skeleton)))
     }
 }
 

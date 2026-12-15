@@ -448,6 +448,8 @@ pub struct MeshBasicNodeMaterial {
     /// Read by every lit mesh kind (Basic, Lambert, Phong, Toon, Standard,
     /// Physical), as three's `aoMap` is.
     pub ao_map: Option<Texture>,
+    /// `NodeMaterial.aoNode` supplies ambient occlusion in place of `aoMap`.
+    pub ao_node: Option<NodeRef>,
     /// `MeshStandardMaterial.aoMapIntensity` — multiplies
     /// [`ao_map`](Self::ao_map)'s contribution.
     pub ao_map_intensity: f64,
@@ -568,6 +570,11 @@ pub struct MeshBasicNodeMaterial {
     /// `MeshPhysicalMaterial.clearcoatNormalScale` — scales
     /// [`clearcoat_normal_map`](Self::clearcoat_normal_map)'s `x` and `y`.
     pub clearcoat_normal_scale: crate::math::Vector2,
+    /// `MeshPhysicalNodeMaterial.retroreflectivityNode`. Blends the direct
+    /// specular lobe with its reflected-view counterpart. Clamped to 0..1.
+    pub retroreflectivity_node: Option<NodeRef>,
+    /// Extra diffuse lobe on a physical material, from `MeshSSSNodeMaterial`.
+    pub subsurface: Option<SubsurfaceScattering>,
     /// `MeshPhysicalMaterial.transmission` / `.thickness` /
     /// `.attenuationDistance` / `.attenuationColor` —
     /// `KHR_materials_transmission` and `KHR_materials_volume`. A non-zero
@@ -806,6 +813,7 @@ impl Default for MeshBasicNodeMaterial {
             emissive_map: None,
             gradient_map: None,
             ao_map: None,
+            ao_node: None,
             ao_map_intensity: 1.0,
             light_map: None,
             light_map_intensity: 1.0,
@@ -840,6 +848,8 @@ impl Default for MeshBasicNodeMaterial {
             iridescence_thickness_map: None,
             clearcoat_normal_map: None,
             clearcoat_normal_scale: crate::math::Vector2::new(1.0, 1.0),
+            retroreflectivity_node: None,
+            subsurface: None,
             transmission: 0.0,
             dispersion: 0.0,
             // three's `MeshPhysicalMaterial` defaults: no volume at all.
@@ -1274,6 +1284,42 @@ pub type MeshStandardNodeMaterial = MeshBasicNodeMaterial;
 /// three.js' name for a `NodeMaterial` whose kind is `Physical` — see
 /// [`MeshBasicNodeMaterial::physical`].
 pub type MeshPhysicalNodeMaterial = MeshBasicNodeMaterial;
+
+/// `MeshSSSNodeMaterial` uses the physical material with a thickness color.
+/// Construct with [`MeshPhysicalNodeMaterial::physical`] and set `subsurface`.
+pub type MeshSSSNodeMaterial = MeshBasicNodeMaterial;
+
+/// The six thickness nodes used by Three's `SSSLightingModel.direct`.
+#[derive(Clone, Debug)]
+pub struct SubsurfaceScattering {
+    /// RGB thickness, typically modulated by a texture.
+    pub color: NodeRef,
+    /// Amount of normal added to the light direction.
+    pub distortion: NodeRef,
+    /// Minimum diffuse scattering.
+    pub ambient: NodeRef,
+    /// Scales both ambient and view-dependent scattering.
+    pub attenuation: NodeRef,
+    /// Angular falloff exponent.
+    pub power: NodeRef,
+    /// View-dependent scattering strength.
+    pub scale: NodeRef,
+}
+
+impl SubsurfaceScattering {
+    /// Set the thickness color and Three's defaults for all other nodes.
+    pub fn new(color: NodeRef) -> Self {
+        use crate::nodes::tsl::float;
+        Self {
+            color,
+            distortion: float(0.1),
+            ambient: float(0.0),
+            attenuation: float(0.1),
+            power: float(2.0),
+            scale: float(10.0),
+        }
+    }
+}
 
 /// three.js' name for a `NodeMaterial` whose kind is `Normal` — see
 /// [`MeshBasicNodeMaterial::normal`].

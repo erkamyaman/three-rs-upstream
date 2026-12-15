@@ -1,9 +1,10 @@
-//! FBXLoader subset for binary FBX 7.x skinned characters. Supports Y-up
+//! FBXLoader subset for binary and ASCII FBX 7.x meshes. Supports Y-up
 //! meshes with one untextured Phong material, linear skin clusters and
 //! synchronized XYZ translation/rotation keys on a single layer per take.
 //! Nonzero pivots, nonuniform inherited bone scales and constraints are
 //! outside this subset.
 mod animation;
+mod ascii;
 mod binary;
 mod geometry;
 
@@ -11,7 +12,7 @@ use crate::animation::{property_binding::sanitize_node_name, AnimationClip};
 use crate::core::ObjectRef;
 use crate::math::{Color, ColorSpace, Euler, EulerOrder, Quaternion, Vector3};
 use crate::objects::{Bone, Group, Skeleton, SkinnedMesh};
-use crate::{Error, MeshPhongNodeMaterial};
+use crate::{Error, Mesh, MeshPhongNodeMaterial};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -25,7 +26,7 @@ pub struct Fbx {
     pub animations: Vec<AnimationClip>,
 }
 
-/// Synchronous loader for binary FBX 7.x skinned characters.
+/// Synchronous loader for binary and ASCII FBX 7.x meshes.
 #[derive(Default, Clone, Debug)]
 pub struct FbxLoader;
 impl FbxLoader {
@@ -37,9 +38,13 @@ impl FbxLoader {
     pub fn load(&self, path: impl AsRef<Path>) -> Result<Fbx, Error> {
         self.parse(&crate::io::read(path.as_ref())?)
     }
-    /// Decode a binary FBX character. External textures are unsupported.
+    /// Decode a static mesh or a skinned character. External textures are unsupported.
     pub fn parse(&self, bytes: &[u8]) -> Result<Fbx, Error> {
-        let root = binary::parse(bytes)?;
+        let root = if bytes.starts_with(b"Kaydara FBX Binary") {
+            binary::parse(bytes)?
+        } else {
+            ascii::parse(bytes)?
+        };
         let graph = Graph::new(&root)?;
         graph.scene()
     }
@@ -226,9 +231,15 @@ impl<'a> Graph<'a> {
             }
             let child = edge.integer(1)?;
             let parent = edge.integer(2)?;
-            if !graph.objects.contains_key(&child)
-                || (parent != 0 && !graph.objects.contains_key(&parent))
-            {
+            let has_child = graph.objects.contains_key(&child);
+            let has_parent = parent == 0 || graph.objects.contains_key(&parent);
+            // Static exports sometimes retain an edge between an omitted
+            // animation layer and its omitted stack. Neither belongs to
+            // this model. Reject dangling edges incident to a live object.
+            if !has_child && !has_parent {
+                continue;
+            }
+            if !has_child || !has_parent {
                 return Err(invalid("missing connection endpoint"));
             }
             let label = if edge.props.len() > 3 {
@@ -302,6 +313,7 @@ impl<'a> Graph<'a> {
             models.insert(id, node);
         }
         let mut bindings = Vec::new();
+        let mut has_mesh = false;
         for (&id, model) in &self.objects {
             if model.name != "Model" || model.text(2)? != "Mesh" {
                 continue;
@@ -309,18 +321,24 @@ impl<'a> Graph<'a> {
             let geometry = self.single(id, "Geometry")?;
             let mat = self.objects[&self.single(id, "Material")?].material()?;
             let (data, skeleton) = self.geometry(geometry, &bones)?;
-            let mesh = SkinnedMesh::new(Rc::new(data), mat);
-            mesh.borrow_mut()
-                .payload
-                .skinned_mesh_mut()
-                .unwrap()
-                .normalize_skin_weights();
+            let mesh = if let Some(skeleton) = skeleton {
+                let mesh = SkinnedMesh::new(Rc::new(data), mat);
+                mesh.borrow_mut()
+                    .payload
+                    .skinned_mesh_mut()
+                    .unwrap()
+                    .normalize_skin_weights();
+                bindings.push((mesh.clone(), skeleton));
+                mesh
+            } else {
+                Mesh::new(Rc::new(data), mat)
+            };
             model.apply_transform(&mesh)?;
-            bindings.push((mesh.clone(), skeleton));
             models.insert(id, mesh);
+            has_mesh = true;
         }
-        if bindings.is_empty() {
-            return Err(invalid("no skinned mesh"));
+        if !has_mesh {
+            return Err(invalid("no mesh"));
         }
         let mut parents = HashMap::new();
         for &id in models.keys() {

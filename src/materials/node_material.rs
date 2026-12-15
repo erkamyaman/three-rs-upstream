@@ -1561,7 +1561,10 @@ fn setup_ambient_occlusion(
     ctx: &SetupContext,
     fragment: &mut Vec<NodeRef>,
 ) -> bool {
-    let map_ao = material.ao_map.as_ref().map(|_| material_ao(material));
+    let map_ao = material
+        .ao_node
+        .clone()
+        .or_else(|| material.ao_map.as_ref().map(|_| material_ao(material)));
     // `builtinAOContext`'s `getAO`: `if ( material.transparent === true )
     // return inputNode;`.
     let context_ao = ctx
@@ -1880,7 +1883,7 @@ fn setup_standard(
             || ctx.dynamic_point_lights.is_some()
             || ctx.clustered_lighting.is_some())
     {
-        let model = Physical::start(
+        let mut model = Physical::start(
             use_sheen,
             use_clearcoat,
             use_diffuse_roughness,
@@ -1889,6 +1892,14 @@ fn setup_standard(
             opaque_frame,
             fragment,
         );
+        if table.reads(Field::RetroreflectivityNode) {
+            model
+                .retroreflectivity
+                .clone_from(&material.retroreflectivity_node);
+        }
+        if table.reads(Field::Subsurface) {
+            model.subsurface.clone_from(&material.subsurface);
+        }
 
         // `LightingContextNode`'s five accumulators. three.js declares each at
         // the point of its first use; hoisting the zeros here is the one
@@ -2114,6 +2125,22 @@ mod tests {
         assert!(!wgsl.contains("fragCoord.xy / render."), "{wgsl}");
         // The same program as with no context at all.
         assert_eq!(wgsl, fragment(&material, &lit(None)));
+    }
+
+    #[test]
+    fn custom_ao_node_replaces_the_map_but_still_combines_with_context() {
+        let mut material = standard();
+        material.ao_node = Some(float(0.375));
+        let direct = fragment(&material, &lit(None));
+        assert!(direct.contains("AmbientOcclusion = 0.375;"), "{direct}");
+        let combined = fragment(&material, &lit(Some(ao_context())));
+        assert!(
+            combined.contains("AmbientOcclusion = ( 0.375 *"),
+            "{combined}"
+        );
+        material.ao_map = Some(Texture::new(4, 4, None));
+        assert_eq!(direct, fragment(&material, &lit(None)));
+        assert_eq!(combined, fragment(&material, &lit(Some(ao_context()))));
     }
 
     #[test]

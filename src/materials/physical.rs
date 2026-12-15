@@ -124,7 +124,15 @@ fn d_ggx() -> Rc<FnDef> {
 /// non-iridescent path, with the default `normalView` and the material's own
 /// `roughness`.
 pub fn brdf_ggx(light_direction: NodeRef, f0: NodeRef, f90: NodeRef) -> NodeRef {
-    brdf_ggx_on(light_direction, f0, f90, roughness(), normal_view(), None)
+    brdf_ggx_on(
+        light_direction,
+        f0,
+        f90,
+        roughness(),
+        normal_view(),
+        position_view_direction(),
+        None,
+    )
 }
 
 /// `BRDF_GGX( { lightDirection, f0, f90, roughness, normalView, f,
@@ -141,6 +149,7 @@ pub(crate) fn brdf_ggx_on(
     f90: NodeRef,
     roughness_value: NodeRef,
     normal: NodeRef,
+    view: NodeRef,
     iridescence_fresnel: Option<NodeRef>,
 ) -> NodeRef {
     // `roughness.max( 0.045 ).pow2()` — UE4's alpha, over the floor "punctual
@@ -148,18 +157,12 @@ pub(crate) fn brdf_ggx_on(
     let floored = max(roughness_value, float(0.045));
     let alpha = floored.clone().mul(floored);
 
-    let half_dir = light_direction
-        .clone()
-        .add(position_view_direction())
-        .normalize();
+    let half_dir = light_direction.clone().add(view.clone()).normalize();
 
     let dot_nl = normal.clone().dot(light_direction).clamp(0.0, 1.0);
-    let dot_nv = normal
-        .clone()
-        .dot(position_view_direction())
-        .clamp(0.0, 1.0);
+    let dot_nv = normal.clone().dot(view.clone()).clamp(0.0, 1.0);
     let dot_nh = normal.dot(half_dir.clone()).clamp(0.0, 1.0);
-    let dot_vh = position_view_direction().dot(half_dir).clamp(0.0, 1.0);
+    let dot_vh = view.dot(half_dir).clamp(0.0, 1.0);
 
     let f = phong::f_schlick(f0, f90, dot_vh);
     let f = match iridescence_fresnel {
@@ -437,13 +440,16 @@ fn dfg_sample(roughness_value: NodeRef, dot_nv: NodeRef) -> NodeRef {
 
 /// `new PhysicalLightingModel( clearcoat, sheen, iridescence, anisotropy,
 /// transmission, dispersion, retroreflection, diffuseRoughness )`.
-/// Dispersion and retroreflection are still off for every material the
-/// ladder builds; iridescence is `MeshPhysicalNodeMaterial.useIridescence`,
+/// Iridescence is `MeshPhysicalNodeMaterial.useIridescence`,
 /// which `webgpu_loader_gltf_iridescence`'s lamp turns on;
 /// `sheen` is `MeshPhysicalNodeMaterial.useSheen`, which
 /// `webgpu_loader_gltf_sheen`'s fabric turns on, and clearcoat and anisotropy
 /// are the two the barn lamp turns on.
 pub struct Physical {
+    /// Optional direct-light retroreflective lobe strength.
+    pub retroreflectivity: Option<NodeRef>,
+    /// Optional `SSSLightingModel` extension applied to each direct light.
+    pub subsurface: Option<super::SubsurfaceScattering>,
     /// `this.dfg` — `toConst( 'dfg' )`.
     pub dfg: NodeRef,
     /// `this.multiScatteringCompensation`.
@@ -545,6 +551,8 @@ impl Physical {
         }
 
         Self {
+            retroreflectivity: None,
+            subsurface: None,
             dfg,
             multi_scattering_compensation,
             sheen,
@@ -658,6 +666,27 @@ impl Physical {
 
     /// `PhysicalLightingModel.direct( { lightDirection, lightColor } )`.
     pub fn direct(&self, light_direction: NodeRef, light_color: NodeRef, out: &mut Vec<NodeRef>) {
+        // MeshSSSNodeMaterial.SSSLightingModel.direct: transmitted light
+        // contributes even for back-facing normals, before the Lambert lobe.
+        if let Some(sss) = &self.subsurface {
+            let half = light_direction
+                .clone()
+                .add(normal_view().mul(sss.distortion.clone()))
+                .normalize();
+            let scatter = position_view_direction()
+                .dot(half.negate())
+                .saturate()
+                .pow(sss.power.clone())
+                .mul(sss.scale.clone());
+            let illumination = scatter
+                .add(sss.ambient.clone())
+                .mul(sss.color.clone().xyz());
+            out.push(
+                direct_diffuse()
+                    .add_assign(illumination.mul(sss.attenuation.clone().mul(light_color.clone()))),
+            );
+        }
+
         let dot_nl = normal_view().dot(light_direction.clone()).clamp(0.0, 1.0);
         // `irradiance` is `.toVar()` in three; without sheen nothing assigns
         // to it again, so the port leaves it inline there and every already
@@ -707,6 +736,7 @@ impl Physical {
                         float(1.0),
                         clearcoat_roughness(),
                         clearcoat_normal_view(),
+                        position_view_direction(),
                         None,
                     )),
                 )),
@@ -733,14 +763,36 @@ impl Physical {
             brdf_lambert(diffuse_contribution())
         };
 
-        let specular_brdf = brdf_ggx_on(
-            light_direction,
-            specular_color_blended(),
-            float(1.0),
-            roughness(),
-            normal_view(),
-            self.iridescence_fresnel.clone(),
-        );
+        let specular = |view| {
+            brdf_ggx_on(
+                light_direction.clone(),
+                specular_color_blended(),
+                float(1.0),
+                roughness(),
+                normal_view(),
+                view,
+                self.iridescence_fresnel.clone(),
+            )
+        };
+        let specular_brdf = specular(position_view_direction());
+        // PhysicalLightingModel.direct: reflect the view, not the light,
+        // and mix both GGX and the Fresnel factor on the diffuse lobe.
+        let (f, specular_brdf) = if let Some(amount) = &self.retroreflectivity {
+            let view = reflect_view();
+            let half = light_direction.clone().add(view.clone()).normalize();
+            let retro_f = phong::f_schlick(
+                specular_color(),
+                specular_f90(),
+                view.clone().dot(half).saturate(),
+            );
+            let blend = amount.clone().saturate();
+            (
+                mix(f, retro_f, blend.clone()),
+                mix(specular_brdf, specular(view), blend),
+            )
+        } else {
+            (f, specular_brdf)
+        };
 
         out.push(
             direct_diffuse().assign(

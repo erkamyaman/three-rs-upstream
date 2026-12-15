@@ -1,4 +1,4 @@
-//! Directional cascaded shadow maps for opaque, front-sided meshes.
+//! Directional cascaded shadow maps.
 //! Mirrors `examples/jsm/csm/CSMFrustum.js` and `CSMShadowNode.js`.
 //! The caller renders the maps before the camera pass and installs
 //! [`CsmShadowNode::node`] on the existing directional light.
@@ -301,7 +301,7 @@ impl CsmShadowNode {
     }
 }
 
-// Both CSM and tiled shadows render opaque casters into a series of
+// Both CSM and tiled shadows render casters into a series of
 // directional depth views. Restore caller state once after the whole set.
 pub(super) fn render_shadow_maps<'a>(
     renderer: &mut Renderer,
@@ -331,6 +331,7 @@ pub(super) fn with_shadow_casters(
     let mut renderer = renderer.reset_state();
     let shadows = renderer.shadow_map_enabled;
     renderer.shadow_map_enabled = false;
+    let previous_override = std::mem::replace(&mut renderer.shadow_caster_override, true);
     renderer.set_clear_color(Color::from_hex(0), 0.);
     let background = scene.background.take();
     std::mem::swap(material, &mut scene.override_material);
@@ -347,6 +348,7 @@ pub(super) fn with_shadow_casters(
         node.borrow_mut().visible = true;
     }
     renderer.shadow_map_enabled = shadows;
+    renderer.shadow_caster_override = previous_override;
     std::mem::swap(material, &mut scene.override_material);
     scene.background = background;
 }
