@@ -1,0 +1,122 @@
+// Compare two freshly rendered Metal frames as well as each against Three's
+// reference. Keep the official e2e result, even if both renderers agree.
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const three = path.resolve(process.env.THREE_JS_DIR || path.join(os.homedir(), 'src/vendor/three.js'));
+const env = { ...process.env, THREE_JS_DIR: three };
+const defaults = ['webgpu_layers', 'webgpu_lines_fat_raycasting', 'webgpu_materials_texture_manualmipmap'];
+
+function renderRust(name, out) {
+	const testName = (name === 'webgpu_clipping' || name === 'webgpu_clipping_stencil')
+		? 'clipping::' + name : name.replaceAll('-', '_');
+	const file = path.join(root, 'target/e2e', name, 'actual.png');
+	const previous = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
+	const start = BigInt(Date.now());
+	const run = spawnSync('cargo', [
+		'test', '--locked', '-p', 'three-rs', '--test', 'e2e', '--',
+		'--exact', testName, '--include-ignored', '--test-threads=1', '--nocapture',
+	], { cwd: root, env, encoding: 'utf8' });
+	if (run.error) throw run.error;
+	const log = path.join(out, 'rust.log');
+	fs.writeFileSync(log, run.stdout + run.stderr);
+	const fail = reason => { throw new Error(name + ' ' + reason + ' (see ' + log + ')'); };
+	if (!run.stdout.includes('test ' + testName + ' ... ')) fail('the exact e2e test did not run');
+	const current = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
+	if (!current?.isFile() || current.mtimeMs < start || current.mtimeNs === previous?.mtimeNs) {
+		fail('missing or stale Rust frame, expected a fresh ' + file);
+	}
+	const adapter = run.stdout.match(/adapter: AdapterInfo \{ name: "(Apple [^"]+)", .*backend: Metal,/);
+	if (!adapter) fail('expected Apple hardware and the Metal backend');
+	const result = run.stdout.match(/compare: Comparison \{ .*num_different_pixels: (\d+), .*pass: (true|false) \}/);
+	if (!result) fail('no official comparison');
+	const pass = result[2] === 'true';
+	const referenceMiss = run.status === 101 && run.stderr.includes('diff wrong in ');
+	if (pass ? run.status !== 0 : !referenceMiss) {
+		fail('unexpected cargo test result');
+	}
+	const png = path.join(out, 'rust.png');
+	fs.copyFileSync(file, png);
+	return { png, adapter: adapter[1], pixels: Number(result[1]), pass };
+}
+
+function renderThree(name, out) {
+	execFileSync(process.execPath, ['tools/dump-webgpu.mjs', name, '--out', out],
+		{ cwd: root, env, stdio: 'inherit' });
+	const dump = JSON.parse(fs.readFileSync(path.join(out, 'dump.json'), 'utf8'));
+	if (dump.errors.length || !dump.passes.some(p => p.kind === 'render' && p.cmds.length)) {
+		throw new Error(name + ' failed to render cleanly (see ' + out + '/dump.json)');
+	}
+	const isMetal = a => a?.vendor === 'apple' && /^metal-/.test(a.architecture) && a.isFallbackAdapter === false;
+	if (!dump.adapters.length || !dump.adapters.every(isMetal)) {
+		throw new Error('Expected Apple Metal hardware in Chrome, got ' + JSON.stringify(dump.adapters));
+	}
+	return { png: path.join(out, 'actual_full.png'), browser: dump.browser, adapter: dump.adapters[0] };
+}
+
+async function measure(name, out, Image) {
+	const rust = renderRust(name, out);
+	const js = renderThree(name, out);
+	const read = async (file, w, h) => {
+		const frame = await Image.read(file);
+		if (frame.width !== w || frame.height !== h) {
+			throw new Error(file + ' expected ' + w + 'x' + h + ', got ' + frame.width + 'x' + frame.height);
+		}
+		return frame;
+	};
+	const reference = await read(path.join(three, 'examples/screenshots', name + '.jpg'), 400, 250);
+	const native = (await read(rust.png, 800, 500)).scale(0.5);
+	const browser = (await read(js.png, 800, 500)).scale(0.5);
+	// Three's own Image.compare, exactly as in src/testing/compare.mjs.
+	const compare = (a, b, threshold = 0.1) => a.compare(b, b.clone(), threshold);
+	const passes = n => n / (reference.width * reference.height) * 100 < 0.1;
+	const rustVsReference = compare(reference, native);
+	if (rustVsReference !== rust.pixels || passes(rustVsReference) !== rust.pass) {
+		throw new Error(name + ' Rust frame disagrees with its official test result');
+	}
+	const jsVsReference = compare(reference, browser);
+	const rustVsJs = compare(browser, native);
+	return {
+		name, rustAdapter: rust.adapter, jsAdapter: js.adapter, browser: js.browser,
+		rustVsReference, jsVsReference, rustVsJs, anyRgbDelta: compare(browser, native, 0),
+		rustPass: rust.pass, jsPass: passes(jsVsReference), localPass: passes(rustVsJs),
+	};
+}
+
+async function main() {
+	const names = process.argv.length > 2 ? process.argv.slice(2) : defaults;
+	if (!names.every(n => /^webgpu_[a-zA-Z0-9_-]+$/.test(n)) || new Set(names).size !== names.length) {
+		throw new Error('usage: node tools/metal-parity.mjs [webgpu_example ...] (unique names)');
+	}
+	if (process.platform !== 'darwin') throw new Error('Requires an Apple Silicon Mac');
+	const git = (...args) => execFileSync('git', ['-C', three, ...args], { encoding: 'utf8' }).trim();
+	const revision = git('rev-parse', 'HEAD');
+	if (revision !== '5f610f516730eb11e0166d9fc21dfc34538dcdeb') {
+		throw new Error('Expected three.js at 5f610f5, got ' + revision);
+	}
+	if (git('status', '--porcelain')) {
+		throw new Error('Use a clean three.js checkout at ' + three);
+	}
+	const { Image } = await import(pathToFileURL(path.join(three, 'test/e2e/image.js')).href);
+	fs.mkdirSync(path.join(root, 'target'), { recursive: true });
+	const dir = fs.mkdtempSync(path.join(root, 'target/metal-parity-'));
+	console.log('three.js', revision, 'evidence', dir);
+	const rows = [];
+	for (const name of names) {
+		const out = path.join(dir, name);
+		fs.mkdirSync(out);
+		rows.push(await measure(name, out, Image));
+	}
+	fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify({ revision, rows }, null, 2) + '\n');
+	console.table(rows, ['name', 'rustVsReference', 'jsVsReference', 'rustVsJs', 'anyRgbDelta', 'rustPass', 'jsPass', 'localPass']);
+	if (rows.some(row => !row.rustPass || !row.jsPass || !row.localPass)) process.exitCode = 1;
+}
+
+main().catch(error => {
+	console.error(error.message);
+	process.exitCode = 2;
+});

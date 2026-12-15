@@ -23,8 +23,7 @@
 //                     as the driver received them, with Three's own labels.
 //   mNN_<stage>_<label>.wgsl   one file per shader module, creation order.
 //   actual_full.png   the raw 800x500 frame.
-//   actual.jpg         the same, through three.js' own image.js `scale()` —
-//                       byte-for-byte what the grader compares.
+//   actual.jpg         scaled preview. Grade the PNG before JPEG encoding.
 //
 // See docs/dumping.md for what a rung does with this.
 
@@ -109,6 +108,7 @@ const SPY_SCRIPT = String.raw`
 		bindGroups: [],
 		passes: [],
 		order: [],
+		adapters: [],
 		requestedLimits: null,
 		grantedLimits: null,
 	};
@@ -299,6 +299,13 @@ const SPY_SCRIPT = String.raw`
 			dump.requestedLimits = descriptor.requiredLimits;
 		}
 		const device = await origRequestDevice.call(this, descriptor);
+		// Record the adapter Three actually used. A second requestAdapter()
+		// after rendering could pick a different GPU.
+		const info = this.info;
+		dump.adapters.push(info ? {
+			vendor: info.vendor, architecture: info.architecture,
+			isFallbackAdapter: info.isFallbackAdapter,
+		} : null);
 		try {
 			const limits = {};
 			for (const k in device.limits) limits[k] = device.limits[k];
@@ -644,7 +651,7 @@ async function main() {
 	await fs.mkdir(outDir, { recursive: true });
 	await fs.mkdir(path.dirname(profileDir), { recursive: true });
 
-	const executablePath = await puppeteerFull.executablePath();
+	const executablePath = process.env.CHROME || await puppeteerFull.executablePath();
 
 	// Serve the vendor checkout exactly as test/e2e/puppeteer.js does, but on
 	// our own port so a concurrent grader run never collides with us.
@@ -652,7 +659,7 @@ async function main() {
 	const server = serverMod.createServer({ root: vendorDir });
 	const port = await new Promise((resolve, reject) => {
 		server.once('error', reject);
-		server.listen(0, () => resolve(server.address().port));
+		server.listen(0, '127.0.0.1', () => resolve(server.address().port));
 	});
 
 	const cleanPage = await fs.readFile(path.join(vendorDir, 'test/e2e/clean-page.js'), 'utf8');
@@ -674,7 +681,12 @@ async function main() {
 		builds[name] = buildInjection(await fs.readFile(path.join(vendorDir, 'build', name), 'utf8'));
 	}
 
-	const flags = [
+	// On macOS forcing ANGLE through Vulkan can select software rendering.
+	// Leave Chrome on its default Metal path and keep its sandbox enabled.
+	const flags = process.platform === 'darwin' ? [
+		'--hide-scrollbars',
+		'--enable-unsafe-webgpu',
+	] : [
 		'--hide-scrollbars',
 		'--enable-unsafe-webgpu',
 		'--enable-features=Vulkan',
@@ -702,6 +714,7 @@ async function main() {
 
 	try {
 		const page = await browser.newPage();
+		await page.setCacheEnabled(false);
 		const client = await page.createCDPSession();
 		await client.send('Input.setIgnoreInputEvents', { ignore: true });
 
@@ -718,6 +731,10 @@ async function main() {
 
 		page.on('request', async (request) => {
 			const url = request.url();
+			if (url === `http://localhost:${port}/favicon.ico`) {
+				await request.respond({ status: 204 });
+				return;
+			}
 			if (pageBody !== null && url === `http://localhost:${port}/examples/${example}.html`) {
 				await request.respond({ status: 200, contentType: 'text/html; charset=utf-8', body: pageBody });
 				return;
@@ -770,13 +787,15 @@ async function main() {
 		const pngBuffer = await page.screenshot({ type: 'png' });
 		await fs.writeFile(path.join(outDir, 'actual_full.png'), pngBuffer);
 
-		// Three's own downscale + JPEG encode, byte-for-byte what the grader
-		// compares — image.js has no other dependency on the e2e harness.
+		// Save a JPEG preview. The grader compares the scaled pixels before
+		// this lossy encode.
 		const { Image } = await import(pathToFileURL(path.join(vendorDir, 'test/e2e/image.js')).href);
 		const scaled = (await Image.read(pngBuffer)).scale(1 / viewScale);
 		await scaled.write(path.join(outDir, 'actual.jpg'), 95);
 
 		const dump = await page.evaluate(() => window.__dump);
+		dump.browser = await browser.version();
+		dump.errors = errors;
 
 		// Split the modules out to their own files, named by creation order,
 		// detected stage and Three's own label; keep only ids/labels in dump.json.
