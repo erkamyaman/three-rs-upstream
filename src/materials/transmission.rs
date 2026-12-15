@@ -12,9 +12,8 @@
 //! `getIBLVolumeRefraction` itself — are plain `Fn()`s and inline into `main`,
 //! which is why the generated glass shader is 300 lines of `nodeVarN`.
 //!
-//! Dispersion (`KHR_materials_dispersion`) is the one branch left out: the
-//! barn lamp's glass sets none, and the `Loop` over three IORs would be dead
-//! code no graded pixel could check. See `docs/nodes.md` §26.
+//! With `KHR_materials_dispersion`, a three-iteration shader loop evaluates
+//! the ray, mip level and attenuation separately for each color channel.
 
 use std::rc::Rc;
 
@@ -308,50 +307,97 @@ fn get_transmission_sample(
     texture_bicubic_level(map, uv, lod)
 }
 
-/// `getIBLVolumeRefraction( … )` without the dispersion loop: one refracted
-/// ray, one screen-space read, Beer's law over the path length and the
-/// surface's own Fresnel taken off the top.
-///
-/// `environment_brdf` is passed in rather than imported so that
-/// [`crate::materials::physical`] keeps the single definition of the DFG split
-/// sum; the two would otherwise be a cycle.
-#[allow(clippy::too_many_arguments)]
+/// One path through the volume. Both the ray and the mip level use the
+/// same index of refraction, including when it varies by wavelength.
+fn refract_sample(
+    map: &Texture,
+    n: NodeRef,
+    v: NodeRef,
+    position: NodeRef,
+    refraction_index: NodeRef,
+    statements: &mut Vec<NodeRef>,
+) -> (NodeRef, NodeRef) {
+    let ray = get_volume_transmission_ray(
+        n,
+        v,
+        thickness(),
+        refraction_index.clone(),
+        model_world_matrix(),
+    );
+    let exit = position.add(ray.clone());
+    let ndc_pos =
+        camera_projection_matrix().mul(camera_view_matrix().mul(vec4_join(vec![exit, float(1.0)])));
+    let coords = to_var(None, ndc_pos.clone().xy().div(ndc_pos.w()));
+    statements.extend([
+        coords.assign(coords.clone().add(1.0)),
+        coords.assign(coords.clone().div(2.0)),
+        // WebGPU framebuffer coordinates run top to bottom.
+        coords.assign(vec2_join(vec![
+            coords.clone().x(),
+            coords.clone().y().one_minus(),
+        ])),
+    ]);
+    let sample = get_transmission_sample(map, coords, roughness(), refraction_index);
+    let attenuation = volume_attenuation(length(ray), attenuation_color(), attenuation_distance());
+    (sample, attenuation)
+}
+
+/// `getIBLVolumeRefraction`. A single refracted ray for ordinary glass,
+/// or the red, green and blue components of three different samples.
 pub(crate) fn ibl_volume_refraction(
     map: &Texture,
     n: NodeRef,
     v: NodeRef,
     position: NodeRef,
+    use_dispersion: bool,
     environment_brdf: impl Fn(NodeRef, NodeRef, NodeRef, NodeRef) -> NodeRef,
 ) -> NodeRef {
-    let transmission_ray = get_volume_transmission_ray(
-        n.clone(),
-        v.clone(),
-        thickness(),
-        ior(),
-        model_world_matrix(),
-    );
-    let refracted_ray_exit = position.add(transmission_ray.clone());
-
-    // Project the refracted vector onto the framebuffer, mapping to NDC.
-    let ndc_pos = camera_projection_matrix()
-        .mul(camera_view_matrix().mul(vec4_join(vec![refracted_ray_exit, float(1.0)])));
-    let refraction_coords = to_var(None, ndc_pos.clone().xy().div(ndc_pos.w()));
-    let mut pre = vec![
-        refraction_coords.assign(refraction_coords.clone().add(1.0)),
-        refraction_coords.assign(refraction_coords.clone().div(2.0)),
-        // `// webgpu` — the Y flip three does only on this backend.
-        refraction_coords.assign(vec2_join(vec![
-            refraction_coords.clone().x(),
-            refraction_coords.clone().y().one_minus(),
-        ])),
-    ];
-
-    let transmitted_light = get_transmission_sample(map, refraction_coords, roughness(), ior());
-    let transmittance = diffuse_contribution().mul(volume_attenuation(
-        length(transmission_ray),
-        attenuation_color(),
-        attenuation_distance(),
-    ));
+    let mut pre = Vec::new();
+    let (transmitted_light, transmittance) = if use_dispersion {
+        let light = to_var(None, vec4(0., 0., 0., 0.));
+        let through = to_var(None, vec3(0., 0., 0.));
+        let half_spread = ior().sub(1.0).mul(dispersion().mul(0.025));
+        let indices = vec3_join(vec![
+            ior().sub(half_spread.clone()),
+            ior(),
+            ior().add(half_spread),
+        ]);
+        // Initialise outside the loop so that channels survive each iteration.
+        pre.push(light.clone());
+        pre.push(through.clone());
+        pre.push(loop_n("i", int(3), |i| {
+            let mut body = Vec::new();
+            let (sample, attenuation) = refract_sample(
+                map,
+                n.clone(),
+                v.clone(),
+                position,
+                indices.element_node(i.clone()),
+                &mut body,
+            );
+            let sample = to_var(None, sample);
+            body.push(
+                light
+                    .element_node(i.clone())
+                    .assign(sample.element_node(i.clone())),
+            );
+            body.push(light.w().assign(light.w().add(sample.w())));
+            body.push(
+                through.element_node(i.clone()).assign(
+                    diffuse_contribution()
+                        .element_node(i.clone())
+                        .mul(attenuation.element_node(i.clone())),
+                ),
+            );
+            body
+        }));
+        pre.push(light.w().assign(light.w().div(3.0)));
+        (light, through)
+    } else {
+        let (sample, attenuation) =
+            refract_sample(map, n.clone(), v.clone(), position, ior(), &mut pre);
+        (sample, diffuse_contribution().mul(attenuation))
+    };
 
     let attenuated_color = transmittance
         .clone()
@@ -383,11 +429,7 @@ pub(crate) fn ibl_volume_refraction(
             .one_minus(),
     ]);
 
-    // The three `refractionCoords` rewrites are statements, so they ride ahead
-    // of the expression that reads the var.
-    pre.push(value.clone());
-    let result = pre.pop().expect("three-rs: the value was just pushed");
-    block(pre, result)
+    block(pre, value)
 }
 
 /// `n` and `v` as `PhysicalLightingModel.start()` builds them: the world normal

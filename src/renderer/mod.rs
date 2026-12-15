@@ -3950,6 +3950,7 @@ impl Renderer {
                 material_clearcoat_roughness: item.material.clearcoat_roughness,
                 material_clearcoat_normal_scale: item.material.clearcoat_normal_scale,
                 material_transmission: item.material.transmission,
+                material_dispersion: item.material.dispersion,
                 material_thickness: item.material.thickness,
                 material_attenuation_distance: item.material.attenuation_distance,
                 material_attenuation_color: item.material.attenuation_color,

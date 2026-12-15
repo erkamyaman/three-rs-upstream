@@ -483,6 +483,7 @@ impl Physical {
         clearcoat: bool,
         diffuse_roughness: bool,
         iridescence: bool,
+        use_dispersion: bool,
         opaque_frame: Option<&transmission::OpaqueFrame>,
         out: &mut Vec<NodeRef>,
     ) -> Self {
@@ -514,6 +515,7 @@ impl Physical {
                     normal_world(),
                     v,
                     position_world(),
+                    use_dispersion,
                     Self::environment_brdf,
                 ),
             );

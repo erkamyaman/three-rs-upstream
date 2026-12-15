@@ -449,8 +449,7 @@ pub struct MeshBasicNodeMaterial {
     /// `material.lightMap` (`MeshBasicMaterial`, `MeshLambertMaterial`,
     /// `MeshPhongMaterial`, `MeshStandardMaterial`, `MeshToonMaterial`) —
     /// read by [`material_light_map`](crate::nodes::tsl::material_light_map)
-    /// only: three's `setupLightMap()` (an `IrradianceNode` in the lights
-    /// list) is not ported, so the material's own flow does not apply it.
+    /// and added to indirect diffuse by the Phong flow.
     pub light_map: Option<Texture>,
     /// `material.lightMapIntensity`, on the same materials as
     /// [`light_map`](Self::light_map) — the `materialLightMap` scale.
@@ -458,7 +457,7 @@ pub struct MeshBasicNodeMaterial {
     /// `material.specularMap` (`MeshBasicMaterial`, `MeshLambertMaterial`,
     /// `MeshPhongMaterial`) — read by
     /// [`material_specular_strength`](crate::nodes::tsl::material_specular_strength)
-    /// only; the Phong flow does not apply it.
+    /// to scale direct Phong highlights.
     pub specular_map: Option<Texture>,
     /// `MeshStandardMaterial.bumpMap` / `.bumpScale` — `BumpMapNode`.
     pub bump_map: Option<Texture>,
@@ -565,6 +564,9 @@ pub struct MeshBasicNodeMaterial {
     /// `MeshPhysicalMaterial.transmissionMap` — `MaterialNode.TRANSMISSION`
     /// multiplies `transmission` by the texel's red channel.
     pub transmission_map: Option<Texture>,
+    /// `MeshPhysicalMaterial.dispersion`. Positive values split a transmitted
+    /// ray into red, green and blue wavelengths. Zero uses one ray.
+    pub dispersion: f64,
     /// `MeshPhysicalMaterial.thickness` — `KHR_materials_volume`; the modelled
     /// thickness of the transmissive medium.
     pub thickness: f64,
@@ -824,6 +826,7 @@ impl Default for MeshBasicNodeMaterial {
             clearcoat_normal_map: None,
             clearcoat_normal_scale: crate::math::Vector2::new(1.0, 1.0),
             transmission: 0.0,
+            dispersion: 0.0,
             // three's `MeshPhysicalMaterial` defaults: no volume at all.
             thickness: 0.0,
             transmission_map: None,
@@ -929,21 +932,12 @@ impl MeshBasicNodeMaterial {
             .collect()
     }
 
-    /// The maps set on this material that the built-in lighting flow does not
-    /// apply but that an accessor does read: `lightMap` (three's
-    /// `setupLightMap()`, an `IrradianceNode` in the lights list, is not
-    /// ported) reaches a shader only through
-    /// [`material_light_map`](crate::nodes::tsl::material_light_map), and
-    /// Phong's `specularMap` only through
-    /// [`material_specular_strength`](crate::nodes::tsl::material_specular_strength),
-    /// in a node the application builds. Not in
-    /// [`unsupported_fields`](Self::unsupported_fields), so
-    /// [`check_supported`](Self::check_supported) passes them; the renderer
-    /// still says once per material that the flow leaves them out.
+    /// Maps that custom nodes can sample but this material kind leaves
+    /// out of its built-in lighting flow.
     pub(crate) fn accessor_only_fields(&self) -> Vec<&'static str> {
-        fields::ACCESSOR_ONLY
+        fields::ACCESSOR_MAPS
             .iter()
-            .filter(|field| field.is_set(self))
+            .filter(|field| !self.kind.table().reads(**field) && field.is_set(self))
             .map(|field| field.name())
             .collect()
     }

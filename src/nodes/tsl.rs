@@ -1815,6 +1815,16 @@ pub fn material_transmission() -> NodeRef {
     )
 }
 
+/// `materialDispersion`.
+pub fn material_dispersion() -> NodeRef {
+    uniform(
+        UniformSource::MaterialDispersion,
+        Type::F32,
+        UniformGroup::Object,
+        None,
+    )
+}
+
 /// `materialThickness`.
 pub fn material_thickness() -> NodeRef {
     uniform(
@@ -4080,6 +4090,9 @@ prop!(
     /// `transmission` — the `Transmission` property.
     transmission, "Transmission", Type::F32);
 prop!(
+    /// `dispersion` — the `Dispersion` property.
+    dispersion, "Dispersion", Type::F32);
+prop!(
     /// `thickness` — the `Thickness` property.
     thickness, "Thickness", Type::F32);
 prop!(
@@ -4169,6 +4182,12 @@ pub(crate) fn texture_node(
     mode: SampleMode,
     ty: Type,
 ) -> NodeRef {
+    if let TextureSource::Texture2D(map) = &source {
+        assert!(
+            !map.is_array() || matches!(mode, SampleMode::SampleLayer(_) | SampleMode::LoadLayer(_)),
+            "three-rs: use texture_array(map, uv, layer) to select an array layer"
+        );
+    }
     NodeRef::new(Node::Texture {
         texture: Rc::new(source),
         uv,
@@ -4691,7 +4710,8 @@ pub fn texture_bias(map: &Texture, coord: NodeRef, bias: NodeRef) -> NodeRef {
 }
 
 /// `texture( map, uv ).depth( layer )` — one layer of a
-/// `CompressedArrayTexture`, sampled (`webgpu_textures_2d-array_compressed`).
+/// sampled array or a nearest-filtered data array. Nearest layers use
+/// wrapped and clamped integer coordinates with no sampler.
 /// The uv is taken as given, with no uv matrix, as for [`texture_uv`].
 pub fn texture_array(map: &Texture, coord: NodeRef, layer: NodeRef) -> NodeRef {
     assert!(

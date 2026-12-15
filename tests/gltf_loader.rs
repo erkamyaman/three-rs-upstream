@@ -424,6 +424,60 @@ fn unread_required_extension_is_an_error() {
     );
 }
 
+/// An empty extension selects physical material defaults. An absent extension
+/// leaves the field unset. A nonzero value is preserved even above 1.
+#[test]
+fn required_dispersion_loads() {
+    let json = br#"{
+        "asset": { "version": "2.0" },
+        "extensionsUsed": [ "KHR_materials_dispersion" ],
+        "extensionsRequired": [ "KHR_materials_dispersion" ],
+        "scenes": [ { "nodes": [] } ],
+        "scene": 0,
+        "materials": [
+            {},
+            { "extensions": { "KHR_materials_dispersion": {} } },
+            { "extensions": { "KHR_materials_dispersion": { "dispersion": 2.5 } } }
+        ]
+    }"#;
+    let gltf = GltfLoader::parse(json, std::path::PathBuf::from(".")).unwrap();
+    assert_eq!(gltf.materials[0].dispersion, None);
+    assert_eq!(gltf.materials[1].dispersion, Some(0.0));
+    assert_eq!(gltf.materials[2].dispersion, Some(2.5));
+}
+
+/// Each refractive index in the Khronos sample has five different spreads.
+/// Check the final materials used to render the meshes as well as the JSON.
+#[test]
+fn dispersion_test_prisms() {
+    use three_rs::materials::MaterialKind;
+
+    let gltf = GltfLoader::load(models().join("DispersionTest.glb")).unwrap();
+    let mut prisms = Vec::new();
+    gltf.scene.traverse(&mut |node| {
+        let node = node.borrow();
+        if let Some(material) = node.mesh().and_then(|mesh| mesh.material.as_ref()) {
+            if material.transmission > 0.0 {
+                assert_eq!(material.kind, MaterialKind::Physical);
+                prisms.push((material.ior, material.dispersion));
+            }
+        }
+    });
+    prisms.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    assert_eq!(prisms.len(), 25);
+    for (row, ior) in prisms
+        .as_chunks::<5>()
+        .0
+        .iter()
+        .zip([1., 1.33, 1.5, 1.76, 2.42])
+    {
+        for ((actual, spread), expected) in row.iter().zip([0., 0.5, 1., 2., 5.]) {
+            assert!((actual - ior).abs() < 1e-6);
+            assert_eq!(*spread, expected);
+        }
+    }
+}
+
 /// `KHR_materials_iridescence` in `extensionsRequired` loads (#330). The
 /// loader has read the extension since `webgpu_loader_gltf_iridescence`, but
 /// `SUPPORTED_EXTENSIONS` left it out, so a file that required it was refused

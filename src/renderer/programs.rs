@@ -586,6 +586,7 @@ pub struct UniformContext<'a> {
     /// `MeshPhysicalMaterial.transmission` / `.thickness` /
     /// `.attenuationDistance` / `.attenuationColor`.
     pub material_transmission: f64,
+    pub material_dispersion: f64,
     pub material_thickness: f64,
     pub material_attenuation_distance: f64,
     pub material_attenuation_color: Color,
@@ -712,6 +713,7 @@ impl Default for UniformContext<'_> {
             material_clearcoat: 0.0,
             material_clearcoat_roughness: 0.0,
             material_transmission: 0.0,
+            material_dispersion: 0.0,
             material_thickness: 0.0,
             material_attenuation_distance: f64::INFINITY,
             material_attenuation_color: Color::new(1.0, 1.0, 1.0),
@@ -963,6 +965,7 @@ impl UniformContext<'_> {
                     self.material_clearcoat_normal_scale.y as f32,
                 ],
                 UniformSource::MaterialTransmission => vec![self.material_transmission as f32],
+                UniformSource::MaterialDispersion => vec![self.material_dispersion as f32],
                 UniformSource::MaterialThickness => vec![self.material_thickness as f32],
                 // `attenuationDistance` defaults to `Infinity`, which reaches
                 // the shader as an `f32` infinity and makes `volumeAttenuation`

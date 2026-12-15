@@ -478,11 +478,13 @@ pub(crate) fn texture_load_level(
     uv: &str,
     dims: &str,
     level: &str,
+    layer: Option<&str>,
 ) -> String {
+    let layer = layer.map(|index| format!("{index}, ")).unwrap_or_default();
     format!(
         "textureLoad( {texture}, vec2<u32>( clamp( floor( {wrap}( {uv} ) * \
          vec2<f32>( {dims} ) ), vec2<f32>( 0 ), vec2<f32>( {dims} - vec2<u32>( 1, 1 ) ) ) ), \
-         u32( {level} ) )"
+         {layer}u32( {level} ) )"
     )
 }
 

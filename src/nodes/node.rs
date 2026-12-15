@@ -232,6 +232,8 @@ pub enum UniformSource {
     /// `.attenuationDistance` / `.attenuationColor` — `KHR_materials_transmission`
     /// and `KHR_materials_volume`.
     MaterialTransmission,
+    /// `MeshPhysicalMaterial.dispersion` from `KHR_materials_dispersion`.
+    MaterialDispersion,
     /// `MeshPhysicalMaterial.thickness`.
     MaterialThickness,
     /// `MeshPhysicalMaterial.attenuationDistance`.

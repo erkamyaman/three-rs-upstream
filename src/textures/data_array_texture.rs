@@ -1,5 +1,5 @@
 //! Port of `three.js/src/textures/DataArrayTexture.js` — the morph-target data
-//! texture (`Morph.js`' `getEntry()`), the one 2-D-array texture on the ladder.
+//! texture (`Morph.js`' `getEntry()`), and unsigned-byte red array layers.
 
 use super::TextureId;
 use std::cell::{Ref, RefCell};
@@ -110,5 +110,64 @@ impl std::fmt::Debug for DataArrayTextureInner {
             .field("depth", &self.depth)
             .field("gpu", &self.gpu)
             .finish()
+    }
+}
+
+impl super::Texture {
+    /// An unsigned-byte RedFormat DataArrayTexture. Each layer is one
+    /// contiguous width-by-height plane. Nearest filtering uses textureLoad.
+    pub fn data_array_r8(width: u32, height: u32, depth: u32, data: Vec<u8>) -> Self {
+        assert!(width > 0 && height > 0 && depth > 0, "empty texture array");
+        let length = (width as usize)
+            .checked_mul(height as usize)
+            .and_then(|n| n.checked_mul(depth as usize));
+        assert_eq!(
+            length,
+            Some(data.len()),
+            "expected one byte per array texel"
+        );
+        let texture = Self::new(width, height, None);
+        {
+            let mut inner = texture.borrow_mut_inner();
+            inner.depth = depth;
+            inner.format = wgpu::TextureFormat::R8Unorm;
+            inner.flip_y = false;
+            inner.generate_mipmaps = false;
+            inner.min_filter = super::MinFilter::Nearest;
+            inner.mag_filter = super::TextureFilter::Nearest;
+            inner.mipmaps.push(super::Mipmap {
+                width,
+                height,
+                data,
+            });
+        }
+        texture
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Texture;
+    #[test]
+    fn array_upload_uses_all_layers_and_updates_the_actual_mip() {
+        let texture = Texture::data_array_r8(2, 1, 3, vec![0; 6]);
+        assert!(texture.is_unfilterable());
+        assert!(texture.is_array());
+        assert_eq!(texture.data_len(), 6);
+        texture.set_data(vec![1, 2, 3, 4, 5, 6]);
+        assert_eq!(texture.borrow().mipmaps[0].data, [1, 2, 3, 4, 5, 6]);
+    }
+
+    #[test]
+    #[should_panic(expected = "use texture_array")]
+    fn array_sampling_without_a_layer_fails_before_shader_generation() {
+        let map = Texture::data_array_r8(1, 1, 2, vec![100, 200]);
+        let _ = crate::nodes::tsl::texture(&map);
+    }
+
+    #[test]
+    #[should_panic(expected = "one byte per array texel")]
+    fn truncated_array_is_rejected_before_gpu_upload() {
+        Texture::data_array_r8(2, 1, 3, vec![0; 5]);
     }
 }

@@ -1483,14 +1483,11 @@ impl NodeBuilder {
                 // `NearestFilter` colour texture is bound `non-filtering`,
                 // with no sampler, and read with `textureLoad`.
                 if t.is_array() {
-                    // `CompressedArrayTexture` — `getTextureType()`'s
-                    // `texture_2d_array`, sampled. An unfilterable array
-                    // (three's `textureLoad` on it) has no page yet.
-                    assert!(
-                        !t.is_unfilterable(),
-                        "three-rs: a NearestFilter array texture is not supported yet"
-                    );
-                    TextureKind::Sampled2DArray
+                    if t.is_unfilterable() {
+                        TextureKind::Float2DArray
+                    } else {
+                        TextureKind::Sampled2DArray
+                    }
                 } else if t.is_unfilterable() {
                     TextureKind::FloatData2D
                 } else {
@@ -2240,7 +2237,8 @@ impl NodeBuilder {
                 if kind == TextureKind::FloatData2D
                     && matches!(*texture, TextureSource::Texture2D(_)) =>
             {
-                self.generate_texture_lod(&texture, &name, kind, &suv, &level)
+                let slevel = self.generate(&level);
+                self.generate_texture_lod(&texture, &name, kind, &suv, slevel, None)
             }
             SampleMode::Level(level) if node.ty().components() == 1 => {
                 let slevel = self.generate(&level);
@@ -2267,7 +2265,18 @@ impl NodeBuilder {
                 } else {
                     format!("i32( {slayer} )")
                 };
-                format!("textureSample( {name}, {name}_sampler, {suv}, {slayer} )")
+                if kind == TextureKind::Float2DArray {
+                    self.generate_texture_lod(
+                        &texture,
+                        &name,
+                        kind,
+                        &suv,
+                        "0u".into(),
+                        Some(&slayer),
+                    )
+                } else {
+                    format!("textureSample( {name}, {name}_sampler, {suv}, {slayer} )")
+                }
             }
             SampleMode::Compare(depth) => {
                 let sdepth = self.generate(&depth);
@@ -2347,9 +2356,9 @@ impl NodeBuilder {
         name: &str,
         kind: TextureKind,
         suv: &str,
-        level: &NodeRef,
+        slevel: String,
+        layer: Option<&str>,
     ) -> String {
-        let slevel = self.generate(level);
         let wrap_fn = self.wrap_function(texture);
         let dims_key = CacheKey::TextureDimensions(name.to_string(), slevel.clone());
         let dims = match self.cache_get(dims_key.clone()) {
@@ -2362,7 +2371,7 @@ impl NodeBuilder {
                 dims
             }
         };
-        wgsl::texture_load_level(name, &wrap_fn, suv, &dims, &slevel)
+        wgsl::texture_load_level(name, &wrap_fn, suv, &dims, &slevel, layer)
     }
 
     #[inline(never)]
