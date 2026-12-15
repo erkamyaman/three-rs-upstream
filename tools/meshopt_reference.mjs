@@ -4,6 +4,7 @@
 // bytes, accessors and geometry.
 //
 //   node tools/meshopt_reference.mjs <three.js checkout> <asset.glb>
+//   node tools/meshopt_reference.mjs <three.js checkout> <facecap.glb> --morph
 //   node tools/meshopt_reference.mjs <three.js checkout> --decode \
 //        <mode> <filter> <count> <byteStride> <encoded.bin>
 //
@@ -114,6 +115,33 @@ const arrayBuffer = data.buffer.slice( data.byteOffset, data.byteOffset + data.b
 const gltf = await loader.parseAsync( arrayBuffer, '' );
 const parser = gltf.parser;
 const json = parser.json;
+
+// The Face Cap page reparents the first child and plays only the first
+// clip. Check both the mixer output and the deformed mesh at nonzero times.
+if ( process.argv[ 4 ] === '--morph' ) {
+
+	const { AnimationMixer, Vector3 } = await import( buildUrl );
+	const root = gltf.scene.children[ 0 ];
+	root.removeFromParent();
+	const head = root.getObjectByName( 'mesh_2' );
+	const clip = gltf.animations[ 0 ];
+	const mixer = new AnimationMixer( root );
+	mixer.clipAction( clip ).play();
+	const indices = [ 0, 25, 100, 201, 400, 512 ];
+	const samples = [ 0, 0.125, 0.5, 1, 3.7, 10.2 ].map( t => {
+
+		mixer.setTime( t );
+		return {
+			t, weights: head.morphTargetInfluences.slice(),
+			vertices: indices.map( i => head.getVertexPosition( i, new Vector3() ).toArray() )
+		};
+
+	} );
+	const result = { track: clip.tracks[ 0 ].name, indices, samples };
+	process.stdout.write( JSON.stringify( result ), () => process.exit( 0 ) );
+	await new Promise( () => {} );
+
+}
 
 function base64( typed ) {
 

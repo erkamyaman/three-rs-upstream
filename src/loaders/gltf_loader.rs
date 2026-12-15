@@ -486,7 +486,12 @@ impl Gltf {
     /// `mixer.clipAction( &gltf.animations[ 0 ], None, None )` writes into the
     /// tree.
     pub fn scene_resolver(&self) -> SceneResolver {
-        let mut resolver = SceneResolver::new(self.scene.clone());
+        self.scene_resolver_for(&self.scene)
+    }
+
+    /// Bind clips to a subtree moved out of `gltf.scene`, as in Face Cap.
+    pub fn scene_resolver_for(&self, root: &ObjectRef) -> SceneResolver {
+        let mut resolver = SceneResolver::new(root.clone());
 
         for primitive in &self.primitives {
             resolver.add_morph_target_influences(
@@ -1195,7 +1200,7 @@ impl GltfLoader {
                 format!("{sanitized}_{count}")
             }
             None => {
-                self.node_names_used.insert(sanitized.clone(), 1);
+                self.node_names_used.insert(sanitized.clone(), 0);
                 sanitized
             }
         }
@@ -1237,7 +1242,7 @@ impl GltfLoader {
 
     /// `GLTFParser.loadMesh` + `loadGeometries` + `addPrimitiveAttributes`.
     fn load_mesh(
-        &self,
+        &mut self,
         index: usize,
         node: &ObjectRef,
         skin: Option<usize>,
@@ -1275,6 +1280,18 @@ impl GltfLoader {
             })
             .unwrap_or_default();
 
+        // GLTFParser.loadMesh gives a single primitive its mesh name before
+        // _loadNodeShallow applies the optional node name. An empty name
+        // would bind a weights track to the animation root instead.
+        if primitive_defs.len() == 1 && node.borrow().name.is_empty() {
+            let fallback = format!("mesh_{index}");
+            let name = mesh_def
+                .get("name")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .unwrap_or(&fallback);
+            node.borrow_mut().name = self.create_unique_name(Some(name));
+        }
         let mut out = Vec::new();
         let mesh_name = node.borrow().name.clone();
 
@@ -2418,6 +2435,14 @@ impl GltfLoader {
 
                 let (times, _) = self.accessor(input)?;
                 let (mut values, _) = self.accessor(output)?;
+                // GLTFParser._getArrayFromAccessor stores normalized samples
+                // in Float32Array before interpolating. Ordinary float samples
+                // already went through that rounding in the file.
+                if self.json["accessors"][output]["normalized"] == true {
+                    for value in &mut values {
+                        *value = f64::from(*value as f32);
+                    }
+                }
 
                 let interpolation = match sampler
                     .get("interpolation")

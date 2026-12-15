@@ -19,6 +19,26 @@ fn names(gltf: &three_rs::loaders::Gltf) -> Vec<String> {
 }
 
 #[test]
+fn unnamed_mesh_nodes_keep_a_unique_animation_target_name() {
+    let doc = serde_json::json!({
+        "asset": { "version": "2.0" },
+        "accessors": [{ "componentType": 5126, "count": 3, "type": "VEC3",
+                        "min": [0, 0, 0], "max": [0, 0, 0] }],
+        "meshes": [
+            { "name": "jaw left", "primitives": [{ "attributes": { "POSITION": 0 } }] },
+            { "name": "jaw left", "primitives": [{ "attributes": { "POSITION": 0 } }] },
+            { "primitives": [{ "attributes": { "POSITION": 0 } }] },
+            { "name": "unused", "primitives": [{ "attributes": { "POSITION": 0 } }] }
+        ],
+        "nodes": [{ "mesh": 0 }, { "mesh": 1 }, { "mesh": 2 }, { "mesh": 3, "name": "head" }, {}],
+        "scenes": [{ "nodes": [0, 1, 2, 3, 4] }]
+    });
+    let gltf = GltfLoader::parse(doc.to_string().as_bytes(), Default::default()).unwrap();
+    let names: Vec<_> = gltf.nodes.iter().map(|n| n.borrow().name.clone()).collect();
+    assert_eq!(names, ["jaw_left", "jaw_left_1", "mesh_2", "head", ""]);
+}
+
+#[test]
 fn michelle_tree() {
     let gltf = GltfLoader::load(models().join("Michelle.glb")).unwrap();
     let names = names(&gltf);
@@ -616,10 +636,9 @@ fn anisotropy_and_clearcoat_maps_are_texture_refs() {
 /// `KHR_texture_basisu`: a texture whose extension names a KTX 2.0 image is
 /// loaded through `KTX2Loader`, and the plain `source` (a PNG fallback, here
 /// one that does not exist) is never read — `GLTFTextureBasisUExtension`
-/// runs before the default `loadTexture`. None of three's own basisu assets
-/// loads in the port yet (`CarbonFrameBike.glb` also needs Draco,
-/// `facecap.glb` and `coffeemat.glb` meshopt), so the document is built here
-/// around one of the `textures/ktx2/` samples. The transcode itself is
+/// runs before the default `loadTexture`. This fixture isolates the fallback
+/// choice from the Draco and meshopt compression in three's sample assets.
+/// The transcode itself is
 /// checked byte for byte against three in `tests/ktx2_loader.rs`.
 #[test]
 fn khr_texture_basisu_goes_through_ktx2_loader() {
