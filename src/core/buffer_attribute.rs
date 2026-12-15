@@ -395,20 +395,20 @@ impl ArrayKind {
 
     /// `MathUtils.denormalize( value, array )`. `F16` is three's
     /// `Uint16Array` and gets its range.
-    fn denormalize(self, value: f64) -> f64 {
+    pub(crate) fn denormalize(self, value: f64) -> f64 {
         match self {
             ArrayKind::F32 => value,
             ArrayKind::U32 => value / 4294967295.0,
             ArrayKind::U16 | ArrayKind::F16 => value / 65535.0,
             ArrayKind::U8 | ArrayKind::U8Clamped => value / 255.0,
-            ArrayKind::I32 => (value / 2147483647.0).max(-1.0),
-            ArrayKind::I16 => (value / 32767.0).max(-1.0),
-            ArrayKind::I8 => (value / 127.0).max(-1.0),
+            ArrayKind::I32 => crate::math::math_utils::js_max(value / 2147483647.0, -1.0),
+            ArrayKind::I16 => crate::math::math_utils::js_max(value / 32767.0, -1.0),
+            ArrayKind::I8 => crate::math::math_utils::js_max(value / 127.0, -1.0),
         }
     }
 
     /// `MathUtils.normalize( value, array )` — `Math.round( value * max )`.
-    fn normalize(self, value: f64) -> f64 {
+    pub(crate) fn normalize(self, value: f64) -> f64 {
         let scale = match self {
             ArrayKind::F32 => return value,
             ArrayKind::U32 => 4294967295.0,
@@ -441,7 +441,17 @@ fn padded_item_size(kind: ArrayKind, item_size: usize, storage: bool) -> usize {
 
 /// `Math.round` — halves round towards +∞.
 fn js_round(x: f64) -> f64 {
-    (x + 0.5).floor()
+    // Adding 0.5 first can round a value just below a tie up to the tie.
+    // JS also preserves negative zero for the entire interval [-0.5, 0).
+    let truncated = x.trunc();
+    let fraction = x - truncated;
+    if fraction >= 0.5 {
+        truncated + 1.0
+    } else if fraction < -0.5 {
+        truncated - 1.0
+    } else {
+        truncated
+    }
 }
 
 /// The ECMAScript `ToInt8`/`ToUint16`/… conversions a typed-array store does:

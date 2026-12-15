@@ -1,136 +1,155 @@
-//! Port of `three.js/src/math/MathUtils.js`.
-//!
-//! Every function is the JS body transliterated, in the same order of
-//! operations, on `f64` — JavaScript's only number type. The random-number
-//! helpers (`randInt`, `randFloat`, `randFloatSpread`, `generateUUID`) are
-//! deliberately absent: the e2e harness overrides `Math.random` with the
-//! grader's deterministic generator (see `testing.rs`), so a faithful port of
-//! them would have to go through that, and no rung needs them yet.
+//! Three.js MathUtils. Random draws are injectable so an example can share
+//! its sequence with the renderer and the deterministic image grader.
+mod scalar;
+pub use scalar::*;
 
-/// `MathUtils.DEG2RAD`.
-pub const DEG2RAD: f64 = std::f64::consts::PI / 180.0;
-/// `MathUtils.RAD2DEG`.
-pub const RAD2DEG: f64 = 180.0 / std::f64::consts::PI;
+use super::Quaternion;
+use crate::core::ArrayKind;
+use std::cell::Cell;
+use std::sync::atomic::{AtomicU64, Ordering};
 
-/// `MathUtils.clamp()` — `Math.max( min, Math.min( max, value ) )`.
-pub fn clamp(value: f64, min: f64, max: f64) -> f64 {
-    js_max(min, js_min(max, value))
-}
+/// Mulberry32, the stream behind Three's `seededRandom`.
+#[derive(Clone, Copy, Debug)]
+pub struct SeededRandom(u32);
 
-/// `MathUtils.euclideanModulo()` — `( ( n % m ) + m ) % m`.
-pub fn euclidean_modulo(n: f64, m: f64) -> f64 {
-    ((n % m) + m) % m
-}
-
-/// `MathUtils.mapLinear()`.
-pub fn map_linear(x: f64, a1: f64, a2: f64, b1: f64, b2: f64) -> f64 {
-    b1 + (x - a1) * (b2 - b1) / (a2 - a1)
-}
-
-/// `MathUtils.inverseLerp()`.
-pub fn inverse_lerp(x: f64, y: f64, value: f64) -> f64 {
-    if x != y {
-        (value - x) / (y - x)
-    } else {
-        0.0
+impl Default for SeededRandom {
+    fn default() -> Self {
+        Self::new(1234567)
     }
 }
 
-/// `MathUtils.lerp()`.
-pub fn lerp(x: f64, y: f64, t: f64) -> f64 {
-    (1.0 - t) * x + t * y
-}
-
-/// `MathUtils.damp()`.
-pub fn damp(x: f64, y: f64, lambda: f64, dt: f64) -> f64 {
-    lerp(x, y, 1.0 - (-lambda * dt).exp())
-}
-
-/// `MathUtils.pingpong()`. three.js defaults `length` to 1.
-pub fn pingpong(x: f64, length: f64) -> f64 {
-    length - (euclidean_modulo(x, length * 2.0) - length).abs()
-}
-
-/// `MathUtils.smoothstep()`.
-pub fn smoothstep(x: f64, min: f64, max: f64) -> f64 {
-    if x <= min {
-        return 0.0;
-    }
-    if x >= max {
-        return 1.0;
+impl SeededRandom {
+    /// Start an independent sequence from a 32-bit seed.
+    pub const fn new(seed: u32) -> Self {
+        Self(seed)
     }
 
-    let x = (x - min) / (max - min);
-
-    x * x * (3.0 - 2.0 * x)
-}
-
-/// `MathUtils.smootherstep()`.
-pub fn smootherstep(x: f64, min: f64, max: f64) -> f64 {
-    if x <= min {
-        return 0.0;
-    }
-    if x >= max {
-        return 1.0;
-    }
-
-    let x = (x - min) / (max - min);
-
-    x * x * x * (x * (x * 6.0 - 15.0) + 10.0)
-}
-
-/// `MathUtils.degToRad()`.
-pub fn deg_to_rad(degrees: f64) -> f64 {
-    degrees * DEG2RAD
-}
-
-/// `MathUtils.radToDeg()`.
-pub fn rad_to_deg(radians: f64) -> f64 {
-    radians * RAD2DEG
-}
-
-/// `MathUtils.isPowerOfTwo()` for signed integer dimensions.
-pub fn is_power_of_two(value: i32) -> bool {
-    value > 0 && (value as u32).is_power_of_two()
-}
-
-/// `MathUtils.isPowerOfTwo()` on the full JavaScript Number domain.
-/// A positive, finite power of two has no fractional significand bits.
-/// The lower bound excludes fractional powers and subnormals.
-pub fn is_power_of_two_number(value: f64) -> bool {
-    value >= 1.0 && value.is_finite() && value.to_bits() & ((1u64 << 52) - 1) == 0
-}
-
-/// `MathUtils.ceilPowerOfTwo()`.
-pub fn ceil_power_of_two(value: f64) -> f64 {
-    2.0f64.powf((value.ln() / std::f64::consts::LN_2).ceil())
-}
-
-/// `MathUtils.floorPowerOfTwo()`.
-pub fn floor_power_of_two(value: f64) -> f64 {
-    2.0f64.powf((value.ln() / std::f64::consts::LN_2).floor())
-}
-
-/// `Math.min` — differs from Rust's `f64::min` in that NaN propagates.
-pub(crate) fn js_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a.total_cmp(&b).is_lt() {
-        // -0 precedes +0
-        a
-    } else {
-        b
+    /// Draw from this stream without affecting other examples.
+    pub fn draw(&mut self) -> f64 {
+        self.0 = self.0.wrapping_add(0x6d2b_79f5);
+        let mut t = self.0;
+        t = (t ^ (t >> 15)).wrapping_mul(t | 1);
+        t ^= t.wrapping_add((t ^ (t >> 7)).wrapping_mul(t | 61));
+        f64::from(t ^ (t >> 14)) / 4294967296.0
     }
 }
 
-/// `Math.max` — differs from Rust's `f64::max` in that NaN propagates.
-pub(crate) fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a.total_cmp(&b).is_gt() {
-        // +0 follows -0
-        a
-    } else {
-        b
+thread_local! {
+    static SEEDED: Cell<SeededRandom> = Cell::new(SeededRandom::default());
+}
+
+/// Like the JavaScript module's shared stream, scoped to the current thread.
+/// Passing a seed resets the sequence before drawing.
+pub fn seeded_random(seed: Option<u32>) -> f64 {
+    SEEDED.with(|state| {
+        let mut stream = seed.map(SeededRandom::new).unwrap_or_else(|| state.get());
+        let result = stream.draw();
+        state.set(stream);
+        result
+    })
+}
+
+/// Inclusive upper bound, as in `randInt`.
+pub fn rand_int(low: f64, high: f64, random: impl FnOnce() -> f64) -> f64 {
+    low + (random() * (high - low + 1.0)).floor()
+}
+
+/// Scale a unit sample to the interval from low to high.
+pub fn rand_float(low: f64, high: f64, random: impl FnOnce() -> f64) -> f64 {
+    low + random() * (high - low)
+}
+
+/// Center a sample on zero, with the given total width.
+pub fn rand_float_spread(range: f64, random: impl FnOnce() -> f64) -> f64 {
+    range * (0.5 - random())
+}
+
+/// `generateUUID` consumes four draws, in little-endian word order.
+pub fn generate_uuid_with(mut random: impl FnMut() -> f64) -> String {
+    let mut bytes = [0_u8; 16];
+    for chunk in bytes.chunks_exact_mut(4) {
+        let word = (random() * f64::from(u32::MAX)) as u32;
+        chunk.copy_from_slice(&word.to_le_bytes());
     }
+    bytes[6] = bytes[6] & 0x0f | 0x40;
+    bytes[8] = bytes[8] & 0x3f | 0x80;
+    let n = u128::from_be_bytes(bytes);
+    format!(
+        "{:08x}-{:04x}-{:04x}-{:04x}-{:012x}",
+        n >> 96,
+        (n >> 80) as u16,
+        (n >> 64) as u16,
+        (n >> 48) as u16,
+        n & 0xffff_ffff_ffff
+    )
+}
+
+/// Opaque scene and animation identifiers. For deterministic grading, pass
+/// the grader's own random sequence to [`generate_uuid_with`].
+pub fn generate_uuid() -> String {
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let nanos = (crate::utils::time::real_date_now_ms() * 1e6) as u64;
+    let count = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let mut state = nanos ^ count.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    if state == 0 {
+        state = 1;
+    }
+    generate_uuid_with(|| {
+        state ^= state >> 12;
+        state ^= state << 25;
+        state ^= state >> 27;
+        let bits = state.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11;
+        bits as f64 / 9007199254740992.0
+    })
+}
+
+/// Component conversion as used by normalized buffer attributes.
+pub fn normalize(value: f64, kind: ArrayKind) -> f64 {
+    kind.normalize(value)
+}
+
+/// Convert a stored component to its normalized floating-point value.
+pub fn denormalize(value: f64, kind: ArrayKind) -> f64 {
+    kind.denormalize(value)
+}
+
+/// Intrinsic rotations with the first and third axes equal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProperEulerOrder {
+    /// Rotate about X, then Y, then X.
+    XYX,
+    /// Rotate about Y, then Z, then Y.
+    YZY,
+    /// Rotate about Z, then X, then Z.
+    ZXZ,
+    /// Rotate about X, then Z, then X.
+    XZX,
+    /// Rotate about Y, then X, then Y.
+    YXY,
+    /// Rotate about Z, then Y, then Z.
+    ZYZ,
+}
+
+/// Set all four components together, preserving Three's axis and sign conventions.
+pub fn set_quaternion_from_proper_euler(
+    q: &mut Quaternion,
+    a: f64,
+    b: f64,
+    c: f64,
+    order: ProperEulerOrder,
+) -> &mut Quaternion {
+    use ProperEulerOrder::*;
+    let (s2, c2) = (b / 2.0).sin_cos();
+    let (s13, c13) = ((a + c) / 2.0).sin_cos();
+    let (sd, cd) = ((a - c) / 2.0).sin_cos();
+    let (sr, cr) = ((c - a) / 2.0).sin_cos();
+    let (x, y, z) = match order {
+        XYX => (c2 * s13, s2 * cd, s2 * sd),
+        YZY => (s2 * sd, c2 * s13, s2 * cd),
+        ZXZ => (s2 * cd, s2 * sd, c2 * s13),
+        XZX => (c2 * s13, s2 * sr, s2 * cr),
+        YXY => (s2 * cr, c2 * s13, s2 * sr),
+        ZYZ => (s2 * sr, s2 * cr, c2 * s13),
+    };
+    q.set(x, y, z, c2 * c13)
 }
