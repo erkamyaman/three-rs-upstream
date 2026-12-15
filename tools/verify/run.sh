@@ -55,7 +55,8 @@ digest=$(node tools/verify/check.mjs "$work")
 # exact production math files, with no image tests, binaries or GPU code.
 math=$work/math-only
 mkdir -p "$math/src/math"
-cp src/math/math_utils.rs src/math/interpolant.rs src/math/interpolants/linear.rs \
+cp src/math/math_utils/scalar.rs "$math/src/math/math_utils.rs"
+cp src/math/interpolant.rs src/math/interpolants/linear.rs \
     src/math/interpolants/bezier.rs "$math/src/math/"
 cat > "$math/Cargo.toml" <<'TOML'
 [package]

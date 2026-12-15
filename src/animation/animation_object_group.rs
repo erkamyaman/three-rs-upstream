@@ -43,45 +43,7 @@ use std::rc::Rc;
 use crate::animation::binding_target::{BindingTarget, TargetResolver};
 use crate::animation::property_binding::ParsedTrackName;
 
-/// `MathUtils.generateUUID()`.
-///
-/// Duplicated from `animation_clip.rs` (it is private there, and that file is
-/// owned by another port); `uuid` is only ever an opaque identity.
-fn generate_uuid() -> String {
-    use std::sync::atomic::{AtomicU64, Ordering};
-
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-
-    // Not `SystemTime::now()`, which panics in a browser (issue #128).
-    let nanos = (crate::utils::time::real_date_now_ms() * 1e6) as u64;
-    let counter = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let mut state = nanos ^ (counter.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
-
-    let mut next = move || {
-        state ^= state >> 12;
-        state ^= state << 25;
-        state ^= state >> 27;
-        state.wrapping_mul(0x2545_F491_4F6C_DD1D)
-    };
-
-    let mut bytes = [0u8; 16];
-    for chunk in bytes.chunks_mut(8) {
-        let v = next().to_le_bytes();
-        chunk.copy_from_slice(&v[..chunk.len()]);
-    }
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-
-    let hex: Vec<String> = bytes.iter().map(|b| format!("{b:02x}")).collect();
-    format!(
-        "{}-{}-{}-{}-{}",
-        hex[0..4].concat(),
-        hex[4..6].concat(),
-        hex[6..8].concat(),
-        hex[8..10].concat(),
-        hex[10..16].concat()
-    )
-}
+use crate::math::math_utils::generate_uuid;
 
 /// A group member: Three's `Object3D` seen only through what
 /// `AnimationObjectGroup` needs of it — an identity and a way to resolve a
