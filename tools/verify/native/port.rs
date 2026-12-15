@@ -166,3 +166,35 @@ pub fn bitonic_trace(size: f64, group: f64) -> Result<String, String> {
     }
     Ok(trace)
 }
+
+pub fn varying_pair(first: f64, second: f64) -> Result<String, String> {
+    use three_rs::nodes::builder::{MaterialFlow, NodeBuilder};
+    use three_rs::nodes::node::Type;
+    use three_rs::nodes::tsl::{
+        attribute, to_varying_with_interpolation, vec4, vec4_join, Interpolation,
+    };
+    let varying = |name, attr, index| {
+        let mode = match word(index) % 5 {
+            0 => Interpolation::Default,
+            1 => Interpolation::PerspectiveCentroid,
+            2 => Interpolation::PerspectiveSample,
+            3 => Interpolation::FlatFirst,
+            _ => Interpolation::FlatEither,
+        };
+        to_varying_with_interpolation(Some(name), attribute(attr, Type::Vec2), mode)
+    };
+    let output = vec4_join(vec![
+        varying("uvA", "uv", first),
+        varying("uvB", "uv1", second),
+    ]);
+    let flow = MaterialFlow::new(output, vec4(0., 0., 0., 1.));
+    let program = NodeBuilder::new().build(&flow);
+    let (_, signature) = program
+        .fragment_wgsl
+        .split_once("fn main(")
+        .ok_or("missing fragment entry")?;
+    let (params, _) = signature
+        .split_once(") ->")
+        .ok_or("missing return declaration")?;
+    Ok(params.split_whitespace().collect())
+}

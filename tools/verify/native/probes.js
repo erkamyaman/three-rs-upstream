@@ -203,3 +203,27 @@ export function bitonicTrace(size, group) {
   } });
   return trace.join(',');
 }
+
+import WGSLNodeBuilder from '../renderers/webgpu/nodes/WGSLNodeBuilder.js';
+import NodeVarying from '../nodes/core/NodeVarying.js';
+
+// A second UV with its own sampling rule catches accidental reuse of
+// the first varying's interpolation or location within the same shader.
+const rules = [[null, null], ['perspective', 'centroid'], ['perspective', 'sample'],
+  ['flat', 'first'], ['flat', 'either']];
+
+/**
+ * @param {number} first
+ * @param {number} second
+ * @returns {string}
+ */
+export function varyingPair(first, second) {
+  const builder = new WGSLNodeBuilder(null, {});
+  builder.varyings = [first, second].map((index, i) => {
+    const rule = rules[(index >>> 0) % rules.length];
+    const varying = new NodeVarying(i ? 'uvB' : 'uvA', 'vec2', ...rule);
+    varying.needsInterpolation = true;
+    return varying;
+  });
+  return builder.getVaryings('fragment').replace(/\s+/g, '');
+}

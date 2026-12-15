@@ -60,6 +60,16 @@ try {
   assert.match(grid.stderr, /missing bitonic count or workgroup size/);
   copyFileSync(path.join(source, 'inputs.jsonl'), inputFile);
 
+  const variants = readFileSync(inputFile, 'utf8').trimEnd().split('\n');
+  const mode = variants.findIndex(line => JSON.parse(line).fn === 'varyingPair');
+  assert.ok(mode >= 0);
+  variants[mode] = variants[mode + 1];
+  writeFileSync(inputFile, variants.join('\n') + '\n');
+  const sampling = check();
+  assert.equal(sampling.status, 1, sampling.stderr);
+  assert.match(sampling.stderr, /missing interpolation mode pair/);
+  copyFileSync(path.join(source, 'inputs.jsonl'), inputFile);
+
   // Even an older receipt without a portable digest must fail a requested pin.
   const mismatch = check({ ...env, THREE_EXPECT_CASES: '0'.repeat(64) });
   assert.equal(mismatch.status, 1);
