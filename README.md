@@ -42,12 +42,16 @@ and prints its position at five points in the loop.
 
 ## Coverage
 
-**Status: 104 of 215 gradeable three.js WebGPU pages graded (16 N.A.).**
+**Status: 112 of 215 gradeable three.js WebGPU pages graded (16 N.A.).**
 
 Three ships 231 WebGPU pages at the pinned revision. The [inventory](docs/parity.md)
 identifies the 16 that need a live session, a benchmark or another test
-outside the image grader. Another 15 ports have ignored reference tests.
-That leaves 96 gradeable pages outside both sets.
+outside the image grader. Another 16 ports have ignored reference tests.
+Among the other 87 pages, six have Rust examples without a screenshot
+test and 81 lack a matching example file. The [page inventory](docs/verification.md#count-the-pages)
+lists all five categories. The
+[GPU blur test](docs/verification.md#check-the-gpu-blur) exercises five
+frames independently of the ignored screenshot.
 
 Linux Vulkan is the reference backend. On Apple M4 Metal, three scenes exceed
 the 100-pixel limit by 16 to 140 pixels. In the [same-device comparison](docs/metal.md),
@@ -250,6 +254,10 @@ a port of d3-hierarchy 3.1.2 that began in this repository.
 | [`webgpu_clipping_stencil`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_clipping_stencil.rs) | [`webgpu_loader_gltf_iridescence`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_loader_gltf_iridescence.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_loader_gltf_iridescence-progress.md) | [`webgpu_materials_transmission`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_materials_transmission.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_materials_transmission-progress.md) | [`webgpu_portal`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_portal.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_portal-progress.md) |
 | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_lines_fat_wireframe.jpg" alt="webgpu_lines_fat_wireframe" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_lines_fat_wireframe) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_textures_2d-array.jpg" alt="webgpu_textures_2d-array" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_textures_2d-array) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_loader_gltf_dispersion.jpg" alt="webgpu_loader_gltf_dispersion" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_loader_gltf_dispersion) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_materials_lightmap.jpg" alt="webgpu_materials_lightmap" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_materials_lightmap) |
 | [`webgpu_lines_fat_wireframe`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_lines_fat_wireframe.rs) | [`webgpu_textures_2d-array`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_textures_2d-array.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_textures_2d-array_compressed-progress.md) | [`webgpu_loader_gltf_dispersion`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_loader_gltf_dispersion.rs) | [`webgpu_materials_lightmap`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_materials_lightmap.rs) |
+| [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_materials_displacementmap.jpg" alt="webgpu_materials_displacementmap" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_materials_displacementmap) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_parallax_uv.jpg" alt="webgpu_parallax_uv" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_parallax_uv) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_morphtargets_face.jpg" alt="webgpu_morphtargets_face" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_morphtargets_face) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_tonemapping.jpg" alt="webgpu_tonemapping" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_tonemapping) |
+| [`webgpu_materials_displacementmap`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_materials_displacementmap.rs) | [`webgpu_parallax_uv`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_parallax_uv.rs) | [`webgpu_morphtargets_face`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_morphtargets_face.rs) | [`webgpu_tonemapping`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_tonemapping.rs) |
+| [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_volume_cloud.jpg" alt="webgpu_volume_cloud" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_volume_cloud) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_materials_envmaps_groundprojected.jpg" alt="webgpu_materials_envmaps_groundprojected" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_materials_envmaps_groundprojected) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_mrt_mask.jpg" alt="webgpu_mrt_mask" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_mrt_mask) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_water.jpg" alt="webgpu_water" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_water) |
+| [`webgpu_volume_cloud`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_volume_cloud.rs) | [`webgpu_materials_envmaps_groundprojected`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_materials_envmaps_groundprojected.rs) | [`webgpu_mrt_mask`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_mrt_mask.rs) | [`webgpu_water`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_water.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_water-progress.md) |
 
 <sub>Our own rendered frames, one per graded example. Each thumbnail opens the example running in your browser on WebGPU ([all of them](https://oneilltomhq.github.io/three-rs/)); the caption links the ported source. See [`docs/gallery.md`](https://github.com/oneilltomhq/three-rs/blob/main/docs/gallery.md).</sub>
 <!-- gallery:end -->
@@ -264,11 +272,11 @@ the same example in headless Chrome on software WebGPU, graded against the
 same screenshots at the same threshold (see
 [Grading in the browser](https://github.com/oneilltomhq/three-rs/blob/main/web/README.md#grading-in-the-browser)).
 
-The last four rows were measured on Apple M4 Metal in a development
+The last twelve rows were measured on Apple M4 Metal in a development
 build. Their frame times are local observations and use a different GPU
 and build profile from the earlier rows. The
 [verification notes](docs/verification.md#four-webgpu-scenes) describe
-the controls for the new material tests.
+the controls for the new material and animation tests.
 
 | Three example | different pixels (of 100000) | steady frame (ms) | draw calls | triangles | browser |
 |---|---|---|---|---|---|
@@ -376,6 +384,14 @@ the controls for the new material tests.
 | webgpu_textures_2d-array | 0 | 4.9 | 2 | 3 | yes |
 | webgpu_loader_gltf_dispersion | 0 | 5.6 | 29 | 53812 | yes |
 | webgpu_materials_lightmap | 0 | 1.8 | 5 | 923 | yes |
+| webgpu_materials_displacementmap | 0 | 2.2 | 2 | 8885 | yes |
+| webgpu_parallax_uv | 4 | 2.5 | 3 | 2049 | yes |
+| webgpu_morphtargets_face | 1 | 1.9 | 5 | 8043 | yes |
+| webgpu_tonemapping | 2 | 5.8 | 7 | 297585 | yes |
+| webgpu_volume_cloud | 0 | 2.9 | 3 | 973 | yes |
+| webgpu_materials_envmaps_groundprojected | 0 | 13.2 | 54 | 364571 | yes |
+| webgpu_mrt_mask | 10 | 8.4 | 9 | 33933 | yes |
+| webgpu_water | 5 | 7.5 | 29 | 48560 | yes |
 
 `webgpu_compute_points` is graded like the rest and its 4 pixels mean less
 than the rest: its frame is black apart from a 2x2 block at the centre, so

@@ -205,10 +205,14 @@ examples! {
 DepthTexture, webgpu_depth_texture, "../../examples/webgpu_depth_texture.rs";
 InstanceMesh, webgpu_instance_mesh, "../../examples/webgpu_instance_mesh.rs";
 MaterialsBasic, webgpu_materials_basic, "../../examples/webgpu_materials_basic.rs";
+Tonemapping, webgpu_tonemapping, "../../examples/webgpu_tonemapping.rs";
+ParallaxUv, webgpu_parallax_uv, "../../examples/webgpu_parallax_uv.rs";
+MaterialsDisplacementmap, webgpu_materials_displacementmap, "../../examples/webgpu_materials_displacementmap.rs";
 MaterialsLightmap, webgpu_materials_lightmap, "../../examples/webgpu_materials_lightmap.rs";
 Rtt, webgpu_rtt, "../../examples/webgpu_rtt.rs";
 LightsPhong, webgpu_lights_phong, "../../examples/webgpu_lights_phong.rs";
 Morphtargets, webgpu_morphtargets, "../../examples/webgpu_morphtargets.rs";
+MorphtargetsFace, webgpu_morphtargets_face, "../../examples/webgpu_morphtargets_face.rs";
 Shadowmap, webgpu_shadowmap, "../../examples/webgpu_shadowmap.rs";
 LightsPhysical, webgpu_lights_physical, "../../examples/webgpu_lights_physical.rs";
 PostprocessingMasking, webgpu_postprocessing_masking, "../../examples/webgpu_postprocessing_masking.rs";
@@ -232,6 +236,7 @@ PostprocessingAnamorphic, webgpu_postprocessing_anamorphic, "../../examples/webg
 PmremScene, webgpu_pmrem_scene, "../../examples/webgpu_pmrem_scene.rs";
 PostprocessingBloom, webgpu_postprocessing_bloom, "../../examples/webgpu_postprocessing_bloom.rs";
 MaterialsEnvmaps, webgpu_materials_envmaps, "../../examples/webgpu_materials_envmaps.rs";
+MaterialsEnvmapsGroundprojected, webgpu_materials_envmaps_groundprojected, "../../examples/webgpu_materials_envmaps_groundprojected.rs";
 MaterialsCubemapMipmaps, webgpu_materials_cubemap_mipmaps, "../../examples/webgpu_materials_cubemap_mipmaps.rs";
 PostprocessingBloomEmissive, webgpu_postprocessing_bloom_emissive, "../../examples/webgpu_postprocessing_bloom_emissive.rs";
 InstanceUniform, webgpu_instance_uniform, "../../examples/webgpu_instance_uniform.rs";
@@ -240,6 +245,7 @@ PmremEquirectangular, webgpu_pmrem_equirectangular, "../../examples/webgpu_pmrem
 PostprocessingCa, webgpu_postprocessing_ca, "../../examples/webgpu_postprocessing_ca.rs";
 LoaderGltf, webgpu_loader_gltf, "../../examples/webgpu_loader_gltf.rs";
 Mrt, webgpu_mrt, "../../examples/webgpu_mrt.rs";
+MrtMask, webgpu_mrt_mask, "../../examples/webgpu_mrt_mask.rs";
 CustomFogBackground, webgpu_custom_fog_background, "../../examples/webgpu_custom_fog_background.rs";
 LoaderGltfSheen, webgpu_loader_gltf_sheen, "../../examples/webgpu_loader_gltf_sheen.rs";
 Deferred, webgpu_deferred, "../../examples/webgpu_deferred.rs";
@@ -258,6 +264,7 @@ Textures2dArrayCompressed, webgpu_textures_2d_array_compressed, "../../examples/
 Textures2dArray, webgpu_textures_2d_array, "../../examples/webgpu_textures_2d-array.rs", "webgpu_textures_2d-array";
 ComputeTexture, webgpu_compute_texture, "../../examples/webgpu_compute_texture.rs";
 VolumePerlin, webgpu_volume_perlin, "../../examples/webgpu_volume_perlin.rs";
+VolumeCloud, webgpu_volume_cloud, "../../examples/webgpu_volume_cloud.rs";
 ShadowmapVsm, webgpu_shadowmap_vsm, "../../examples/webgpu_shadowmap_vsm.rs";
 ShadowmapPointlight, webgpu_shadowmap_pointlight, "../../examples/webgpu_shadowmap_pointlight.rs";
 StructDrawindirect, webgpu_struct_drawindirect, "../../examples/webgpu_struct_drawindirect.rs";

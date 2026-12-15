@@ -5,6 +5,45 @@ JavaScript values on these inputs. It says nothing about the rest of the
 1,317-export inventory, the renderer, or future inputs. For images, use the
 [official grader](grader.md) and the [Metal comparison](metal.md).
 
+## Count the pages
+
+Run `node tools/verify/pages.mjs` with `THREE_JS_DIR` pointing to the
+pinned Git checkout. The JSON lists each upstream WebGPU page once.
+It checks the graded list against the web manifests and browser menu,
+and the graded and ignored pages against the native test names.
+
+| Category | Pages | Meaning |
+| --- | ---: | --- |
+| Graded | 112 | In the default image tests. A particular device can still fail. |
+| Ignored | 16 | An opt-in reference comparison exists. |
+| Excluded | 16 | The page needs a different test, for example XR or a benchmark. |
+| Ungraded | 6 | A matching Rust example exists without a reference test. |
+| Missing | 81 | No Rust example file of that name. Individual APIs may already work. |
+
+### What the six ungraded scenes show
+
+On the same M4 and Chrome as [the Metal comparison](metal.md), the
+following exploratory runs used the pinned JPEG and fresh frames at
+time zero. Each count is out of 100,000 scaled pixels, with the original
+0.1 pixel threshold. A passing pair has fewer than 100 misses.
+
+| Postprocessing example | Rust vs JPEG | Three vs JPEG | Rust vs Three |
+| --- | ---: | ---: | ---: |
+| `ao` | 152 | 29 | 96 |
+| `dof` | 0 | 17,080 | 17,683 |
+| `ssgi` | 21,040 | 21,335 | 416 |
+| `ssr_denoise` | 2,704 | 2,619 | 983 |
+| `sss` | 246 | 18 | 185 |
+| `traa` | 3,664 | 4,222 | 985 |
+
+For `sss`, Three passes the JPEG and Rust misses both comparisons.
+That makes it a useful starting point for renderer work. In `dof`, the
+first JS frame uses a 1 × 1 target and the Rust scene updates its input
+before choosing a size. A second JS frame at the same clock value passed
+both comparisons with zero pixels above tolerance. 13,969 pixels still
+differed at zero tolerance. See the [two-frame diagnostic](dumping.md#compare-the-first-two-frames).
+A settled frame cannot replace the first frame in a grade.
+
 ## Reproduce the comparison
 
 Use the [pinned three.js checkout](../README.md#building), Node 24, Rust 1.97 or
@@ -69,7 +108,19 @@ replay. Rebuild the bridge after the edit and retain the original digest.
   length of eight texture formats. `cargo test --test extras_texture_utils`
   exercises a wider format and type matrix, including rejected values.
 
-The adapter checks each explicit input and the full list of functions.
+The adapter checks each explicit input by line number, function and
+arguments, as well as the full list of functions. A generated call with the
+same values cannot fill in for a missing explicit input. After recording,
+run `node tools/verify/native/negative-controls.mjs target/native-XXXXXXXX`
+with the directory printed by the script. The controls use temporary copies.
+
+When using a Rust Anything build that supports `contract --expect-cases`,
+set `THREE_EXPECT_CASES` to the reviewed 64-character lowercase portable
+digest. For this recording the value was
+`31aeedea7a9df2f6d28f761b62fa9c018fc6cef3155eed8b25dfe4aebf439b0e`.
+An empty or malformed pin fails before recording. Leave the variable
+unset for 6.1.0. In both modes the full digest stays mandatory.
+
 A Rust replay must match every result and keep the original digest. A
 passing run does not measure unexecuted paths or prove rendering parity.
 
@@ -105,6 +156,85 @@ change. The dispersion test disables the wavelength split on 20 prisms
 after timing the normal render. This raised the mismatch count from zero
 to 233 on Metal and failed the same reference as expected. The four tests
 cover the rendered content. They do not exercise the browser inspector.
+
+## Seven more scenes
+
+Run the same seven names on the desktop and in the browser. Set
+`RUST_MIN_STACK=16777216` when generating all viewer assets on macOS.
+
+```sh
+set -- webgpu_materials_displacementmap webgpu_parallax_uv \
+  webgpu_morphtargets_face webgpu_tonemapping webgpu_volume_cloud \
+  webgpu_materials_envmaps_groundprojected webgpu_mrt_mask
+cargo test --locked -p three-rs --test e2e -- --exact "$@" --test-threads=1
+web/build.sh
+node tools/web_gate.mjs "$@"
+```
+
+| Scene | M4 Metal pixels over tolerance | Chrome 159 SwiftShader |
+| --- | ---: | ---: |
+| Displacement | 0 | 0.00% |
+| Parallax UV | 4 | 0.00% |
+| Facial animation | 1 | 0.00% |
+| Tone mapping | 2 | 0.06% |
+| Volume cloud | 0 | 0.00% |
+| Ground projection | 0 | 0.03% |
+| Multiple render target mask | 10 | 0.00% |
+
+A first-frame match can miss a broken slider or a frozen model. The
+tests change both parallax controls, cycle all seven tone maps, toggle
+ground projection and compare a transparent cloud with a hidden mesh.
+Removing displacement raised the mismatch from zero to 1,351. The
+displacement example uses the original orthographic pose. Interactive
+orbit controls still require a perspective camera.
+
+FaceCap tests sample 52 weights at six times in the Rust and JavaScript
+mixers. They also check deformed vertices and restoration after stopping.
+Use `cargo test --locked --test gltf_meshopt` to repeat those comparisons.
+The rendered scene checks that a later pose moves with the camera fixed.
+
+The mask scene writes a linear offscreen color and a separate attachment
+for the glow. Applying the display conversion to both the offscreen pass
+and the final composite caused 9,059 differences on M4. The test also
+removes both material overrides to verify that each glow disappears.
+
+## Check the pool
+
+The existing `webgpu_water` scene now has a native image test and web
+manifest. On the M4, Rust missed 5 pixels and Three missed 6. Their
+direct comparison missed zero at the standard threshold. Chrome on
+SwiftShader reported 0.01%. Three skips the page during its automated
+sweep because of its load time. The [pool notes](webgpu_water-progress.md)
+include the earlier Vulkan run.
+
+```sh
+cargo test --locked -p three-rs --test e2e -- --exact webgpu_water
+node tools/web_gate.mjs webgpu_water
+```
+
+The material attaches its mirror target on frame one. The reflected
+geometry first draws on frame two, when the target has its world transform.
+Frame three must create no new GPU resources. Changing the water tint must
+change the rendered pixels without rebuilding the scene.
+
+## Check the GPU blur
+
+```sh
+cargo test --locked --test e2e pingpong_blurs_the_previous_frame_and_defers_reseeding
+cargo run --locked --example webgpu_compute_texture_pingpong
+node tools/metal-parity.mjs webgpu_depth_texture webgpu_compute_texture_pingpong
+```
+
+The first command reads a 16 × 16 tile from both half-float textures on
+five frames. For each interior texel it recomputes the mean of the center
+and four diagonal neighbors, multiplies by 1.05 and checks the stored
+result. It checks which texture the material displays and crosses a second
+boundary on the reverse pass, when reseeding has to wait one frame.
+
+The last command is an opt-in reference check. Expect exit 1 on the M4
+described in [the Metal results](metal.md). Both implementations missed
+11,169 pixels against the official JPEG. Neither the limits nor the
+reference were changed. The scene stays outside the graded count.
 
 ## A green result that missed a bug
 

@@ -1,0 +1,8 @@
+[
+  "examples/textures/ambientcg/Ice002_1K-JPG_Color.jpg",
+  "examples/textures/ambientcg/Ice002_1K-JPG_Displacement.jpg",
+  "examples/textures/ambientcg/Ice002_1K-JPG_NormalGL.jpg",
+  "examples/textures/ambientcg/Ice002_1K-JPG_Roughness.jpg",
+  "examples/textures/ambientcg/Ice003_1K-JPG_Color.jpg",
+  "examples/textures/equirectangular/752-hdri-skies-com_1k.hdr"
+]

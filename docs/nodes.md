@@ -3206,14 +3206,12 @@ way (`trunc` then `rem_euclid( 256 )`).
 
 ### 31.6 What was left out
 
-* **`webgpu_compute_texture_pingpong`.** Its first frame is a hash noise,
-  `fract( sin( dot( uv, seed ) ) * 43758.5453 )`, whose low bits are GPU `sin`
-  precision, not something the port controls. Its seed is `Math.random()`,
-  redrawn once a second from `performance.now()`. And it blurs between two
-  `HalfFloatType` storage textures, alternating which one `material.map`
-  shows. The frame the grader sees is not a function of the page's source, so
-  there is no rung to grade. The pieces it needs (a read-only storage binding
-  through `.load()`, an `rgba16float` storage format) are in the port.
+* **`webgpu_compute_texture_pingpong`** now runs both compute passes.
+  The original grader freezes the clock and seeds `Math.random()`, but the
+  noise hash still amplifies differences in GPU `sin`. On M4 both ports
+  missed the same 11,169 reference pixels. Their scaled RGB frames agreed
+  exactly. The [readback test](verification.md#check-the-gpu-blur) checks
+  the blur and frame order without assuming a portable noise pattern.
 * **`webgpu_compute_texture_3d`.** It writes a `Storage3DTexture` from a
   kernel, which is here and tested (§31), but it also needs `CanvasTexture`
   for the sky's gradient and MaterialX's `mx_noise_vec3` with the time, which

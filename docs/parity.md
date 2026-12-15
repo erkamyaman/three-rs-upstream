@@ -10,9 +10,9 @@ This table preserves the upstream snapshot and its totals. The historical
 `tests/animation_keyframe_track.rs` and `tests/animation_animation_mixer.rs`
 for the current checks. No new WebGPU page is counted for that change.
 
-The current WebGPU suite adds four scenes to the original 100. The 215
-gradeable pages comprise 104 graded entries, 15 ignored reference tests
-and 96 other pages. An entry in the suite can still fail on a given GPU.
+The current WebGPU suite adds twelve graded scenes to the original 100. The 215
+gradeable pages comprise 112 graded entries, 16 ignored reference tests
+and 87 other pages. An entry in the suite can still fail on a given GPU.
 Run the [verification steps](verification.md#four-webgpu-scenes) to check
 the new entries on your machine.
 
@@ -30,6 +30,10 @@ An implementation of one path does not imply all overloads work.
 | Mesh files | STL and PLY with binary and text decoding. PLY stores double values as Float32. Invalid data and polygons larger than quads are rejected | `loaders_stl`, `loaders_ply` |
 | JSON and Phong | ObjectLoader for a single static mesh. MaterialLoader for Phong with local textures. Phong consumes light and specular maps | `loaders_object`, `webgpu_materials_lightmap` |
 | Physical materials | glTF dispersion and per-channel transmission, including the dispersion uniform | `gltf_loader`, `webgpu_loader_gltf_dispersion` |
+| Animated glTF | Bind unnamed single-primitive mesh tracks and update ordinary mesh weights. Decode normalized animation data as Float32 before interpolation | `gltf_meshopt`, `gltf_loader`, `webgpu_morphtargets_face` |
+| Material inputs | Vertex displacement in visible, override and shadow draws, parallax UV with mapped normals, linear output for offscreen masks | `renderer_material_map`, `nodes_tsl_batch`, `webgpu_mrt_mask` |
+| Environment and volume | Ground projection, tone mapping and cloud volume sampling | `webgpu_materials_envmaps_groundprojected`, `webgpu_tonemapping`, `webgpu_volume_cloud` |
+| Storage texture feedback | Two half-float textures with alternating compute passes and a reset clock | `pingpong_blurs_the_previous_frame_and_defers_reseeding` |
 
 ## Summary
 
@@ -73,11 +77,11 @@ TSL by family:
 | materialx | 49 | 48 | 0 | 1 | 0 |
 | utils | 77 | 47 | 16 | 4 | 10 |
 
-Graded examples: 104 (the rows of the README's graded table, `webgpu_textures_2d-array_compressed` among them; its `rung!` spells the name with an underscore). 15 more are ported but `#[ignore]`d because three.js fails its own reference on this machine; a row whose only check is one of those is Partial.
+Graded examples: 112 (the rows of the README's graded table, `webgpu_textures_2d-array_compressed` among them; its `rung!` spells the name with an underscore). 16 more have opt-in screenshot tests because Three itself fails the reference on the hardware listed below. A row whose only check is one of those is Partial.
 
 ### Pages
 
-three ships 231 `webgpu_*` pages at 5f610f5. The README headline counts graded pages out of the gradeable ones, and the two tables below are what takes a page out of that denominator or keeps it out of the graded count (#293). A page is **N.A.** when no frame of it can be diffed against three's reference on a headless, session-less, media-less grading machine; the pieces of an N.A. page that are portable are judged as rows above, and the page itself is not a port target. A page is **ignored** when it is ported and its e2e test exists but is `#[ignore]`d because three.js itself fails its own reference screenshot on the grading machine (Intel Iris Xe, Mesa 25.3, Vulkan), so a pass or fail of the port says nothing. Of the 17 pages #293 lists, 16 are N.A. and one (`webgpu_sandbox`) turns out to be an ordinary scene and stays gradeable; 15 pages are ignored; 100 of the 215 gradeable pages are graded.
+three ships 231 `webgpu_*` pages at 5f610f5. The README headline counts graded pages out of the gradeable ones, and the two tables below are what takes a page out of that denominator or keeps it out of the graded count (#293). A page is **N.A.** when no frame of it can be diffed against three's reference on a headless, session-less, media-less grading machine; the pieces of an N.A. page that are portable are judged as rows above, and the page itself is not a port target. A page is **ignored** when it is ported and its e2e test exists but is `#[ignore]`d because three.js itself fails its own reference screenshot on a tested GPU. The original 15 results use Intel Iris Xe, Mesa 25.3, Vulkan. The ping-pong result uses Apple M4 Metal. Of the 17 pages #293 lists, 16 are N.A. and one (`webgpu_sandbox`) turns out to be an ordinary scene and stays gradeable; 16 pages are ignored. The suite grades 112 of the 215 gradeable pages.
 
 Three's own `test/e2e/puppeteer.js` still screenshots 13 of the 17 (it excepts only the three TSL editors and `webgpu_compute_audio`), so most have a reference JPEG; the third column says what that JPEG is a picture of and why diffing the port against it would not verify the page.
 
@@ -101,7 +105,7 @@ Three's own `test/e2e/puppeteer.js` still screenshots 13 of the 17 (it excepts o
 | `webgpu_multiple_elements` | N.A. | one page-sized renderer with `setScissor`/`setViewport` per `<div>` from `getBoundingClientRect`; the output is DOM layout | the scrolled list of per-element views | `setScissor`/`setViewport` are exercised by `webgpu_camera` (ignored, below) |
 | `webgpu_compute_audio` | N.A. | needs an `AudioContext` and a decoded sound buffer; the compute shader processes samples and the frame is a waveform of them; three excepts it from its own e2e | not graded by three | compute storage rows; the `webgpu_compute_*` pages grade the compute path |
 
-Ported, `#[ignore]`d. Each row gives three's own score against its reference JPEG on the grading machine, the port's score against the same JPEG, and the port's frame against three's own frame here (`tools/dump-webgpu.mjs`' `actual_full.png`, max channel difference, pixels over 2 of 255). The limit is 0.1%, 100 of 100000 pixels. #293 offers three resolutions: a looser per-page threshold with the reason recorded; a reference re-captured where three passes; or a decision that the page cannot grade here. Each e2e doc comment and `docs/<page>-progress.md` records that loosening the threshold is forbidden by the ladder's rules, so that resolution is proposed for none of them. What the twelve pixel-identical pages need is a reference that is three's own frame on the grading GPU: the dumper already writes that frame, and a `rung!` variant that grades against `target/dump-webgpu/<page>/actual_full.png` at the same 0.1% when it exists, and skips with a reason when it does not, would turn the "ignored" verdict into "graded against three's local frame". That harness change is the proposed resolution below wherever the table says *local frame*; it is a follow-up, not part of this classification.
+Ported, `#[ignore]`d. Each row gives three's own score against its reference JPEG on the grading machine, the port's score against the same JPEG, and the port's frame against three's own frame here (`tools/dump-webgpu.mjs`' `actual_full.png`, max channel difference, pixels over 2 of 255). The limit is 0.1%, 100 of 100000 pixels. #293 offers three resolutions: a looser per-page threshold with the reason recorded; a reference re-captured where three passes; or a decision that the page cannot grade here. Each e2e doc comment and `docs/<page>-progress.md` records that loosening the threshold is forbidden by the ladder's rules, so that resolution is proposed for none of them. What the pixel-identical pages need is a reference that is three's own frame on the grading GPU: the dumper already writes that frame, and a `rung!` variant that grades against `target/dump-webgpu/<page>/actual_full.png` at the same 0.1% when it exists, and skips with a reason when it does not, would turn the "ignored" verdict into "graded against three's local frame". That harness change is the proposed resolution below wherever the table says *local frame*; it is a follow-up, not part of this classification.
 
 | page | three vs its reference | port vs reference | port vs three's local frame | failure mode | proposed resolution |
 |---|---|---|---|---|---|
@@ -120,6 +124,7 @@ Ported, `#[ignore]`d. Each row gives three's own score against its reference JPE
 | `webgpu_textures_anisotropy` | 9234 | 9234 | identical (0) | the reference's minified texels come from another GPU's anisotropic sampler, in both halves | local frame |
 | `webgpu_upscaling_taau` | 540 | 539 | 25 over 2 of 255 (max 12) | the model's thin wires, poles and rails, drawn at half resolution, rasterise differently on the reference GPU; the diff sits along their edges | local frame (25 pixels is under the limit) |
 | `webgpu_lights_custom` | 416 | 416 | identical (0) | 500000 one-pixel MSAA points; three's frame matches the reference under SwiftShader, so the reference is SwiftShader's coverage | local frame |
+| `webgpu_compute_texture_pingpong` | 11169 | 11169 | identical (0) | Apple M4 Metal. The noise hash amplifies GPU differences in `sin` | [same-device comparison and GPU readback](verification.md#check-the-gpu-blur) |
 
 ## math
 
