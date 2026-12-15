@@ -251,9 +251,7 @@ impl PropertyMixer {
         let start_index = self.add_index * self.value_size;
         let end_index = start_index + self.value_size;
 
-        for i in start_index..end_index {
-            self.buffer[i] = 0.0;
-        }
+        self.buffer[start_index..end_index].fill(0.0);
     }
 
     /// `_setAdditiveIdentityQuaternion`.

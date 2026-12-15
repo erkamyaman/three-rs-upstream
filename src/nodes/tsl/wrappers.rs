@@ -135,35 +135,68 @@ macro_rules! vector_ctor {
 
 vector_ctor!(
     /// `uvec2( x, y )` — `TSLCore.js`' `ConvertType( 'uvec2' )`.
-    uvec2, Type::UVec2, x, y
+    uvec2,
+    Type::UVec2,
+    x,
+    y
 );
 vector_ctor!(
     /// `uvec3( x, y, z )` — `TSLCore.js`' `ConvertType( 'uvec3' )`.
-    uvec3, Type::UVec3, x, y, z
+    uvec3,
+    Type::UVec3,
+    x,
+    y,
+    z
 );
 vector_ctor!(
     /// `uvec4( x, y, z, w )` — `TSLCore.js`' `ConvertType( 'uvec4' )`.
-    uvec4, Type::UVec4, x, y, z, w
+    uvec4,
+    Type::UVec4,
+    x,
+    y,
+    z,
+    w
 );
 vector_ctor!(
     /// `ivec3( x, y, z )` — `TSLCore.js`' `ConvertType( 'ivec3' )`.
-    ivec3, Type::IVec3, x, y, z
+    ivec3,
+    Type::IVec3,
+    x,
+    y,
+    z
 );
 vector_ctor!(
     /// `ivec4( x, y, z, w )` — `TSLCore.js`' `ConvertType( 'ivec4' )`.
-    ivec4, Type::IVec4, x, y, z, w
+    ivec4,
+    Type::IVec4,
+    x,
+    y,
+    z,
+    w
 );
 vector_ctor!(
     /// `bvec2( x, y )` — `TSLCore.js`' `ConvertType( 'bvec2' )`.
-    bvec2, Type::BVec2, x, y
+    bvec2,
+    Type::BVec2,
+    x,
+    y
 );
 vector_ctor!(
     /// `bvec3( x, y, z )` — `TSLCore.js`' `ConvertType( 'bvec3' )`.
-    bvec3, Type::BVec3, x, y, z
+    bvec3,
+    Type::BVec3,
+    x,
+    y,
+    z
 );
 vector_ctor!(
     /// `bvec4( x, y, z, w )` — `TSLCore.js`' `ConvertType( 'bvec4' )`.
-    bvec4, Type::BVec4, x, y, z, w
+    bvec4,
+    Type::BVec4,
+    x,
+    y,
+    z,
+    w
 );
 
 /// `mat2( matrix2 )` / `mat2( a, b, c, d )` with numbers — `TSLCore.js`'
@@ -248,76 +281,94 @@ macro_rules! unary_math {
 unary_math!(
     /// `atan( x )` — `MathNode.ATAN` with one argument. The two-argument form
     /// is [`NodeRef::atan2`].
-    atan, "atan"
+    atan,
+    "atan"
 );
 unary_math!(
     /// `acos( x )` — `MathNode.ACOS`.
-    acos, "acos"
+    acos,
+    "acos"
 );
 unary_math!(
     /// `asin( x )` — `MathNode.ASIN`.
-    asin, "asin"
+    asin,
+    "asin"
 );
 unary_math!(
     /// `tan( x )` — `MathNode.TAN`.
-    tan, "tan"
+    tan,
+    "tan"
 );
 unary_math!(
     /// `sinh( x )` — `MathNode.SINH`.
-    sinh, "sinh"
+    sinh,
+    "sinh"
 );
 unary_math!(
     /// `cosh( x )` — `MathNode.COSH`.
-    cosh, "cosh"
+    cosh,
+    "cosh"
 );
 unary_math!(
     /// `tanh( x )` — `MathNode.TANH`.
-    tanh, "tanh"
+    tanh,
+    "tanh"
 );
 unary_math!(
     /// `asinh( x )` — `MathNode.ASINH`.
-    asinh, "asinh"
+    asinh,
+    "asinh"
 );
 unary_math!(
     /// `acosh( x )` — `MathNode.ACOSH`.
-    acosh, "acosh"
+    acosh,
+    "acosh"
 );
 unary_math!(
     /// `atanh( x )` — `MathNode.ATANH`.
-    atanh, "atanh"
+    atanh,
+    "atanh"
 );
 unary_math!(
     /// `round( x )` — `MathNode.ROUND`.
-    round, "round"
+    round,
+    "round"
 );
 unary_math!(
     /// `trunc( x )` — `MathNode.TRUNC`.
-    trunc, "trunc"
+    trunc,
+    "trunc"
 );
 unary_math!(
     /// `degrees( x )` — `MathNode.DEGREES`.
-    degrees, "degrees"
+    degrees,
+    "degrees"
 );
 unary_math!(
     /// `radians( x )` — `MathNode.RADIANS`.
-    radians, "radians"
+    radians,
+    "radians"
 );
 unary_math!(
     /// `transpose( m )` — `MathNode.TRANSPOSE`.
-    transpose, "transpose"
+    transpose,
+    "transpose"
 );
 unary_math!(
     /// `countOneBits( x )` — `BitcountNode.COUNT_ONE_BITS`, WGSL's builtin
     /// of the same name, typed as its operand.
-    count_one_bits, "countOneBits"
+    count_one_bits,
+    "countOneBits"
 );
 unary_math!(
     /// `countTrailingZeros( x )` — `BitcountNode.COUNT_TRAILING_ZEROS`.
-    count_trailing_zeros, "countTrailingZeros"
+    count_trailing_zeros,
+    "countTrailingZeros"
 );
 unary_math!(
     /// `countLeadingZeros( x )` — `BitcountNode.COUNT_LEADING_ZEROS`.
-    count_leading_zeros, "countLeadingZeros"
+    count_leading_zeros,
+    "countLeadingZeros"
 );
 
 /// `determinant( m )` — `MathNode.DETERMINANT`, a `float` out of a matrix.

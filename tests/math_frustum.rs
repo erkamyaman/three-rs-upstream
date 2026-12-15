@@ -54,8 +54,8 @@ fn instancing() {
     assert_eq!(a.planes.len(), 6);
 
     let p_default = Plane::default();
-    for i in 0..6 {
-        assert!(a.planes[i].equals(&p_default), "Passed!");
+    for plane in &a.planes {
+        assert!(plane.equals(&p_default), "Passed!");
     }
 
     let p0 = Plane::new(unit3(), -1.0);

@@ -3019,12 +3019,22 @@ accessor!(
     /// `viewport` — `ScreenNode.VIEWPORT`, `( x, y, width, height )` in
     /// physical pixels. `.zw` is the pair a screen-space line width divides by.
     viewport,
-    uniform(UniformSource::Viewport, Type::Vec4, UniformGroup::Render, None)
+    uniform(
+        UniformSource::Viewport,
+        Type::Vec4,
+        UniformGroup::Render,
+        None
+    )
 );
 accessor!(
     /// `screenDPR` — `renderer.getPixelRatio()`.
     screen_dpr,
-    uniform(UniformSource::ScreenDpr, Type::F32, UniformGroup::Render, None)
+    uniform(
+        UniformSource::ScreenDpr,
+        Type::F32,
+        UniformGroup::Render,
+        None
+    )
 );
 accessor!(
     /// `screenSize` — `ScreenNode.SIZE`, the bound target's dimensions in
@@ -3937,23 +3947,38 @@ macro_rules! prop {
 
 prop!(
     /// `output` — the fragment output color property, `Output`.
-    output_property, "Output", Type::Vec4);
+    output_property,
+    "Output",
+    Type::Vec4
+);
 prop!(pub(crate) total_diffuse, "totalDiffuse", Type::Vec3);
 prop!(pub(crate) total_specular, "totalSpecular", Type::Vec3);
 prop!(pub(crate) outgoing_light, "outgoingLight", Type::Vec3);
 prop!(
     /// `shininess` — `MeshPhongNodeMaterial`'s specular exponent property.
-    shininess, "Shininess", Type::F32);
+    shininess,
+    "Shininess",
+    Type::F32
+);
 prop!(
     /// `specularColor`.
-    specular_color, "SpecularColor", Type::Vec3);
+    specular_color,
+    "SpecularColor",
+    Type::Vec3
+);
 prop!(
     /// `emissive` — the `EmissiveColor` property.
-    emissive_color, "EmissiveColor", Type::Vec3);
+    emissive_color,
+    "EmissiveColor",
+    Type::Vec3
+);
 prop!(
     /// `pointWidth` — `PropertyNode.js`' `float` property `pointWidth`, a
     /// `var<private>` a graph assigns and reads; nothing in three writes it.
-    point_width, "pointWidth", Type::F32);
+    point_width,
+    "pointWidth",
+    Type::F32
+);
 /// `PropertyNode`'s `ambientOcclusion` — the **property** three names
 /// `AmbientOcclusion`, which `NodeMaterial.setupAmbientOcclusion()` writes from
 /// `materialAO` and the lighting model's own `ambientOcclusion` *var* then
@@ -3993,41 +4018,71 @@ lighting_var!(pub(crate) indirect_diffuse, "indirectDiffuse", vec3(0.0, 0.0, 0.0
 lighting_var!(pub(crate) indirect_specular, "indirectSpecular", vec3(0.0, 0.0, 0.0));
 lighting_var!(
     /// `LightingContextNode.getContext()`'s `irradiance` accumulator.
-    irradiance, "irradiance", vec3(0.0, 0.0, 0.0));
+    irradiance,
+    "irradiance",
+    vec3(0.0, 0.0, 0.0)
+);
 lighting_var!(
     /// `LightingContextNode.getContext()`'s `ambientOcclusion` accumulator.
-    ambient_occlusion, "ambientOcclusion", float(1.0));
+    ambient_occlusion,
+    "ambientOcclusion",
+    float(1.0)
+);
 // `radiance` / `iblIrradiance` are `vec3().toVar()` on the lighting context
 // too; nothing adds to them without an environment node.
 lighting_var!(
     /// `LightingContextNode.getContext()`'s `radiance` accumulator.
-    radiance, "radiance", vec3(0.0, 0.0, 0.0));
+    radiance,
+    "radiance",
+    vec3(0.0, 0.0, 0.0)
+);
 lighting_var!(
     /// `LightingContextNode.getContext()`'s `iblIrradiance` accumulator.
-    ibl_irradiance, "iblIrradiance", vec3(0.0, 0.0, 0.0));
+    ibl_irradiance,
+    "iblIrradiance",
+    vec3(0.0, 0.0, 0.0)
+);
 
 // `PhysicalLightingModel`'s properties.
 prop!(
     /// `metalness` — the `Metalness` property.
-    metalness, "Metalness", Type::F32);
+    metalness,
+    "Metalness",
+    Type::F32
+);
 prop!(pub(crate) single_scattering, "singleScattering", Type::Vec3);
 prop!(pub(crate) multi_scattering, "multiScattering", Type::Vec3);
 prop!(
     /// `roughness` — the `Roughness` property.
-    roughness, "Roughness", Type::F32);
+    roughness,
+    "Roughness",
+    Type::F32
+);
 prop!(
     /// `specularColorBlended`.
-    specular_color_blended, "SpecularColorBlended", Type::Vec3);
+    specular_color_blended,
+    "SpecularColorBlended",
+    Type::Vec3
+);
 prop!(
     /// `specularF90`.
-    specular_f90, "SpecularF90", Type::F32);
+    specular_f90,
+    "SpecularF90",
+    Type::F32
+);
 // `MeshPhysicalNodeMaterial.setupSpecular()`'s `ior` property.
 prop!(
     /// `ior` — the `IOR` property.
-    ior, "IOR", Type::F32);
+    ior,
+    "IOR",
+    Type::F32
+);
 prop!(
     /// `diffuseContribution`.
-    diffuse_contribution, "DiffuseContribution", Type::Vec3);
+    diffuse_contribution,
+    "DiffuseContribution",
+    Type::Vec3
+);
 // `MeshPhysicalNodeMaterial.setupVariants()`' sheen properties, and the two
 // accumulators `PhysicalLightingModel.start()` declares for them. The
 // accumulators are `vec3().toVar( 'sheenSpecularDirect' )` in three; they are
@@ -4035,27 +4090,45 @@ prop!(
 // WGSL.
 prop!(
     /// `sheen` — the `Sheen` property.
-    sheen, "Sheen", Type::Vec3);
+    sheen,
+    "Sheen",
+    Type::Vec3
+);
 prop!(
     /// `sheenRoughness`.
-    sheen_roughness, "SheenRoughness", Type::F32);
+    sheen_roughness,
+    "SheenRoughness",
+    Type::F32
+);
 prop!(pub(crate) sheen_specular_direct, "sheenSpecularDirect", Type::Vec3);
 prop!(pub(crate) sheen_specular_indirect, "sheenSpecularIndirect", Type::Vec3);
 // `MeshPhysicalNodeMaterial.setupVariants()`' diffuse-roughness property.
 prop!(
     /// `diffuseRoughness`.
-    diffuse_roughness, "DiffuseRoughness", Type::F32);
+    diffuse_roughness,
+    "DiffuseRoughness",
+    Type::F32
+);
 // `MeshPhysicalNodeMaterial.setupVariants()`' iridescence properties.
 prop!(
     /// `iridescence` — the `Iridescence` property.
-    iridescence, "Iridescence", Type::F32);
+    iridescence,
+    "Iridescence",
+    Type::F32
+);
 prop!(
     /// `iridescenceIOR` — the `IridescenceIOR` property.
-    iridescence_ior, "IridescenceIOR", Type::F32);
+    iridescence_ior,
+    "IridescenceIOR",
+    Type::F32
+);
 prop!(
     /// `iridescenceThickness` — the `IridescenceThickness` property, in
     /// nanometres.
-    iridescence_thickness, "IridescenceThickness", Type::F32);
+    iridescence_thickness,
+    "IridescenceThickness",
+    Type::F32
+);
 prop!(
     pub(crate) single_scattering_dielectric,
     "singleScatteringDielectric",
@@ -4081,27 +4154,48 @@ prop!(
 // properties.
 prop!(
     /// `anisotropy` — the `Anisotropy` property.
-    anisotropy, "Anisotropy", Type::F32);
+    anisotropy,
+    "Anisotropy",
+    Type::F32
+);
 prop!(
     /// `alphaT`.
-    alpha_t, "AlphaT", Type::F32);
+    alpha_t,
+    "AlphaT",
+    Type::F32
+);
 prop!(
     /// `anisotropyT`.
-    anisotropy_t, "AnisotropyT", Type::Vec3);
+    anisotropy_t,
+    "AnisotropyT",
+    Type::Vec3
+);
 prop!(
     /// `anisotropyB`.
-    anisotropy_b, "AnisotropyB", Type::Vec3);
+    anisotropy_b,
+    "AnisotropyB",
+    Type::Vec3
+);
 prop!(
     /// `clearcoat` — the `Clearcoat` property.
-    clearcoat, "Clearcoat", Type::F32);
+    clearcoat,
+    "Clearcoat",
+    Type::F32
+);
 prop!(
     /// `clearcoatRoughness`.
-    clearcoat_roughness, "ClearcoatRoughness", Type::F32);
+    clearcoat_roughness,
+    "ClearcoatRoughness",
+    Type::F32
+);
 
 // ... and its transmission ones.
 prop!(
     /// `transmission` — the `Transmission` property.
-    transmission, "Transmission", Type::F32);
+    transmission,
+    "Transmission",
+    Type::F32
+);
 prop!(
     /// `dispersion` — the `Dispersion` property.
     dispersion,
@@ -4110,13 +4204,22 @@ prop!(
 );
 prop!(
     /// `thickness` — the `Thickness` property.
-    thickness, "Thickness", Type::F32);
+    thickness,
+    "Thickness",
+    Type::F32
+);
 prop!(
     /// `attenuationDistance`.
-    attenuation_distance, "AttenuationDistance", Type::F32);
+    attenuation_distance,
+    "AttenuationDistance",
+    Type::F32
+);
 prop!(
     /// `attenuationColor`.
-    attenuation_color, "AttenuationColor", Type::Vec3);
+    attenuation_color,
+    "AttenuationColor",
+    Type::Vec3
+);
 
 // `PhysicalLightingModel.start()`'s clearcoat accumulators — vars, like the
 // lighting context's, so their zeros land at the first read.

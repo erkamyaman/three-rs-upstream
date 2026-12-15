@@ -368,9 +368,7 @@ impl BatchedText {
         if count == 0 {
             return;
         }
-        for g in start..start + count {
-            self.opacities[g] = opacity as f32;
-        }
+        self.opacities[start..start + count].fill(opacity as f32);
         self.build_material();
     }
 

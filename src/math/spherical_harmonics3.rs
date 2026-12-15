@@ -33,9 +33,7 @@ impl SphericalHarmonics3 {
 
     /// `SphericalHarmonics3.zero()`.
     pub fn zero(&mut self) -> &mut Self {
-        for i in 0..9 {
-            self.coefficients[i].set(0.0, 0.0, 0.0);
-        }
+        self.coefficients.fill(Vector3::ZERO);
 
         self
     }
@@ -119,8 +117,8 @@ impl SphericalHarmonics3 {
 
     /// `SphericalHarmonics3.scale()`.
     pub fn scale(&mut self, s: f64) -> &mut Self {
-        for i in 0..9 {
-            self.coefficients[i].multiply_scalar(s);
+        for coefficient in &mut self.coefficients {
+            coefficient.multiply_scalar(s);
         }
 
         self
