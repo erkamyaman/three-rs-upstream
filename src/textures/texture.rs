@@ -729,19 +729,23 @@ impl Texture {
         inner.height = height;
     }
 
-    /// The byte length one full mip-0 image of this texture takes: `width *
-    /// height * the format's texel size`, which is what [`set_data`] asserts
-    /// and what the renderer uploads.
-    ///
-    /// [`set_data`]: Self::set_data
+    /// The byte length of mip 0 across all layers, as consumed by
+    /// [`set_data`](Self::set_data). Like the renderer's `upload_mipmaps`,
+    /// a partial block at the edge takes a whole block of storage.
     pub fn data_len(&self) -> usize {
         let inner = self.0.borrow();
-        let bytes_per_texel = inner
+        let (block_width, block_height) = inner.format.block_dimensions();
+        let block_bytes = inner
             .format
             .block_copy_size(None)
-            .expect("three-rs: the texture format has no single block size")
-            as usize;
-        inner.width as usize * inner.height as usize * bytes_per_texel
+            .expect("three-rs: the texture format has no single block size");
+        let blocks_x = inner.width.div_ceil(block_width) as usize;
+        let blocks_y = inner.height.div_ceil(block_height) as usize;
+        blocks_x
+            .checked_mul(blocks_y)
+            .and_then(|n| n.checked_mul(block_bytes as usize))
+            .and_then(|n| n.checked_mul(inner.depth.max(1) as usize))
+            .expect("three-rs: mip level size exceeds address space")
     }
 
     /// `texture.image.data.set( data ); texture.needsUpdate = true` — new
@@ -753,7 +757,9 @@ impl Texture {
     /// texture. The renderer writes the bytes into the GPU texture it already
     /// has (and regenerates the mip chain if `generate_mipmaps`) instead of
     /// destroying and re-creating it, so the texture, its view and the bind
-    /// groups built from it survive.
+    /// groups built from it survive. For an explicit mip chain, only level
+    /// zero is replaced. Supply a full chain with [`Self::set_mipmaps`] if
+    /// the smaller levels also changed.
     ///
     /// Unlike `Material::set_needs_update`, no separate call is needed: setting
     /// the data *is* the change, so this bumps the version itself. Panics if
@@ -778,7 +784,12 @@ impl Texture {
              wgpu::Texture directly"
         );
         let mut inner = self.0.borrow_mut();
-        inner.data = Some(data);
+        // Explicit mip levels take precedence over the image on upload.
+        if let Some(level) = inner.mipmaps.first_mut() {
+            level.data = data;
+        } else {
+            inner.data = Some(data);
+        }
         inner.version += 1;
     }
 

@@ -1,6 +1,7 @@
 //! Port of `three.js/examples/jsm/lines/` — fat lines.
 //!
-//! * `LineSegmentsGeometry.js` and `LineGeometry.js` verbatim.
+//! * `LineSegmentsGeometry.js`, `LineGeometry.js` and `WireframeGeometry2.js`.
+//! * `webgpu/Wireframe.js`, a mesh over the same instanced segments.
 //! * `webgpu/LineSegments2.js` and `webgpu/Line2.js`, the WebGPU variants that
 //!   pair with [`Line2NodeMaterial`](crate::materials::Line2NodeMaterial).
 //!   The object half and `raycast()`, both its world-units and its
@@ -22,7 +23,7 @@ use crate::core::{
 };
 use crate::materials::MeshBasicNodeMaterial;
 use crate::math::{Box3, Line3, Matrix4, Ray, Sphere, Vector2, Vector3, Vector4};
-use crate::objects::{Mesh, Payload};
+use crate::objects::{Line, Mesh, Payload};
 
 /// `new LineSegmentsGeometry()` — an `InstancedBufferGeometry` carrying the
 /// shared `position` / `uv` quad and, once set, the interleaved instanced
@@ -118,6 +119,42 @@ impl LineSegmentsGeometry {
         self
     }
 
+    /// `fromWireframeGeometry( geometry )`. Copies the independent segment
+    /// pairs produced by [`wireframe_geometry`](crate::geometries::wireframe_geometry).
+    pub fn from_wireframe_geometry(&mut self, geometry: &BufferGeometry) -> &mut Self {
+        self.set_positions(positions(geometry))
+    }
+
+    /// `fromEdgesGeometry( geometry )` for the pairs from
+    /// [`edges_geometry`](crate::geometries::edges_geometry).
+    pub fn from_edges_geometry(&mut self, geometry: &BufferGeometry) -> &mut Self {
+        self.set_positions(positions(geometry))
+    }
+
+    /// `fromMesh( mesh )`. Extract all distinct triangle edges in local space.
+    pub fn from_mesh(&mut self, mesh: &Mesh) -> &mut Self {
+        self.set_positions(crate::geometries::wireframe_positions(&mesh.geometry))
+    }
+
+    /// `fromLineSegments( lineSegments )`. Three assumes non-indexed pairs.
+    pub fn from_line_segments(&mut self, line: &Line) -> &mut Self {
+        self.set_positions(positions(&line.geometry))
+    }
+
+    /// `applyMatrix4( matrix )`. Transform both endpoints in the shared
+    /// instance buffer, leaving the eight vertices of the base quad alone.
+    pub fn apply_matrix4(&mut self, matrix: &Matrix4) -> &mut Self {
+        if let Some(start) = self.geometry.get_attribute_mut("instanceStart") {
+            start.apply_matrix4(matrix);
+            start.set_needs_update();
+        }
+        if let Some(end) = self.geometry.get_attribute_mut("instanceEnd") {
+            end.apply_matrix4(matrix);
+        }
+        self.geometry.bounding_sphere = self.compute_bounding_sphere();
+        self
+    }
+
     /// `geometry.instanceCount` — one instance per segment.
     pub fn instance_count(&self) -> usize {
         self.geometry.instance_count.unwrap_or(0)
@@ -140,7 +177,12 @@ impl LineSegmentsGeometry {
     /// the farthest endpoint from it.
     pub fn compute_bounding_sphere(&self) -> Option<BoundingSphere> {
         let positions = segment_positions(&self.geometry)?;
-        let center = self.compute_bounding_box()?.center();
+        // Box3.getCenter() returns zero on an empty box.
+        let center = if positions.is_empty() {
+            Vector3::ZERO
+        } else {
+            self.compute_bounding_box()?.center()
+        };
         let mut max_radius_sq: f64 = 0.0;
         for point in positions.as_chunks::<3>().0 {
             let v = Vector3::new(point[0] as f64, point[1] as f64, point[2] as f64);
@@ -157,6 +199,13 @@ impl LineSegmentsGeometry {
     pub fn geometry(&self) -> &BufferGeometry {
         &self.geometry
     }
+}
+
+// Flatten a source line's positions, including interleaved views.
+fn positions(source: &BufferGeometry) -> Vec<f32> {
+    source
+        .position()
+        .map_or_else(Vec::new, BufferAttribute::to_f32_items)
 }
 
 /// The `instanceStart` / `instanceEnd` interleaved array — `xyz xyz` per
@@ -204,6 +253,39 @@ impl LineGeometry {
         self
     }
 
+    /// `setFromPoints( points )` for a sequence of 3D points.
+    pub fn set_from_points(&mut self, points: &[Vector3]) -> &mut Self {
+        self.0.set_positions(
+            points
+                .windows(2)
+                .flatten()
+                .flat_map(|p| {
+                    // Three's `p.z || 0` folds negative zero and NaN into +0.
+                    let z = if p.z == 0.0 || p.z.is_nan() { 0.0 } else { p.z };
+                    [p.x as f32, p.y as f32, z as f32]
+                })
+                .collect::<Vec<_>>(),
+        );
+        self
+    }
+
+    /// `setFromPoints( points )` for a sequence of 2D points.
+    pub fn set_from_points_2d(&mut self, points: &[Vector2]) -> &mut Self {
+        self.0.set_positions(
+            points
+                .windows(2)
+                .flatten()
+                .flat_map(|p| [p.x as f32, p.y as f32, 0.0])
+                .collect::<Vec<_>>(),
+        );
+        self
+    }
+
+    /// `fromLine( line )`. Three assumes a non-indexed polyline.
+    pub fn from_line(&mut self, line: &Line) -> &mut Self {
+        self.set_positions(&positions(&line.geometry))
+    }
+
     /// The underlying, already-duplicated [`LineSegmentsGeometry`].
     pub fn as_segments(&self) -> &LineSegmentsGeometry {
         &self.0
@@ -221,6 +303,38 @@ fn pairs(array: &[f32]) -> Vec<f32> {
     out
 }
 
+/// `new WireframeGeometry2( geometry )`. A wireframe with the instance
+/// attributes needed to draw wide lines.
+pub struct WireframeGeometry2;
+
+impl WireframeGeometry2 {
+    /// Extract each distinct edge of the input triangles once.
+    #[allow(clippy::new_ret_no_self)] // Three's subclass adds no storage.
+    pub fn new(geometry: &BufferGeometry) -> LineSegmentsGeometry {
+        let mut segments = LineSegmentsGeometry::new();
+        segments.set_positions(crate::geometries::wireframe_positions(geometry));
+        segments
+    }
+}
+
+/// `new Wireframe( geometry, material )` from `lines/webgpu/Wireframe.js`.
+pub struct Wireframe;
+
+impl Wireframe {
+    /// Three's wireframe inherits mesh raycasting, unlike `LineSegments2`.
+    #[allow(clippy::new_ret_no_self)] // The scene-graph constructor returns an ObjectRef.
+    pub fn new(geometry: &LineSegmentsGeometry, material: MeshBasicNodeMaterial) -> ObjectRef {
+        let mesh = Mesh::new(Rc::new(geometry.geometry.clone()), material);
+        mesh.borrow_mut().object_type = "Wireframe";
+        mesh
+    }
+
+    /// `computeLineDistances()` on a wireframe mesh.
+    pub fn compute_line_distances(object: &ObjectRef) -> &ObjectRef {
+        LineSegments2::compute_line_distances(object)
+    }
+}
+
 /// `new LineSegments2( geometry, material )` — `extends Mesh`.
 pub struct LineSegments2;
 
@@ -234,6 +348,43 @@ impl LineSegments2 {
     #[allow(clippy::new_ret_no_self)] // mirrors three.js' constructor: it returns a scene-graph `ObjectRef`.
     pub fn new(geometry: &LineSegmentsGeometry, material: MeshBasicNodeMaterial) -> ObjectRef {
         Self::from_parts("LineSegments2", geometry, material)
+    }
+
+    /// `computeLineDistances()` on a wide line. Each distance starts
+    /// from the previous segment's rounded Float32 end, even across gaps.
+    pub fn compute_line_distances(object: &ObjectRef) -> &ObjectRef {
+        let mut node = object.borrow_mut();
+        let Some(mesh) = node.payload.mesh_mut() else {
+            return object;
+        };
+        let Some(start) = mesh.geometry.get_attribute("instanceStart") else {
+            return object;
+        };
+        let Some(end) = mesh.geometry.get_attribute("instanceEnd") else {
+            return object;
+        };
+        if start.item_size < 3 || end.item_size < 3 || start.count() != end.count() {
+            return object;
+        }
+        let mut distances = Vec::with_capacity(2 * start.count());
+        let mut distance = 0.0_f32;
+        for i in 0..start.count() {
+            let length = start.get_vector3(i).distance_to(&end.get_vector3(i));
+            distances.push(distance);
+            distance = (distance as f64 + length) as f32;
+            distances.push(distance);
+        }
+        let buffer = Rc::new(InterleavedBuffer::new_instanced(distances, 2, 1));
+        let geometry = Rc::make_mut(&mut mesh.geometry);
+        geometry.set_attribute(
+            "instanceDistanceStart",
+            BufferAttribute::interleaved(buffer.clone(), 1, 0, false),
+        );
+        geometry.set_attribute(
+            "instanceDistanceEnd",
+            BufferAttribute::interleaved(buffer, 1, 1, false),
+        );
+        object
     }
 
     fn from_parts(
@@ -266,6 +417,11 @@ impl Line2 {
     #[allow(clippy::new_ret_no_self)] // mirrors three.js' constructor: it returns a scene-graph `ObjectRef`.
     pub fn new(geometry: &LineGeometry, material: MeshBasicNodeMaterial) -> ObjectRef {
         LineSegments2::from_parts("Line2", geometry.as_segments(), material)
+    }
+
+    /// `Line2.computeLineDistances()`, inherited from `LineSegments2`.
+    pub fn compute_line_distances(object: &ObjectRef) -> &ObjectRef {
+        LineSegments2::compute_line_distances(object)
     }
 }
 
