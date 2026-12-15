@@ -1945,7 +1945,9 @@ dependencies = [
 name = "three-rs-web"
 version = "0.1.0"
 dependencies = [
+ "bytemuck",
  "console_error_panic_hook",
+ "flate2",
  "js-sys",
  "serde_json",
  "three-rs",

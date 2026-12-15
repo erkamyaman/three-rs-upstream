@@ -494,6 +494,9 @@ mod webgpu_compute_points;
 #[path = "../../examples/webgpu_compute_rasterizer.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_rasterizer;
+#[path = "../../examples/webgpu_compute_rasterizer_ibl.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_rasterizer_ibl;
 #[path = "../../examples/webgpu_compute_reduce.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_reduce;
@@ -521,6 +524,9 @@ mod webgpu_custom_fog;
 #[path = "../../examples/webgpu_custom_fog_scattering.rs"]
 #[allow(dead_code)]
 mod webgpu_custom_fog_scattering;
+#[path = "../../examples/webgpu_gaussian_splat.rs"]
+#[allow(dead_code)]
+mod webgpu_gaussian_splat;
 #[path = "../../examples/webgpu_generator_building.rs"]
 #[allow(dead_code)]
 mod webgpu_generator_building;
@@ -617,6 +623,9 @@ mod webgpu_particles_soft;
 #[path = "../../examples/webgpu_postprocessing_fog.rs"]
 #[allow(dead_code)]
 mod webgpu_postprocessing_fog;
+#[path = "../../examples/webgpu_postprocessing_ssgi_ballpool.rs"]
+#[allow(dead_code)]
+mod webgpu_postprocessing_ssgi_ballpool;
 #[path = "../../examples/webgpu_reflection.rs"]
 #[allow(dead_code)]
 mod webgpu_reflection;
@@ -635,6 +644,9 @@ mod webgpu_reversed_depth_buffer;
 #[path = "../../examples/webgpu_sandbox.rs"]
 #[allow(dead_code)]
 mod webgpu_sandbox;
+#[path = "../../examples/webgpu_sculpt.rs"]
+#[allow(dead_code)]
+mod webgpu_sculpt;
 #[path = "../../examples/webgpu_shadertoy.rs"]
 #[allow(dead_code)]
 mod webgpu_shadertoy;
@@ -653,6 +665,9 @@ mod webgpu_shadowmap_csm;
 #[path = "../../examples/webgpu_shadowmap_pointlight.rs"]
 #[allow(dead_code)]
 mod webgpu_shadowmap_pointlight;
+#[path = "../../examples/webgpu_shadowmap_progressive.rs"]
+#[allow(dead_code)]
+mod webgpu_shadowmap_progressive;
 #[path = "../../examples/webgpu_shadowmap_vsm.rs"]
 #[allow(dead_code)]
 mod webgpu_shadowmap_vsm;
@@ -8001,6 +8016,134 @@ fn webgpu_materials_retroreflection() {
     steady_frame(name, &mut app, animate, |app| app.renderer.device());
 }
 
+#[test]
+fn webgpu_gaussian_splat() {
+    use webgpu_gaussian_splat::{animate, init};
+    let name = "webgpu_gaussian_splat";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+#[ignore = "M4 JPEG differences: Rust 46251, Three 46251. See docs/parity.md for the direct comparison."]
+fn webgpu_shadowmap_progressive() {
+    use webgpu_shadowmap_progressive::{animate, init};
+    let name = "webgpu_shadowmap_progressive";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+#[ignore = "Requires node tools/prepare-rasterizer-ibl.mjs. Both IBL renders differ from the JPEG."]
+fn webgpu_compute_rasterizer_ibl() {
+    use webgpu_compute_rasterizer_ibl::{animate, init};
+    let name = "webgpu_compute_rasterizer_ibl";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+#[ignore = "M4 JPEG differences: Rust 80233, Three 80051. See docs/parity.md for the direct comparison."]
+fn webgpu_postprocessing_ssgi_ballpool() {
+    use webgpu_postprocessing_ssgi_ballpool::{animate, init};
+    let name = "webgpu_postprocessing_ssgi_ballpool";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn webgpu_sculpt() {
+    use webgpu_sculpt::{animate, init};
+    let name = "webgpu_sculpt";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
 /// Exercise a compute-written 3D texture, including the second dispatch row.
 #[test]
 fn webgpu_compute_texture_3d() {
@@ -11102,6 +11245,10 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_materials_sss);
     rung!(webgpu_compute_particles_fluid);
     rung!(webgpu_rendertarget_2d_array_3d);
+    rung!(webgpu_sculpt);
+    rung!(webgpu_gaussian_splat);
+    rung!(webgpu_shadowmap_progressive);
+    rung!(webgpu_postprocessing_ssgi_ballpool);
     rung!(webgpu_shadowmap);
     rung!(webgpu_shadowmap_vsm);
     rung!(webgpu_shadowmap_pointlight);

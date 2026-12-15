@@ -32,6 +32,7 @@ pub mod lights;
 pub mod lines;
 pub mod loft_geometry;
 pub mod objects;
+pub mod progressive_light_map;
 pub mod raymarching;
 pub mod simplex_noise;
 pub mod skeleton_utils;

@@ -63,6 +63,16 @@
   "webgpu_compute_rasterizer": [
     "examples/textures/uv_grid_directx.jpg"
   ],
+  "webgpu_compute_rasterizer_ibl": [
+    "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.bin",
+    "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_AO.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_albedo.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_emissive.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_metalRoughness.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_normal.jpg",
+    "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
   "webgpu_compute_reduce": [
     "examples/fonts/droid/droid_sans_mono_regular.typeface.json"
   ],
@@ -143,6 +153,9 @@
   ],
   "webgpu_fog_height": [],
   "webgpu_furnace_test": [],
+  "webgpu_gaussian_splat": [
+    "examples/models/spz/lion.v3.spz"
+  ],
   "webgpu_generator_building": [],
   "webgpu_generator_city": [],
   "webgpu_geometry_loft": [],
@@ -590,6 +603,7 @@
   ],
   "webgpu_postprocessing_ssaa": [],
   "webgpu_postprocessing_ssgi": [],
+  "webgpu_postprocessing_ssgi_ballpool": [],
   "webgpu_postprocessing_ssr": [
     "examples/models/gltf/steampunk_camera.glb"
   ],
@@ -635,6 +649,7 @@
     "examples/textures/transition/transition1.png",
     "examples/textures/uv_grid_opengl.jpg"
   ],
+  "webgpu_sculpt": [],
   "webgpu_shadertoy": [],
   "webgpu_shadow_contact": [],
   "webgpu_shadowmap": [],
@@ -644,6 +659,9 @@
     "examples/models/gltf/DragonAttenuation.glb"
   ],
   "webgpu_shadowmap_pointlight": [],
+  "webgpu_shadowmap_progressive": [
+    "examples/models/gltf/ShadowmappableMesh.glb"
+  ],
   "webgpu_shadowmap_vsm": [],
   "webgpu_skinning": [
     "examples/models/gltf/Michelle.glb"
