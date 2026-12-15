@@ -229,6 +229,7 @@ pub fn init() -> App {
     renderer.tone_mapping = ToneMapping::Neutral;
     renderer.set_pixel_ratio(DPR);
     renderer.set_size(INNER_WIDTH, INNER_HEIGHT);
+    renderer.start_animation_clock();
 
     let camera = Rc::new(RefCell::new(camera));
 

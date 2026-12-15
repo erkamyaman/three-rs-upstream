@@ -9,12 +9,10 @@
 //! ([`PassNode::set_context_shadow`], three's `builtinShadowContext`), and
 //! [`traa`] resolves the per-frame ray jitter of the temporal filtering.
 //!
-//! Three skips this page in its browser sweep. The pinned JPEG exists,
-//! but the first-frame comparison is diagnostic (see docs/verification.md).
-//! What the port checks instead is
-//! the SSS quad shader, against three's dump in
-//! `tests/nodes_display_wgsl.rs`, and the effect over several frames in
-//! `tests/sss_frames.rs`.
+//! Three skips this page in its browser sweep. Our e2e test compares the
+//! first frame against the pinned JPEG. `tests/nodes_display_wgsl.rs` checks
+//! the SSS shader against three's dump and `tests/sss_frames.rs` checks the
+//! effect over several frames.
 //!
 //! Differences from the page:
 //!
@@ -151,6 +149,7 @@ pub fn init() -> App {
     let mut renderer = Renderer::new(RendererParameters::default()).unwrap();
     renderer.set_pixel_ratio(DPR);
     renderer.set_size(INNER_WIDTH, INNER_HEIGHT);
+    renderer.start_animation_clock();
     renderer.shadow_map_enabled = true;
 
     // post-processing

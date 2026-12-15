@@ -2,7 +2,7 @@
 //! reprojection anti-aliasing. The helpers it shares with `TAAUNode`
 //! (`examples/jsm/tsl/utils/TAAUtils.js`) live in `taa_utils.rs`.
 //!
-//! Every frame the camera is jittered by a sub-pixel Halton offset, the scene
+//! After the initial frame the camera is jittered by a sub-pixel Halton offset, the scene
 //! is rendered once, and a resolve quad blends the new frame into a history
 //! texture reprojected along the scene's `velocity` attachment. Over a few
 //! frames the jitter averages into an anti-aliased image.
@@ -241,9 +241,9 @@ impl TraaNode {
     }
 
     /// The `OnBeforeRenderPipeline` / `OnAfterRenderPipeline` half of
-    /// `TRAANode.setup()`: jitter the camera before the pipeline renders,
-    /// clear the jitter after. Call once, on the pipeline whose output this
-    /// node feeds.
+    /// `TRAANode.setup()`. Three installs both callbacks inside the first
+    /// quad draw. Only the after callback runs on that frame, advancing the
+    /// jitter index to 1. Call once on the pipeline whose output this node feeds.
     ///
     /// Three's `viewOffsetOwner` guard is kept: when the pipeline already has
     /// an owner (a second TRAA node), nothing is installed and that node's
@@ -253,7 +253,11 @@ impl TraaNode {
             return;
         }
         let before = self.0.clone();
+        let mut first_frame = true;
         pipeline.on_before_render(Box::new(move |renderer: &mut Renderer| {
+            if std::mem::take(&mut first_frame) {
+                return;
+            }
             let (width, height) = renderer.drawing_buffer_size();
             before.set_view_offset(renderer, width, height);
         }));

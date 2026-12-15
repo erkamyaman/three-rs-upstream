@@ -83,6 +83,29 @@ impl CustomNode for Probe {
 }
 
 #[test]
+fn animation_clock_ticks_once_before_the_first_draw() {
+    let mut renderer = Renderer::new(RendererParameters::default()).unwrap();
+    renderer.set_size(16.0, 16.0);
+    let scene = Scene::new();
+    let mut camera = PerspectiveCamera::new(50.0, 1.0, 0.1, 10.0);
+    three_rs::testing::pin_time(Some(100.0));
+    assert_eq!(renderer.node_frame().frame_id, 0);
+    renderer.start_animation_clock();
+    assert_eq!(renderer.node_frame().frame_id, 1);
+    three_rs::testing::pin_time(Some(116.0));
+    renderer.start_animation_clock();
+    renderer.render(&scene, &mut camera);
+    assert_eq!(renderer.node_frame().frame_id, 2);
+    assert!((renderer.node_frame().time - 0.016).abs() < 1e-12);
+    three_rs::testing::pin_time(Some(136.0));
+    renderer.start_animation_clock();
+    renderer.render(&scene, &mut camera);
+    three_rs::testing::pin_time(None);
+    assert_eq!(renderer.node_frame().frame_id, 3);
+    assert!((renderer.node_frame().delta_time - 0.020).abs() < 1e-12);
+}
+
+#[test]
 fn two_frames_run_each_phase_behind_its_guard() {
     let mut renderer =
         Renderer::new(RendererParameters::default()).expect("a wgpu adapter and device");
