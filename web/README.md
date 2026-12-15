@@ -12,9 +12,8 @@ canvas is sized to the window the way the three.js pages size theirs, and
 `requestAnimationFrame` calls the example's own `animate()` once a frame. The
 status line carries the frame rate.
 
-Drag to orbit, right-drag to pan, the wheel to dolly, the arrow keys to pan —
-on the 27 examples whose three.js page creates an `OrbitControls`. There is no
-controls implementation in this crate: the canvas' pointer, wheel and key
+In examples with `OrbitControls`, drag to orbit, right-drag or use the arrow
+keys to pan, and scroll to dolly. The canvas' pointer, wheel and key
 events are translated into the value types `three_rs::addons::controls`
 defines and handed to the example's own controls, which is the same adapter
 the viewer writes over winit.
@@ -32,8 +31,8 @@ that way.
 
     web/build.sh
 
-That produces `web/dist/` (git-ignored): the `.wasm`, wasm-bindgen's JS glue
-and `index.html`. Two prerequisites:
+The build writes the Wasm module, JS glue, `index.html` and `gallery/` to
+`web/dist/` (git-ignored). Install the two prerequisites first.
 
     # the wasm target — with rustup:
     rustup target add wasm32-unknown-unknown
@@ -59,13 +58,17 @@ Then <http://localhost:8000/> for the index, or
 <http://localhost:8000/?example=webgpu_loader_gltf> for one example; add
 `&hold` to stay on the graded frame (see "Grading in the browser").
 
-Browsers: Chrome and Edge ship WebGPU. Firefox and Safari mostly do not yet —
-those get the still frame from the README's gallery and a line saying why,
-rather than a blank canvas.
+The build includes every gallery thumbnail in `web/dist/gallery/`. The index
+and fallback for browsers without WebGPU use these local frames. Live scenes
+download their assets on demand.
 
 ## Grading in the browser
 
-`tools/web_gate.mjs` is the ladder again, in headless Chrome: every graded
+`tools/web_gate.mjs` opens the gallery in headless Chrome and decodes every
+local thumbnail. It then disables WebGPU on one page to check that the browser
+displays a still and reports the missing adapter without issuing a grade.
+
+For the render tests, every graded
 example (one per committed manifest) is opened as
 `?example=<name>&hold`, which stops the page on the graded frame — no resize,
 no animation loop, no listeners — reads the renderer's 800x500 canvas texture
@@ -80,7 +83,7 @@ unmodified, against `examples/screenshots/<name>.jpg`, at Three's threshold.
     node tools/web_gate.mjs                      # every graded example
     node tools/web_gate.mjs webgpu_rtt webgpu_mrt  # some of them
 
-It needs the three.js r186 checkout at `$THREE_JS_DIR` (default
+It needs the three.js checkout at `5f610f5` at `$THREE_JS_DIR` (default
 `~/src/vendor/three.js`) with `npm ci` done: puppeteer-core, pngjs, `image.js`
 and the screenshots come from there, and so does Chrome (the one puppeteer
 downloads; `--chrome PATH` or `$CHROME` picks another). The assets the page
@@ -110,7 +113,7 @@ limit, then `webgpu_deferred` at 0.06%; 29 of the 40 round to 0.00%.
 Nothing of three.js' is committed here, the same promise `examples/gallery.rs`
 keeps for the gallery thumbnails. Each example's assets are listed in
 `web/manifests/<example>.json` as paths relative to a three.js checkout, and
-the page fetches them at run time from the pinned `r186` tag on
+the page fetches them at run time from the pinned `5f610f5` commit on
 `raw.githubusercontent.com`.
 
 Those manifests are generated, never hand-written:
@@ -127,7 +130,7 @@ README's set of graded examples.
 
 ## Adding an example
 
-1. it has to be in the README's "Examples graded green" table;
+1. add it to the README's graded table and generate its gallery thumbnail;
 2. add it to `GRADED` in `examples/web_manifests.rs` and re-run the generator;
 3. add a row to the `examples!` table in `web/src/shell.rs` and a name to the
    `EXAMPLES` array in `web/index.html`. A page whose `init()` is `async` —

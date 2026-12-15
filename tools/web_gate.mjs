@@ -163,6 +163,7 @@ async function skipList() {
 
 const MIME = {
 	'.html': 'text/html; charset=utf-8',
+	'.jpg': 'image/jpeg',
 	'.js': 'text/javascript; charset=utf-8',
 	'.wasm': 'application/wasm',
 	'.json': 'application/json',
@@ -282,6 +283,13 @@ async function gradeOne( browser, origin, name, PNG ) {
 		const graded = await page.evaluate( () => {
 
 			const { width, height, pixels } = window.__three_rs_graded;
+			if ( width !== 800 || height !== 500 ) throw new Error( `graded frame is ${width}x${height}, expected 800x500` );
+			if ( ! ( pixels instanceof Uint8Array ) || pixels.length !== width * height * 4 ) {
+
+				throw new Error( `invalid RGBA8 frame: expected ${width * height * 4} bytes, got ${pixels?.length}` );
+
+			}
+
 			let binary = '';
 			for ( let i = 0; i < pixels.length; i += 0x8000 ) {
 
@@ -297,12 +305,6 @@ async function gradeOne( browser, origin, name, PNG ) {
 		Buffer.from( graded.base64, 'base64' ).copy( png.data );
 		const actual = path.join( out, 'actual.png' );
 		await fs.writeFile( actual, PNG.sync.write( png ) );
-
-		if ( graded.width !== 800 || graded.height !== 500 ) {
-
-			return { name, ms, error: `graded frame is ${graded.width}x${graded.height}, not 800x500`, errors };
-
-		}
 
 		const expected = path.join( threeDir, 'examples/screenshots', `${name}.jpg` );
 		const compare = spawnSync( process.execPath, [
@@ -331,6 +333,68 @@ async function gradeOne( browser, origin, name, PNG ) {
 
 }
 
+// Load lazy thumbnails too. A stale dist or a fallback to a different branch
+// must fail even when the scene itself renders correctly.
+async function checkGallery( browser, origin, names ) {
+
+	const page = await browser.newPage();
+	try {
+
+		await page.goto( `${origin}/`, { waitUntil: 'load' } );
+		await page.evaluate( async ( expected ) => {
+
+			const remaining = new Set( expected );
+			const images = document.querySelectorAll( '#gallery img' );
+			await Promise.all( Array.from( images, async ( image ) => {
+
+				const name = image.alt;
+				const url = new URL( `./gallery/${name}.jpg`, location.href );
+				if ( ! remaining.delete( name ) || image.src !== url.href ) throw new Error( `Unexpected thumbnail: ${image.src}` );
+				image.loading = 'eager';
+				try {
+
+					await image.decode();
+
+				} catch {
+
+					throw new Error( `Broken thumbnail: ${image.src}` );
+
+				}
+
+			} ) );
+			if ( remaining.size ) throw new Error( `Missing thumbnails: ${[ ...remaining ].join( ', ' )}` );
+
+		}, names );
+
+		// A browser without WebGPU gets the local still, but must never earn a grade.
+		await page.evaluateOnNewDocument( () => { Object.defineProperty( navigator, 'gpu', { value: undefined } ); } );
+		await page.goto( `${origin}/?example=${names[ 0 ]}&hold` );
+		await page.waitForFunction( () => document.body.dataset.error || document.body.dataset.graded, { timeout: options.timeoutMs } );
+		await page.evaluate( async ( name ) => {
+
+			const { error, graded } = document.body.dataset;
+			const still = document.querySelector( '#still' );
+			if ( graded !== undefined || window.__three_rs_graded || ! error?.startsWith( 'no WebGPU' ) ) {
+
+				throw new Error( 'Expected an explicit no-WebGPU fallback without a grade' );
+
+			}
+
+			const expected = new URL( `./gallery/${name}.jpg`, location.href );
+			if ( still.src !== expected.href ) throw new Error( `Missing fallback for ${name}` );
+			await still.decode();
+			if ( ! still.offsetWidth ) throw new Error( `Hidden fallback for ${name}` );
+
+		}, names[ 0 ] );
+
+	} finally {
+
+		await page.close();
+
+	}
+
+}
+
 async function main() {
 
 	if ( ! existsSync( path.join( options.dist, 'three_rs_web_bg.wasm' ) ) ) {
@@ -340,6 +404,7 @@ async function main() {
 	}
 
 	const all = await gradedExamples();
+	if ( all.length === 0 ) usage( 'no graded examples found' );
 	for ( const name of options.names ) {
 
 		if ( ! all.includes( name ) ) usage( `no committed manifest for ${name}` );
@@ -399,6 +464,8 @@ async function main() {
 	const rows = [];
 	try {
 
+		await checkGallery( browser, origin, all );
+		console.log( `gallery: ${all.length} local thumbnails decoded` );
 		for ( const name of names ) {
 
 			const row = await gradeOne( browser, origin, name, PNG );
