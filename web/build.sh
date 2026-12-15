@@ -23,7 +23,7 @@ if [[ "${1:-}" == "--debug" ]]; then
     target_dir="debug"
 fi
 
-want="$(sed -n '/^name = "wasm-bindgen"$/{n;s/^version = "\(.*\)"$/\1/p;q}' "$root/Cargo.lock")"
+want="$(awk -F '"' '$1 == "name = " && $2 == "wasm-bindgen" { getline; print $2; exit }' "$root/Cargo.lock")"
 if ! command -v wasm-bindgen >/dev/null 2>&1; then
     echo "wasm-bindgen-cli is not on PATH. Install the matching version:" >&2
     echo "    cargo install wasm-bindgen-cli --version $want --locked" >&2

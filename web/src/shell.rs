@@ -243,6 +243,7 @@ examples! {
 DepthTexture, webgpu_depth_texture, "../../examples/webgpu_depth_texture.rs";
 InstanceMesh, webgpu_instance_mesh, "../../examples/webgpu_instance_mesh.rs";
 MaterialsBasic, webgpu_materials_basic, "../../examples/webgpu_materials_basic.rs";
+MaterialsLightmap, webgpu_materials_lightmap, "../../examples/webgpu_materials_lightmap.rs";
 Rtt, webgpu_rtt, "../../examples/webgpu_rtt.rs";
 LightsPhong, webgpu_lights_phong, "../../examples/webgpu_lights_phong.rs";
 Morphtargets, webgpu_morphtargets, "../../examples/webgpu_morphtargets.rs";
@@ -260,6 +261,7 @@ PostprocessingBloomSelective, webgpu_postprocessing_bloom_selective, "../../exam
 ComputePoints, webgpu_compute_points, "../../examples/webgpu_compute_points.rs";
 LinesFat, webgpu_lines_fat, "../../examples/webgpu_lines_fat.rs";
 LinesFatRaycasting, webgpu_lines_fat_raycasting, "../../examples/webgpu_lines_fat_raycasting.rs";
+LinesFatWireframe, webgpu_lines_fat_wireframe, "../../examples/webgpu_lines_fat_wireframe.rs";
 PmremTest, webgpu_pmrem_test, "../../examples/webgpu_pmrem_test.rs";
 PostprocessingDifference, webgpu_postprocessing_difference, "../../examples/webgpu_postprocessing_difference.rs";
 PostprocessingDirect, webgpu_postprocessing_direct, "../../examples/webgpu_postprocessing_direct.rs";
@@ -281,6 +283,7 @@ LoaderGltfSheen, webgpu_loader_gltf_sheen, "../../examples/webgpu_loader_gltf_sh
 Deferred, webgpu_deferred, "../../examples/webgpu_deferred.rs";
 LoaderGltfAnisotropy, webgpu_loader_gltf_anisotropy, "../../examples/webgpu_loader_gltf_anisotropy.rs";
 LoaderGltfTransmission, webgpu_loader_gltf_transmission, "../../examples/webgpu_loader_gltf_transmission.rs";
+LoaderGltfDispersion, webgpu_loader_gltf_dispersion, "../../examples/webgpu_loader_gltf_dispersion.rs";
 MaterialsTextureManualmipmap, webgpu_materials_texture_manualmipmap, "../../examples/webgpu_materials_texture_manualmipmap.rs";
 TslVfxFlames, webgpu_tsl_vfx_flames, "../../examples/webgpu_tsl_vfx_flames.rs";
 ProceduralTexture, webgpu_procedural_texture, "../../examples/webgpu_procedural_texture.rs";
@@ -290,6 +293,7 @@ PostprocessingTransition, webgpu_postprocessing_transition, "../../examples/webg
 TslRagingSea, webgpu_tsl_raging_sea, "../../examples/webgpu_tsl_raging_sea.rs";
 TslAngularSlicing, webgpu_tsl_angular_slicing, "../../examples/webgpu_tsl_angular_slicing.rs";
 Textures2dArrayCompressed, webgpu_textures_2d_array_compressed, "../../examples/webgpu_textures_2d-array_compressed.rs", "webgpu_textures_2d-array_compressed";
+Textures2dArray, webgpu_textures_2d_array, "../../examples/webgpu_textures_2d-array.rs", "webgpu_textures_2d-array";
 ComputeTexture, webgpu_compute_texture, "../../examples/webgpu_compute_texture.rs";
 VolumePerlin, webgpu_volume_perlin, "../../examples/webgpu_volume_perlin.rs";
 ShadowmapVsm, webgpu_shadowmap_vsm, "../../examples/webgpu_shadowmap_vsm.rs";

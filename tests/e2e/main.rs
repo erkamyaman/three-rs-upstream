@@ -105,13 +105,13 @@ fn steady_frame<A>(name: &str, app: &mut A, animate: fn(&mut A), device: fn(&A) 
 #[allow(dead_code)]
 mod webgpu_sandbox;
 
-#[path = "../../examples/webgpu_parallax_uv.rs"]
-#[allow(dead_code)]
-mod webgpu_parallax_uv;
-
 #[path = "../../examples/webgpu_tonemapping.rs"]
 #[allow(dead_code)]
 mod webgpu_tonemapping;
+
+#[path = "../../examples/webgpu_parallax_uv.rs"]
+#[allow(dead_code)]
+mod webgpu_parallax_uv;
 
 #[path = "../../examples/webgpu_depth_texture.rs"]
 #[allow(dead_code)] // the example's own `main()` is unused here
@@ -140,6 +140,10 @@ mod webgpu_materials;
 #[path = "../../examples/webgpu_materials_basic.rs"]
 #[allow(dead_code)]
 mod webgpu_materials_basic;
+
+#[path = "../../examples/webgpu_materials_lightmap.rs"]
+#[allow(dead_code)]
+mod webgpu_materials_lightmap;
 
 #[path = "../../examples/webgpu_materials_cubemap_mipmaps.rs"]
 #[allow(dead_code)]
@@ -330,6 +334,9 @@ mod webgpu_deferred;
 #[path = "../../examples/webgpu_loader_gltf_anisotropy.rs"]
 #[allow(dead_code)]
 mod webgpu_loader_gltf_anisotropy;
+#[path = "../../examples/webgpu_loader_gltf_dispersion.rs"]
+#[allow(dead_code)]
+mod webgpu_loader_gltf_dispersion;
 #[path = "../../examples/webgpu_loader_gltf_iridescence.rs"]
 #[allow(dead_code)]
 mod webgpu_loader_gltf_iridescence;
@@ -343,6 +350,10 @@ mod webgpu_materials_texture_manualmipmap;
 #[path = "../../examples/webgpu_tsl_angular_slicing.rs"]
 #[allow(dead_code)]
 mod webgpu_tsl_angular_slicing;
+
+#[path = "../../examples/webgpu_textures_2d-array.rs"]
+#[allow(dead_code)]
+mod webgpu_textures_2d_array;
 
 #[path = "../../examples/webgpu_textures_2d-array_compressed.rs"]
 #[allow(dead_code)]
@@ -426,6 +437,9 @@ mod webgpu_lines_fat;
 #[path = "../../examples/webgpu_lines_fat_raycasting.rs"]
 #[allow(dead_code)]
 mod webgpu_lines_fat_raycasting;
+#[path = "../../examples/webgpu_lines_fat_wireframe.rs"]
+#[allow(dead_code)]
+mod webgpu_lines_fat_wireframe;
 #[path = "../../examples/webgpu_mesh_batch.rs"]
 #[allow(dead_code)]
 mod webgpu_mesh_batch;
@@ -614,63 +628,6 @@ fn webgpu_sandbox() {
 }
 
 #[test]
-fn webgpu_parallax_uv() {
-    let name = "webgpu_parallax_uv";
-    let out = out_dir(name);
-    let _gpu = gpu();
-
-    let mut app = webgpu_parallax_uv::init();
-    println!("adapter: {:?}", app.renderer.adapter_info());
-
-    webgpu_parallax_uv::animate(&mut app);
-    println!("{name}: {}", app.renderer.info());
-
-    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
-    assert_eq!((width, height), (800, 500));
-
-    let actual = out.join("actual.png");
-    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
-
-    let result = compare(name, &actual, &out);
-
-    println!(
-        "{name}: {:.1}% different ({} of {} pixels, {}x{}), limit {}%",
-        result.different_pixels,
-        result.num_different_pixels,
-        result.width * result.height,
-        result.width,
-        result.height,
-        result.max_different_pixels
-    );
-    println!("images: {}", out.display());
-
-    assert!(
-        result.pass,
-        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
-        result.different_pixels,
-        result.num_different_pixels,
-        out.display()
-    );
-    steady_frame(name, &mut app, webgpu_parallax_uv::animate, |app| {
-        app.renderer.device()
-    });
-
-    // Hold the camera still so the two slider checks cannot pass by
-    // mistaking the page's automatic orbit for a texture change.
-    app.controls.auto_rotate = false;
-    let mut frame = || {
-        app.renderer.render(&app.scene, &mut app.camera);
-        app.renderer.read_canvas_pixels().unwrap().2
-    };
-    let base = frame();
-    app.parallax_scale.set(vec![0.2]);
-    let shifted = frame();
-    assert!(base != shifted, "parallax scale had no effect");
-    app.scale_uv.set(vec![1.0]);
-    assert!(shifted != frame(), "UV scale had no effect");
-}
-
-#[test]
 fn webgpu_tonemapping() {
     let name = "webgpu_tonemapping";
     let out = out_dir(name);
@@ -762,6 +719,63 @@ fn webgpu_tonemapping() {
     app.renderer.render(&app.scene, &mut app.camera);
     let dark = app.renderer.read_canvas_pixels().unwrap().2;
     assert!(dark != blurred, "background intensity had no effect");
+}
+
+#[test]
+fn webgpu_parallax_uv() {
+    let name = "webgpu_parallax_uv";
+    let out = out_dir(name);
+    let _gpu = gpu();
+
+    let mut app = webgpu_parallax_uv::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+
+    webgpu_parallax_uv::animate(&mut app);
+    println!("{name}: {}", app.renderer.info());
+
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+
+    let result = compare(name, &actual, &out);
+
+    println!(
+        "{name}: {:.1}% different ({} of {} pixels, {}x{}), limit {}%",
+        result.different_pixels,
+        result.num_different_pixels,
+        result.width * result.height,
+        result.width,
+        result.height,
+        result.max_different_pixels
+    );
+    println!("images: {}", out.display());
+
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, webgpu_parallax_uv::animate, |app| {
+        app.renderer.device()
+    });
+
+    // Hold the camera still so the two slider checks cannot pass by
+    // mistaking the page's automatic orbit for a texture change.
+    app.controls.auto_rotate = false;
+    let mut frame = || {
+        app.renderer.render(&app.scene, &mut app.camera);
+        app.renderer.read_canvas_pixels().unwrap().2
+    };
+    let base = frame();
+    app.parallax_scale.set(vec![0.2]);
+    let shifted = frame();
+    assert!(base != shifted, "parallax scale had no effect");
+    app.scale_uv.set(vec![1.0]);
+    assert!(shifted != frame(), "UV scale had no effect");
 }
 
 #[test]
@@ -1199,6 +1213,55 @@ fn webgpu_materials_basic() {
     steady_frame(name, &mut app, webgpu_materials_basic::animate, |app| {
         app.renderer.device()
     });
+}
+
+#[test]
+fn webgpu_materials_lightmap() {
+    let name = "webgpu_materials_lightmap";
+    let out = out_dir(name);
+    let _gpu = gpu();
+
+    let mut app = webgpu_materials_lightmap::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+
+    webgpu_materials_lightmap::animate(&mut app);
+    println!("{name}: {}", app.renderer.info());
+
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+
+    let result = compare(name, &actual, &out);
+
+    println!(
+        "{name}: {:.1}% different ({} of {} pixels, {}x{}), limit {}%",
+        result.different_pixels,
+        result.num_different_pixels,
+        result.width * result.height,
+        result.width,
+        result.height,
+        result.max_different_pixels
+    );
+    println!("images: {}", out.display());
+
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, webgpu_materials_lightmap::animate, |app| {
+        app.renderer.device()
+    });
+
+    // The inspector changes a live uniform on all three materials.
+    webgpu_materials_lightmap::set_light_map_intensity(&mut app, 0.0);
+    webgpu_materials_lightmap::animate(&mut app);
+    let (_, _, unlit) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(pixels != unlit, "light map intensity had no effect");
 }
 
 #[test]
@@ -2934,6 +2997,33 @@ fn webgpu_lines_fat_raycasting() {
     );
 }
 
+/// Screen-space WireframeGeometry2 with a second, scissored camera.
+#[test]
+fn webgpu_lines_fat_wireframe() {
+    let name = "webgpu_lines_fat_wireframe";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_lines_fat_wireframe::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+
+    webgpu_lines_fat_wireframe::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, webgpu_lines_fat_wireframe::animate, |app| {
+        app.renderer.device()
+    });
+}
+
 #[test]
 fn webgpu_pmrem_cubemap() {
     let name = "webgpu_pmrem_cubemap";
@@ -3241,6 +3331,60 @@ fn webgpu_loader_gltf_transmission() {
         webgpu_loader_gltf_transmission::animate,
         |app| app.renderer.device(),
     );
+}
+
+/// The DispersionTest grid, sharing an opaque frame across all prisms.
+#[test]
+fn webgpu_loader_gltf_dispersion() {
+    let name = "webgpu_loader_gltf_dispersion";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_loader_gltf_dispersion::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+
+    webgpu_loader_gltf_dispersion::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(
+        name,
+        &mut app,
+        webgpu_loader_gltf_dispersion::animate,
+        |app| app.renderer.device(),
+    );
+
+    // Negative control, after the timed frames. Turn off only the wavelength
+    // split, leaving the five plain-glass prisms, camera and lighting alone.
+    let mut disabled = 0;
+    app.scene.node.traverse(&mut |node| {
+        let mut node = node.borrow_mut();
+        if let Some(material) = node.mesh_mut().and_then(|mesh| mesh.material.as_mut()) {
+            if material.dispersion > 0.0 {
+                material.dispersion = 0.0;
+                material.set_needs_update();
+                disabled += 1;
+            }
+        }
+    });
+    assert_eq!(disabled, 20);
+    webgpu_loader_gltf_dispersion::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    let control_dir = out.join("without-dispersion");
+    let control = control_dir.join("actual.png");
+    three_rs::testing::write_png(control.to_str().unwrap(), width, height, &pixels);
+    let expected = three_js_dir().join("examples/screenshots/webgpu_loader_gltf_dispersion.jpg");
+    let result = three_rs::testing::compare(&control, &expected, &control_dir);
+    println!("{name} without dispersion: {result:?}");
+    assert!(!result.pass, "ordinary refraction must fail this reference");
 }
 
 /// The Iridescence Lamp: `KHR_materials_iridescence` on two of its three
@@ -4803,6 +4947,50 @@ fn webgpu_compute_texture() {
 }
 
 /// A KTX2 `CompressedArrayTexture` (issue #172): the six-layer UASTC
+/// At time zero the original samples slice 54. A wrong stride, flip or
+/// layer changes the scan even if the geometry is still correct.
+#[test]
+fn webgpu_textures_2d_array() {
+    let name = "webgpu_textures_2d-array";
+    let out = out_dir(name);
+    let _gpu = gpu();
+
+    let mut app = webgpu_textures_2d_array::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+
+    webgpu_textures_2d_array::animate(&mut app);
+
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+
+    let result = compare(name, &actual, &out);
+
+    println!(
+        "{name}: {:.1}% different ({} of {} pixels, {}x{}), limit {}%",
+        result.different_pixels,
+        result.num_different_pixels,
+        result.width * result.height,
+        result.width,
+        result.height,
+        result.max_different_pixels
+    );
+    println!("images: {}", out.display());
+
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, webgpu_textures_2d_array::animate, |app| {
+        app.renderer.device()
+    });
+}
+
 /// `spiritedaway.ktx2`, transcoded by `Ktx2Loader` for this adapter — BC7
 /// where the device has `TEXTURE_COMPRESSION_BC` — and sampled one layer at a
 /// time through a `texture_2d_array<f32>` binding. The layer is `1`, because
@@ -6914,8 +7102,8 @@ fn steady_frame_builds_nothing() {
     }
 
     rung!(webgpu_sandbox);
-    rung!(webgpu_parallax_uv);
     rung!(webgpu_tonemapping);
+    rung!(webgpu_parallax_uv);
     rung!(webgpu_depth_texture);
     rung!(webgpu_instance_mesh);
     rung!(webgpu_instance_path);
@@ -6924,6 +7112,7 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_instance_uniform);
     rung!(webgpu_materials);
     rung!(webgpu_materials_basic);
+    rung!(webgpu_materials_lightmap);
     rung!(webgpu_materials_envmaps);
     rung!(webgpu_materials_cubemap_mipmaps);
     rung!(webgpu_rtt);
@@ -6991,6 +7180,7 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_compute_points);
     rung!(webgpu_lines_fat);
     rung!(webgpu_lines_fat_raycasting);
+    rung!(webgpu_lines_fat_wireframe);
     rung!(webgpu_loader_gltf);
     rung!(webgpu_loader_gltf_sheen);
     rung!(webgpu_mrt);
@@ -6998,6 +7188,7 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_deferred);
     rung!(webgpu_loader_gltf_anisotropy);
     rung!(webgpu_loader_gltf_transmission);
+    rung!(webgpu_loader_gltf_dispersion);
     rung!(webgpu_materials_texture_manualmipmap);
     rung!(webgpu_postprocessing_transition);
     rung!(webgpu_postprocessing_sobel);
@@ -7030,6 +7221,7 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_struct_drawindirect);
     rung!(webgpu_volume_perlin);
     rung!(webgpu_compute_texture);
+    rung!(webgpu_textures_2d_array);
     rung!(webgpu_textures_2d_array_compressed);
     rung!(webgpu_tsl_angular_slicing);
     rung!(webgpu_fog_height);

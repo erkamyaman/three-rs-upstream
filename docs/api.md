@@ -326,10 +326,9 @@ Loud:
 | `anisotropy` | Physical, lit by a point, spot or directional light (a draw rule) | The anisotropic `BRDF_GGX` (`V_GGX_SmithCorrelated_Anisotropic`, `D_GGX_Anisotropic`) is not ported, so the direct highlight would be the isotropic one. The indirect bent normal is ported, which is why an unlit anisotropic page such as `webgpu_loader_gltf_anisotropy` is quiet. |
 | `size_attenuation`, `size` without `size_node` | Points, drawn on a `Sprite` (a draw rule) | `PointsNodeMaterial.setupVertexSprite()` is ported for a `sizeNode` without size attenuation only. |
 
-`light_map` and Phong's `specular_map` are read only by an accessor
-(`material_light_map`, `material_specular_strength`) in a node the
-application builds, not by any kind's own flow. The renderer says so once per
-material; `check_supported()` passes them.
+Phong reads `light_map`, `light_map_intensity` and `specular_map` during
+shading. The light map contributes indirect light and the specular map
+scales the direct highlight. See `webgpu_materials_lightmap` for an example.
 
 The table also records one known gap the other way. Three's
 `MeshBasicNodeMaterial.setupNormal()` returns the geometry normal, so a Basic

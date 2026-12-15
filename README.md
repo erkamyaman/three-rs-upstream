@@ -36,30 +36,28 @@ Without a GPU, run `cargo run --locked --example bezier_clip`. The
 [example](examples/bezier_clip.rs) animates a scene node from a JSON clip
 and prints its position at five points in the loop.
 
-[Check the math and animation port](docs/verification.md) ·
+[Compare Rust behavior with Three.js](docs/verification.md) ·
 [Compare Metal with the original JS](docs/metal.md) ·
 [Read the coverage table](docs/parity.md)
 
 ## Coverage
 
-**Status: 100 of 215 gradeable three.js WebGPU pages graded (16 N.A.).** Early,
-working, incomplete. Three ships 231 `webgpu_*` pages; 16 cannot grade against
-a reference frame (XR sessions, editor UIs, benchmarks, video and DOM layout:
-the page table in [`docs/parity.md`](docs/parity.md) says which and why),
-a few more are ported but ignored because Three fails its own reference on
-the grading machine (the same table lists them), and the `webgpu_*` examples
-in the gallery below pass the grader. The rest (and Three's 600-odd examples
-overall) have not been attempted. The API follows Three's object model but is
-not stable. Vulkan on Linux is the reference backend; Metal on macOS has
-passed 97 of the 100 graded examples and all seven renderer gates on an Apple
-M4. The other three miss their reference JPEG by 116 to 240 pixels. In the
-[same-device check](docs/metal.md), the original JavaScript missed by the same
-counts. All three direct comparisons had zero pixels above Three's threshold.
-The official failures remain visible.
+**Status: 104 of 215 gradeable three.js WebGPU pages graded (16 N.A.).**
 
-[`docs/parity.md`](docs/parity.md) judges every three.js export, row by row,
-as present, partial or absent in the port, with the test or graded example
-that verifies each present row.
+Three ships 231 WebGPU pages at the pinned revision. The [inventory](docs/parity.md)
+identifies the 16 that need a live session, a benchmark or another test
+outside the image grader. Another 15 ports have ignored reference tests.
+That leaves 96 gradeable pages outside both sets.
+
+Linux Vulkan is the reference backend. On Apple M4 Metal, three scenes exceed
+the 100-pixel limit by 16 to 140 pixels. In the [same-device comparison](docs/metal.md),
+the original JavaScript missed the same counts and all three Rust versus JS
+comparisons had zero pixels above the threshold. The official failures
+remain visible.
+
+The [export inventory](docs/parity.md) records the original audit and
+the [changes since that snapshot](docs/parity.md#changes-since-the-snapshot).
+The API is still evolving.
 
 ## What is ported
 
@@ -71,22 +69,24 @@ three.js export, its verdict and the test or graded example that checks it.
 `Quaternion`, `Euler`, `Color` with `ColorManagement`, `Box2`/`Box3`,
 `Sphere`, `Plane`, `Ray`, `Line3`, `Triangle`, `Frustum`, `Spherical`,
 `Cylindrical`, `SphericalHarmonics3` and the interpolants, including
-`BezierInterpolant`. `MathUtils` has interpolation and power-of-two
-helpers. Random, UUID and `normalize` helpers are still missing. The `Object3D` scene graph with layers, typed scene
+`BezierInterpolant`. `MathUtils` includes seeded random streams, UUIDs,
+typed-array conversion and proper Euler rotations. The `Object3D` scene
+graph has layers, typed scene
 events and render hooks; `BufferGeometry` with groups, draw ranges, morph
 and instanced attributes; typed `BufferAttribute`s (every array type three
-uses, `normalized`) and interleaved buffers; `Raycaster` and `Timer`. All
+uses, `normalized`) and interleaved buffers; `Raycaster`, `Clock` and `Timer`. All
 the cameras (perspective, orthographic, array, cube, stereo), `Scene`, `Fog`
 and `FogExp2`. The objects: `Mesh`, `Sprite`, `Points`, `Line`,
 `LineSegments`, `InstancedMesh`, `BatchedMesh`, `SkinnedMesh` with
-`Skeleton` and `Bone`, `Group` and `ClippingGroup`; not `LOD`. The core
+`Skeleton` and `Bone`, `Group`, `ClippingGroup` and `Lod` with zoom and
+hysteresis. `FrustumArray` handles multi-camera culling. The core
 helpers (axes, arrow, grid, polar grid, box, `Box3`, plane, camera,
 skeleton, and the directional, hemisphere, point and spot light helpers).
 
-**Geometries.** Every core geometry except `EdgesGeometry` and
-`WireframeGeometry`: box, plane, sphere, circle, ring, cylinder, cone,
+**Geometries.** The core shapes include edges, wireframes, box, plane,
+sphere, circle, ring, cylinder, cone,
 torus, torus knot, capsule, lathe, the polyhedra, shape, extrude and tube,
-plus the `TeapotGeometry` and `RoundedBoxGeometry` addons, bit-exact
+plus the `BoxLineGeometry`, `TeapotGeometry` and `RoundedBoxGeometry` addons, bit-exact
 against samples generated from three. The curve family (`Curve`,
 `CurvePath`, lines, Béziers, ellipses and arcs, splines,
 `CatmullRomCurve3`), `Path` / `Shape` / `ShapePath` and `ShapeUtils` with
@@ -109,15 +109,15 @@ field, outline, OIT, the stereo passes, the denoisers and the rest) live in
 custom tone mapping, and JSON node loading.
 
 **Materials.** Basic, Lambert, Phong, Standard, Physical (clearcoat, sheen,
-anisotropy, transmission and volume, iridescence, specular and ior,
+anisotropy, transmission, volume, dispersion, iridescence, specular and ior,
 diffuse roughness), Toon, Normal, Points, Sprite, `LineBasic` and the fat
 `Line2NodeMaterial` (no dashes), as node materials with their node slots.
 Bump and normal maps, environment maps, blending modes and `BlendMode`,
 alpha test and alpha hash, wireframe, stencil state, backdrop nodes, fog
 and tone mapping. Absent: `ShadowMaterial` (the shadow pass uses an
 internal override material, not it), depth, distance, matcap, dashed-line
-and SSS materials, dispersion, and the light, displacement and specular
-maps. A field the port does not read is reported, not silently dropped
+and SSS materials, and displacement maps. Phong shading reads both light
+and specular maps. The renderer reports unsupported material fields
 (`docs/api.md` §7).
 
 **Lights and shadows.** Ambient, hemisphere, point, spot (no projected
@@ -138,7 +138,7 @@ queries, `copyTextureToTexture` and pixel and storage-buffer readback.
 Compute with indirect dispatch and indirect draws, storage textures
 (2D and 3D) and storage buffers. The texture family: `Texture`,
 `DataTexture`, `Data3DTexture`, `CubeTexture`, `DepthTexture` and
-compressed 2D and array textures uploaded from KTX2 (compressed cube and 3D
+red-channel data arrays, and compressed 2D and array textures uploaded from KTX2 (compressed cube and 3D
 textures parse but do not upload). Velocity as an MRT output, with three's
 previous-frame matrices, under temporal anti-aliasing and motion blur;
 weighted blended order-independent transparency on per-attachment blend
@@ -153,7 +153,7 @@ textures, and cache eviction.
 examples import: `controls` (`OrbitControls`, `FirstPersonControls`,
 `FlyControls`, `TransformControls`, each graded against the JS class
 itself), `lines` (fat lines: `LineSegmentsGeometry`, `LineGeometry`,
-`LineSegments2`, `Line2`), `text_geometry`, `curve_modifier_gpu` (`Flow`),
+`LineSegments2`, `Line2`, `WireframeGeometry2`, `Wireframe`), `text_geometry`, `curve_modifier_gpu` (`Flow`),
 `lights` (`LightProbeGenerator`), `helpers` (`LightProbeHelper`), `objects`
 (`SkyMesh`, `WaterMesh`, `Water2Mesh`), `camera_utils`, `improved_noise`,
 `simplex_noise`, `raymarching` (`RaymarchingBox`), `textures`
@@ -172,9 +172,12 @@ cubic-spline animation (linearised) or AVIF. Textures from PNG, JPEG, GIF
 and WebP (an AVIF image is refused with an error), cube textures, KTX2,
 `HdrLoader`, `HdrCubeTextureLoader`, `UltraHdrLoader`,
 `BufferGeometryLoader`, `ObjLoader` (faces, no MTL), the LUT loaders
-(`.cube`, `.3dl`, image) and typeface.json fonts (`FontLoader`). Every
-loader is synchronous; there is no `LoadingManager`, `Cache` or
-`ObjectLoader`.
+(`.cube`, `.3dl`, image), `AnimationLoader`, `StlLoader`, `PlyLoader` and
+typeface.json fonts (`FontLoader`). The synchronous `FileLoader` supports
+local or preloaded files, `Cache` and `LoadingManager` callbacks.
+`ObjectLoader` reads a single static mesh with buffer geometry, Phong
+materials and local 2D textures. `MaterialLoader` currently accepts Phong
+materials only.
 
 **Animation.** Keyframe tracks of every value type, clips, `PropertyMixer`,
 `PropertyBinding` (position, quaternion, scale and morph influences),
@@ -245,6 +248,8 @@ a port of d3-hierarchy 3.1.2 that began in this repository.
 | [`webgpu_postprocessing_3dlut`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_postprocessing_3dlut.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_postprocessing_3dlut-progress.md) | [`webgpu_postprocessing_outline`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_postprocessing_outline.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_postprocessing_outline-progress.md) | [`webgpu_oit`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_oit.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_oit-progress.md) | [`webgpu_clipping`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_clipping.rs) |
 | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_clipping_stencil.jpg" alt="webgpu_clipping_stencil" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_clipping_stencil) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_loader_gltf_iridescence.jpg" alt="webgpu_loader_gltf_iridescence" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_loader_gltf_iridescence) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_materials_transmission.jpg" alt="webgpu_materials_transmission" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_materials_transmission) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_portal.jpg" alt="webgpu_portal" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_portal) |
 | [`webgpu_clipping_stencil`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_clipping_stencil.rs) | [`webgpu_loader_gltf_iridescence`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_loader_gltf_iridescence.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_loader_gltf_iridescence-progress.md) | [`webgpu_materials_transmission`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_materials_transmission.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_materials_transmission-progress.md) | [`webgpu_portal`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_portal.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_portal-progress.md) |
+| [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_lines_fat_wireframe.jpg" alt="webgpu_lines_fat_wireframe" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_lines_fat_wireframe) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_textures_2d-array.jpg" alt="webgpu_textures_2d-array" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_textures_2d-array) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_loader_gltf_dispersion.jpg" alt="webgpu_loader_gltf_dispersion" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_loader_gltf_dispersion) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_materials_lightmap.jpg" alt="webgpu_materials_lightmap" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_materials_lightmap) |
+| [`webgpu_lines_fat_wireframe`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_lines_fat_wireframe.rs) | [`webgpu_textures_2d-array`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_textures_2d-array.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_textures_2d-array_compressed-progress.md) | [`webgpu_loader_gltf_dispersion`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_loader_gltf_dispersion.rs) | [`webgpu_materials_lightmap`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_materials_lightmap.rs) |
 
 <sub>Our own rendered frames, one per graded example. Each thumbnail opens the example running in your browser on WebGPU ([all of them](https://oneilltomhq.github.io/three-rs/)); the caption links the ported source. See [`docs/gallery.md`](https://github.com/oneilltomhq/three-rs/blob/main/docs/gallery.md).</sub>
 <!-- gallery:end -->
@@ -258,6 +263,12 @@ for where that is going. The table's `browser` column is CI's `web-gate` job:
 the same example in headless Chrome on software WebGPU, graded against the
 same screenshots at the same threshold (see
 [Grading in the browser](https://github.com/oneilltomhq/three-rs/blob/main/web/README.md#grading-in-the-browser)).
+
+The last four rows were measured on Apple M4 Metal in a development
+build. Their frame times are local observations and use a different GPU
+and build profile from the earlier rows. The
+[verification notes](docs/verification.md#four-webgpu-scenes) describe
+the controls for the new material tests.
 
 | Three example | different pixels (of 100000) | steady frame (ms) | draw calls | triangles | browser |
 |---|---|---|---|---|---|
@@ -361,6 +372,10 @@ same screenshots at the same threshold (see
 | webgpu_loader_gltf_iridescence | 0 | 5.2 | 5 | 20851 | yes |
 | webgpu_materials_transmission | 16 | 6.3 | 4 | 9921 | yes |
 | webgpu_portal | 77 | 24.9 | 9 | 53085 (and 147336 wireframe lines) | yes |
+| webgpu_lines_fat_wireframe | 58 | 3.3 | 6 | 3427 | yes |
+| webgpu_textures_2d-array | 0 | 4.9 | 2 | 3 | yes |
+| webgpu_loader_gltf_dispersion | 0 | 5.6 | 29 | 53812 | yes |
+| webgpu_materials_lightmap | 0 | 1.8 | 5 | 923 | yes |
 
 `webgpu_compute_points` is graded like the rest and its 4 pixels mean less
 than the rest: its frame is black apart from a 2x2 block at the centre, so

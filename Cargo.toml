@@ -90,6 +90,11 @@ meshopt-rs = { version = "0.1.2", features = ["experimental"] }
 # Chromium's own libwebp decode of every WebP image in the three.js examples,
 # byte for byte: lossy, lossy with alpha and lossless.
 image-webp = "0.2.4"
+zip.workspace = true
+
+[workspace.dependencies]
+# The scanned-head volume is distributed as one deflated ZIP entry.
+zip = { version = "2.6", default-features = false, features = ["deflate"] }
 
 # Everything that only makes sense on a desktop.
 #
