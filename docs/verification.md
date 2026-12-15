@@ -1,0 +1,156 @@
+# Checking the math and animation port
+
+A passing replay means that the selected Rust functions returned the recorded
+JavaScript values on these inputs. It says nothing about the rest of the
+1,317-export inventory, the renderer, or future inputs. For images, use the
+[official grader](grader.md) and the [Metal comparison](metal.md).
+
+## Reproduce the comparison
+
+Use the [pinned three.js checkout](../README.md#building), Node 24, Rust 1.97 or
+newer with rustfmt and Clippy, and
+[Rust Anything](https://github.com/erkamyaman/rust-anything) with the
+`contract` command. The check builds a local N-API adapter. It requires
+no GPU, npm installation in three.js, subscription or hosted service.
+
+```sh
+# Use a trusted local checkout. For the M4 experiment below use revision da293894.
+export RUST_ANYTHING_DIR=/absolute/path/to/rust-anything
+(cd "$RUST_ANYTHING_DIR" && cargo build --locked)
+export RUST_ANYTHING="$RUST_ANYTHING_DIR/target/debug/rust-anything"
+export THREE_JS_DIR="$HOME/src/vendor/three.js"
+tools/verify/run.sh
+```
+
+The script checks three.js commit `5f610f5` and copies five unchanged JS
+files into a new directory under `target/verify-*/`. The [adapter](../tools/verify/sample.js)
+calls the upstream `BezierInterpolant` with a unit time interval and two
+control points. Its constructor takes plain arrays, so the sampler uses JS
+Number precision. Fourteen deterministic `MathUtils` exports are checked
+directly. The random helpers, UUIDs, quaternion mutation and typed-array
+conversions are outside this comparison.
+
+Each run saves three reports in the printed directory.
+
+| File | What to check |
+| --- | --- |
+| `original.json` | Digest and export list recorded before building the port. The script also checks that every explicit input survived and every call returned. |
+| `math-gate.json` | The gate on the four production source files for math, interval search, linear fallback and Bézier interpolation, with a minimal module tree. Includes held-out inputs. |
+| `full-replay.json` | The same adapter rebuilt against this workspace's complete `three-rs` crate, replayed against the original digest. |
+
+Running the static gate on the entire dependency also scans the renderer,
+examples in nested crates and the Node image grader. It flags size, file
+access and subprocesses. The isolated gate and full replay answer different
+questions. The full library has no passing static gate here.
+
+## A green result that missed a bug
+
+In a disposable build we made a wrong shortcut return `t` whenever the two
+handles coincide and `0 < t < 1`. It passed all 4,308 initial calls. Only 33
+of the 449 curve calls landed inside the segment. None of those 33 exercised
+the shortcut.
+
+The script adds 63 interior times for each of eight shapes. At
+`t = 0.015625` and handles `[0, 1, 0, 1]`, Three returns
+`0.5781250002259539`. The shortcut returns `0.015625`.
+
+| Build tested locally | Mismatches in 4,812 recorded calls |
+| --- | ---: |
+| Always use linear interpolation | 542 |
+| Swap time and value coordinates | 466 |
+| Linearize coincident handles | 63 |
+| Unchanged production implementation | 0 |
+
+The local run had 4,809 distinct function and argument combinations. Of 953
+curve calls, 537 sampled the interior. The math gate additionally compared
+383 fresh and 592 perturbed inputs with seed 187. The comparison was exact.
+These counts describe this run and can change with the CLI's generator.
+
+## Reproduce the curve benchmark
+
+On one Apple M4, Three.js sampled a curve in **107.64 ns**. Calling the
+generated Rust bridge once per curve took **148.26 ns**. Sending 600 curves
+in one custom N-API call took **80.28 ns per curve**, or **1.34×** the JS
+throughput. These are medians of five trials. [See the setup and raw
+trials](https://github.com/erkamyaman/rust-anything/blob/da2938941d623e5f0fda5e2384e9710f583497c4/docs/examples/three-rs/README.md).
+
+The run used [three-rs `6b2b965`](https://github.com/erkamyaman/three-rs/commit/6b2b96501e5bd5c6db78f831cb86102bdad4530c),
+three.js `5f610f5`, Node 24.22.3 and Rust
+1.100.0. Use the Rust Anything checkout at `da293894` for the commands above
+and below. After `tools/verify/run.sh` succeeds, copy its `Evidence in` path
+into `VERIFY_DIR`. Only use trusted paths. The benchmark builds and runs
+native code from the evidence directory.
+
+```sh
+export VERIFY_DIR="$PWD/target/verify-XXXXXXXX"  # replace with the printed path
+node tools/verify/curve-bench.mjs --check "$RUST_ANYTHING_DIR" "$VERIFY_DIR"
+node tools/verify/curve-bench.mjs "$RUST_ANYTHING_DIR" "$VERIFY_DIR" > "$VERIFY_DIR/timing.json"
+```
+
+`--check` compares the driver, lockfile, recording and adapters with the
+hashes from the M4 run and reads the three verification reports. The recorder
+writes the absolute input path into each explicit case. For this comparison
+only, the script replaces that path with `inputs.jsonl` in memory. The
+original recording and both contract digests stay untouched. It skips
+compilation and timing. A different generator or file formatting can change
+these hashes. The full command repeats the checks and builds the prototype
+in a temporary directory. Inspect `median_ns_per_curve` and
+`relative_speed_vs_js.packed_batch` in the JSON. A ratio above one means
+the packed call beat JavaScript on your machine.
+
+The driver keeps all 600 of the 953 curve calls with `0 ≤ t ≤ 1`, including
+duplicates and endpoints. It checks all four paths against recorded outputs
+with `Object.is` before and after timing. The batch path packs five numbers
+per curve into a fresh `Float64Array`, evaluates the curves serially using
+the isolated math modules and reads every result. Allocation, packing and
+readback count toward the time. This measures one batch size. The renderer
+and the full-library replay are separate experiments.
+
+## Play a clip
+
+Run `cargo run --locked --example bezier_clip` to play a one-second hop.
+[The example](../examples/bezier_clip.rs) uses `SceneResolver` and
+`AnimationMixer` to move a `Group` without opening a window. Halfway through,
+the node reaches `(0.778953, 0.750000, 0.000000)`. At one second the loop
+starts over. The five printed positions match the JS mixer to six decimals.
+
+`AnimationClip::parse` reads interpolation mode `2303`. In each tangent
+array, supply one `[time, value]` pair per key and component, flattened in
+key order. The handle times are absolute. The track uses a linear fallback
+when a tangent array is missing. A pair of arrays with incorrect lengths or
+nonnumeric coordinates is an error.
+
+```rust
+use three_rs::animation::AnimationClip;
+
+let clip = AnimationClip::parse(&serde_json::json!({
+    "name": "ease", "fps": 30, "tracks": [{
+        "name": ".weight", "type": "number", "interpolation": 2303,
+        "times": [0, 30], "values": [0, 1],
+        "settings": {
+            "inTangents": [0, 0, 8, 1],
+            "outTangents": [7, 0, 30, 1]
+        }
+    }]
+})).unwrap();
+let mut sampler = clip.tracks[0].create_interpolant(None).unwrap();
+assert!((sampler.evaluate(0.5)[0] - 0.7789532807934993).abs() < 1e-12);
+```
+
+`cargo test -p three-rs --test animation_keyframe_track --test animation_animation_mixer bezier`
+covers the clip boundary separately. Parsed Bézier keys and handles round
+through `Float32Array` precision before and after conversion from frames.
+The mixer test uses three independently timed channels and reverse seeks.
+
+In three.js `5f610f5`, quaternion tracks inherit the component-wise Bézier
+factory. Without handles, mode 2303 interpolates each component linearly.
+The default quaternion interpolation (2301) still uses SLERP.
+
+**Editing differs intentionally from the pinned JS revision.** This implementation
+keeps handles aligned during trim, shift, subclip extraction and conversion
+to additive animation for number, vector and color tracks. Quaternion
+additive conversion transforms the keys only. Optimization preserves keys
+with handles because equal
+endpoints can still describe a moving curve. The JS editing methods can leave
+old handle positions attached to new keys or discard such curves. The
+sampling checks above do not claim equivalence for these editing operations.
