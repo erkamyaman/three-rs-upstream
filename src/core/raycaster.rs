@@ -285,9 +285,9 @@ fn sort(intersects: &mut [Intersection]) {
 
 /// `intersect( object, raycaster, intersects, recursive )`.
 ///
-/// The layer test gates the object's own `raycast()` only: its children are
-/// visited either way. three's `propagate` flag, which a `raycast()` that
-/// returns `false` clears, exists for `LOD`, which is not ported.
+/// A layer mismatch skips only the object's own raycast. In the pinned
+/// Three.js revision LOD.raycast also permits traversal of all children
+/// when recursive is true. Pass false to pick only the selected level.
 fn intersect(
     object: &ObjectRef,
     raycaster: &Raycaster,

@@ -71,6 +71,18 @@ fn set_index_get_index() {
 }
 
 #[test]
+fn set_index_reserves_the_primitive_restart_value() {
+    let mut mesh = BufferGeometry::new();
+    mesh.set_index(&[0, 65534, 1]);
+    assert!(matches!(&mesh.index, Some(Index::U16(v)) if v == &[0, 65534, 1]));
+    mesh.set_index(&[0, 65535, 1]);
+    assert!(matches!(&mesh.index, Some(Index::U32(v)) if v == &[0, 65535, 1]));
+    // A caller supplying a typed index explicitly keeps its original array.
+    mesh.set_index_attribute(Index::U16(vec![0, 65535, 1]));
+    assert!(matches!(&mesh.index, Some(Index::U16(v)) if v == &[0, 65535, 1]));
+}
+
+#[test]
 fn apply_matrix4() {
     let mut geometry = geometry_with(vec![0.0; 6]);
 
