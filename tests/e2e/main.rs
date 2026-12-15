@@ -593,6 +593,9 @@ mod webgpu_lines_fat_raycasting;
 #[path = "../../examples/webgpu_lines_fat_wireframe.rs"]
 #[allow(dead_code)]
 mod webgpu_lines_fat_wireframe;
+#[path = "../../examples/webgpu_loader_materialx.rs"]
+#[allow(dead_code)]
+mod webgpu_loader_materialx;
 #[path = "../../examples/webgpu_loader_texture_ktx2.rs"]
 #[allow(dead_code)]
 mod webgpu_loader_texture_ktx2;
@@ -608,6 +611,9 @@ mod webgpu_materials_retroreflection;
 #[path = "../../examples/webgpu_materials_sss.rs"]
 #[allow(dead_code)]
 mod webgpu_materials_sss;
+#[path = "../../examples/webgpu_materials_texture_html.rs"]
+#[allow(dead_code)]
+mod webgpu_materials_texture_html;
 #[path = "../../examples/webgpu_materials_video.rs"]
 #[allow(dead_code)]
 mod webgpu_materials_video;
@@ -725,6 +731,12 @@ mod webgpu_volume_lighting_rectarea;
 #[path = "../../examples/webgpu_volume_lighting_traa.rs"]
 #[allow(dead_code)]
 mod webgpu_volume_lighting_traa;
+#[path = "../../examples/webgpu_vxgi.rs"]
+#[allow(dead_code)]
+mod webgpu_vxgi;
+#[path = "../../examples/webgpu_vxgi_sponza.rs"]
+#[allow(dead_code)]
+mod webgpu_vxgi_sponza;
 
 #[path = "../../examples/webgpu_tsl_raging_sea.rs"]
 #[allow(dead_code)]
@@ -8144,6 +8156,110 @@ fn webgpu_sculpt() {
     steady_frame(name, &mut app, animate, |app| app.renderer.device());
 }
 
+#[test]
+#[ignore = "Needs Node, Puppeteer and Chrome. The JS screenshot predates the asynchronous paint."]
+fn webgpu_materials_texture_html() {
+    use webgpu_materials_texture_html::{init, render_at};
+    let name = "webgpu_materials_texture_html";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    render_at(&mut app, 0.);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+}
+
+#[test]
+#[ignore = "Requires python3 tools/prepare-materialx.py to pin the remote documents and images."]
+fn webgpu_loader_materialx() {
+    use webgpu_loader_materialx::{animate, init};
+    let name = "webgpu_loader_materialx";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+#[ignore = "M4 JPEG differences: Rust 706, Three 684. See docs/parity.md for the direct comparison."]
+fn webgpu_vxgi() {
+    let name = "webgpu_vxgi";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_vxgi::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_vxgi::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, webgpu_vxgi::animate, |app| {
+        app.renderer.device()
+    });
+}
+
+#[test]
+#[ignore = "Requires node tools/prepare-sponza.mjs. Both VXGI renders differ from the JPEG."]
+fn webgpu_vxgi_sponza() {
+    let name = "webgpu_vxgi_sponza";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_vxgi_sponza::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_vxgi_sponza::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, webgpu_vxgi_sponza::animate, |app| {
+        app.renderer.device()
+    });
+}
+
 /// Exercise a compute-written 3D texture, including the second dispatch row.
 #[test]
 fn webgpu_compute_texture_3d() {
@@ -11249,6 +11365,7 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_gaussian_splat);
     rung!(webgpu_shadowmap_progressive);
     rung!(webgpu_postprocessing_ssgi_ballpool);
+    rung!(webgpu_vxgi);
     rung!(webgpu_shadowmap);
     rung!(webgpu_shadowmap_vsm);
     rung!(webgpu_shadowmap_pointlight);

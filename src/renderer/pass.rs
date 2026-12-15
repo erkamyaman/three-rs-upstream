@@ -126,7 +126,7 @@ pub struct PassState {
     /// shadowNode, light )`.
     context_shadow: RefCell<Option<ShadowContext>>,
     /// `PassNode.contextNode`'s `getAO`, from `builtinAOContext( ao )`.
-    context_ao: RefCell<Option<NodeRef>>,
+    context_ao: RefCell<Option<crate::materials::AoContext>>,
     /// `this.scene` / `this.camera`.
     scene: RefCell<Option<(SceneRef, CameraRef)>>,
 }
@@ -409,7 +409,13 @@ impl PassNode {
     /// The node is part of each material's program key, so replacing it
     /// builds new programs; keep one node for the pass's lifetime.
     pub fn set_context_ao(&self, ao: NodeRef) {
-        *self.0.context_ao.borrow_mut() = Some(ao);
+        *self.0.context_ao.borrow_mut() = Some(crate::materials::AoContext { node: ao, gi: None });
+    }
+
+    /// `builtinGIContext( ao, gi )`. Opaque materials receive diffuse
+    /// irradiance in addition to the ambient occlusion context.
+    pub fn set_context_gi(&self, ao: NodeRef, gi: NodeRef) {
+        *self.0.context_ao.borrow_mut() = Some(crate::materials::AoContext::with_gi(ao, gi));
     }
 
     /// `passNode.getTexture( 'depth' )` — the pass's own depth attachment.

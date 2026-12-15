@@ -55,7 +55,7 @@ use crate::core::Layers;
 use crate::materials::{MeshBasicNodeMaterial, ToneMapping};
 use crate::math::ColorSpace;
 use crate::nodes::display::OitRenderObjects;
-use crate::nodes::{MrtNode, NodeRef};
+use crate::nodes::MrtNode;
 
 use super::pass::ShadowContext;
 use super::render_target::RenderTarget;
@@ -93,7 +93,7 @@ pub(crate) struct RendererState {
     lighting_enabled: bool,
     camera_layers: Option<Layers>,
     context_shadow: Option<ShadowContext>,
-    context_ao: Option<NodeRef>,
+    context_ao: Option<crate::materials::AoContext>,
     render_objects: RenderObjects,
     tone_mapping: ToneMapping,
     tone_mapping_exposure: f64,
@@ -335,7 +335,10 @@ mod tests {
             lighting_enabled: false,
             camera_layers: Some(Layers::default()),
             context_shadow: None,
-            context_ao: Some(crate::nodes::tsl::float(1.0)),
+            context_ao: Some(crate::materials::AoContext::with_gi(
+                crate::nodes::tsl::float(1.0),
+                crate::nodes::tsl::vec3(0.1, 0.2, 0.3),
+            )),
             render_objects: RenderObjects {
                 oit: Some(OitRenderObjects::Accumulate),
                 ..RenderObjects::default()
@@ -364,8 +367,12 @@ mod tests {
         assert_eq!(a.camera_layers, b.camera_layers);
         assert_eq!(a.context_shadow.is_some(), b.context_shadow.is_some());
         assert_eq!(
-            a.context_ao.as_ref().map(NodeRef::key),
-            b.context_ao.as_ref().map(NodeRef::key),
+            a.context_ao
+                .as_ref()
+                .map(|ao| (ao.node.key(), ao.gi.as_ref().map(|node| node.key()))),
+            b.context_ao
+                .as_ref()
+                .map(|ao| (ao.node.key(), ao.gi.as_ref().map(|node| node.key()))),
             "context ao"
         );
         assert_eq!(a.render_objects.oit, b.render_objects.oit);

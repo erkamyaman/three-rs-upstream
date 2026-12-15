@@ -40,3 +40,4 @@ pub mod sun_shadow;
 pub mod text_geometry;
 pub mod textures;
 pub mod tile_shadow;
+pub mod vxgi;

@@ -284,6 +284,14 @@
     "examples/models/gltf/IridescentDishWithOlives.glb",
     "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
   ],
+  "webgpu_loader_materialx": [
+    "examples/materialx/resources/Images/grid.png",
+    "examples/models/gltf/ShaderBall.glb",
+    "examples/textures/brick_bump.jpg",
+    "examples/textures/brick_diffuse.jpg",
+    "examples/textures/brick_roughness.jpg",
+    "examples/textures/equirectangular/san_giuseppe_bridge_2k.hdr"
+  ],
   "webgpu_loader_texture_ktx2": [
     "examples/fonts/droid/droid_sans_mono_regular.typeface.json",
     "examples/textures/ktx2/2d_astc4x4.ktx2",
@@ -417,6 +425,10 @@
   "webgpu_materials_sss": [
     "examples/models/fbx/bunny_thickness.jpg",
     "examples/models/fbx/stanford-bunny.fbx"
+  ],
+  "webgpu_materials_texture_html": [
+    "examples/textures/758px-Canestra_di_frutta_(Caravaggio).jpg",
+    "examples/webgpu_materials_texture_html.html"
   ],
   "webgpu_materials_texture_manualmipmap": [
     "examples/textures/758px-Canestra_di_frutta_(Caravaggio).jpg"
@@ -753,6 +765,8 @@
     "examples/textures/colors.png"
   ],
   "webgpu_volume_perlin": [],
+  "webgpu_vxgi": [],
+  "webgpu_vxgi_sponza": [],
   "webgpu_water": [
     "examples/models/gltf/pool.glb",
     "examples/textures/equirectangular/moonless_golf_2k.hdr.jpg",

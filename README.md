@@ -44,12 +44,11 @@ and prints its position at five points in the loop.
 
 **Status: 155 of 215 gradeable three.js WebGPU pages graded (16 N.A.).**
 
-Three ships 231 WebGPU pages at the pinned revision. The [inventory](docs/parity.md)
-identifies the 16 that need a live session, a benchmark or another test
-outside the image grader. Another 52 ports have ignored reference tests.
-Among the other 8 pages, four have Rust examples without a screenshot
-test and 4 lack a matching example file. The [page inventory](docs/verification.md#count-the-pages)
-lists all five categories. The
+All 215 gradeable pages have Rust examples. The [page inventory](docs/verification.md#count-the-pages)
+separates 155 default image comparisons, 56 opt-in comparisons and four
+examples without reference tests. The [other 16 pages](docs/parity.md#pages)
+need a live session, a benchmark or a different test. A port can still
+differ in interaction, appearance or timing. The
 [GPU blur test](docs/verification.md#check-the-gpu-blur) exercises five
 frames independently of the ignored screenshot.
 
@@ -476,9 +475,9 @@ asserts. The triangle counts are the CPU-side counts `renderer.info()` records
 for an indirect draw, as three's does, not what the GPU was told to draw.
 
 The native viewer also includes pages outside the browser suite. Four
-examples have no reference test yet. Others have opt-in comparisons where
-the original JavaScript also misses the stored image. The [full list of
-52 opt-in tests](docs/parity.md#pages) records each discrepancy. The
+examples have no reference test yet. Some examples require extra assets or
+runtime dependencies. In others, the original JavaScript also misses the stored image. The [full list of
+56 opt-in tests](docs/parity.md#pages) records each discrepancy. The
 [device comparison](docs/verification.md#six-graded-scenes-and-two-controls)
 shows how a visually identical result can miss the JPEG.
 
@@ -595,7 +594,7 @@ measured; add `--screenshot out.png` to keep the last frame. It also writes
 the count ladder sits beside the time one. The e2e harness writes the same
 strip per rung (`steady-strip.png`) and one for the geometry-mutation case.
 
-The viewer embeds an asset list for all 200 viewer scenes so it can report a missing
+The viewer embeds an asset list for all 204 viewer scenes so it can report a missing
 file before opening the GPU. After changing a scene, refresh the browser
 manifests first for graded examples. The following command reuses those
 manifests and traces the remaining examples on the GPU.
