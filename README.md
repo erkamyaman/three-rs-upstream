@@ -15,6 +15,33 @@ from Three's node graph (TSL) by a port of Three's `NodeBuilder`, the way
 correctness is judged by Three's own examples and reference screenshots, not
 by scenes written for the port.
 
+## Render a frame
+
+From the repository root, use Rust 1.90 or later and a Metal device on macOS
+or a Vulkan device on Linux. The first scene needs no downloaded assets.
+
+```sh
+cargo run --locked --bin viewer -- shadowmap --time 0 --screenshot frame.png
+cargo run --locked --bin viewer -- shadowmap
+cargo run --locked --bin viewer -- --list
+```
+
+The first command saves an 800 × 500 PNG. The second opens a window.
+Press `[` and `]` to switch between examples with locally available assets.
+Press Esc to quit. Run the viewer with
+`--help` for camera controls, output sizes and time series.
+[Set up three.js](#building) for examples that use its textures or models.
+
+Without a GPU, run `cargo run --locked --example bezier_clip`. The
+[example](examples/bezier_clip.rs) animates a scene node from a JSON clip
+and prints its position at five points in the loop.
+
+[Check the math and animation port](docs/verification.md) ·
+[Compare Metal with the original JS](docs/metal.md) ·
+[Read the coverage table](docs/parity.md)
+
+## Coverage
+
 **Status: 100 of 215 gradeable three.js WebGPU pages graded (16 N.A.).** Early,
 working, incomplete. Three ships 231 `webgpu_*` pages; 16 cannot grade against
 a reference frame (XR sessions, editor UIs, benchmarks, video and DOM layout:
@@ -24,8 +51,11 @@ the grading machine (the same table lists them), and the `webgpu_*` examples
 in the gallery below pass the grader. The rest (and Three's 600-odd examples
 overall) have not been attempted. The API follows Three's object model but is
 not stable. Vulkan on Linux is the reference backend; Metal on macOS has
-been run once (Apple M4: 97 of the 100 graded examples pass, three miss
-by 116 to 240 pixels).
+passed 97 of the 100 graded examples and all seven renderer gates on an Apple
+M4. The other three miss their reference JPEG by 116 to 240 pixels. In the
+[same-device check](docs/metal.md), the original JavaScript missed by the same
+counts. All three direct comparisons had zero pixels above Three's threshold.
+The official failures remain visible.
 
 [`docs/parity.md`](docs/parity.md) judges every three.js export, row by row,
 as present, partial or absent in the port, with the test or graded example
@@ -40,10 +70,9 @@ three.js export, its verdict and the test or graded example that checks it.
 **Math and core.** The math library whole: vectors, `Matrix2`/`3`/`4`,
 `Quaternion`, `Euler`, `Color` with `ColorManagement`, `Box2`/`Box3`,
 `Sphere`, `Plane`, `Ray`, `Line3`, `Triangle`, `Frustum`, `Spherical`,
-`Cylindrical`, `SphericalHarmonics3` and the interpolants, each with its
-QUnit port. `MathUtils` has the interpolation and power-of-two helpers but
-not the random, UUID or `normalize` ones, and there is no
-`BezierInterpolant`. The `Object3D` scene graph with layers, typed scene
+`Cylindrical`, `SphericalHarmonics3` and the interpolants, including
+`BezierInterpolant`. `MathUtils` has interpolation and power-of-two
+helpers. Random, UUID and `normalize` helpers are still missing. The `Object3D` scene graph with layers, typed scene
 events and render hooks; `BufferGeometry` with groups, draw ranges, morph
 and instanced attributes; typed `BufferAttribute`s (every array type three
 uses, `normalized`) and interleaved buffers; `Raycaster` and `Timer`. All
@@ -151,8 +180,9 @@ loader is synchronous; there is no `LoadingManager`, `Cache` or
 `PropertyBinding` (position, quaternion, scale and morph influences),
 `AnimationAction`, `AnimationMixer` (its `loop` / `finished` events are a
 `MixerEvent` queue drained with `take_events()`), `AnimationObjectGroup` and
-`AnimationUtils`. Bézier tracks have no
-interpolant.
+`AnimationUtils`. Bézier number, vector, color and quaternion tracks use independent
+time and value handles for each component. The [clip example](docs/verification.md#play-a-clip)
+shows the JSON layout and explains how editing differs from three.js.
 
 **Workspace crate.** `sdf-text`: signed-distance-field text rendering with
 a `BatchedText` object (ttf-parser outlines, analytic rasteriser), and the
@@ -468,6 +498,17 @@ measured; add `--screenshot out.png` to keep the last frame. It also writes
 the count ladder sits beside the time one. The e2e harness writes the same
 strip per rung (`steady-strip.png`) and one for the geometry-mutation case.
 
+The viewer embeds an asset list for all 112 scenes so it can report a missing
+file before opening the GPU. After changing a scene, refresh the browser
+manifests first for graded examples. The following command reuses those
+manifests and traces the remaining examples on the GPU.
+
+```sh
+cargo test --locked --bin viewer generate_viewer_assets -- --ignored --test-threads=1
+cp target/viewer_assets.json src/bin/viewer_assets.json
+cargo test --locked --bin viewer --test viewer_cli
+```
+
 ### Addons
 
 three.js keeps its controls, loaders and helpers out of core, in
@@ -513,7 +554,7 @@ cargo run --release -p three-rs-controls --bin heli -- \
 
 ### Running the examples and the e2e grader
 
-The examples load their textures and models from Three's own `examples/`
+Examples with external assets load their textures and models from Three's own `examples/`
 directory, and the grader reads Three's reference screenshots and runs its
 comparator under node. So they need a three.js checkout:
 
@@ -532,7 +573,17 @@ real Vulkan adapter, which is how the reference numbers were calibrated
 (`rung0/RUNG0.md`). `docs/grader.md` says what the grader reproduces and
 what a pass means.
 
-Two more checkouts are optional:
+The `sdf-text` treemap tests also need `flare.json`. To fetch just that
+[public dataset](https://observablehq.com/@d3/treemap/2) and check its SHA-256
+without cloning d3-gallery, run these commands from the repository root.
+
+```sh
+node tools/prepare-treemap.mjs
+export D3_GALLERY_DIR="$PWD/target/d3-gallery"
+cargo test --locked -p sdf-text --test d3_treemap_labels -- --test-threads=1
+```
+
+You can also point the tests at existing checkouts.
 
 | env var | default | needed by |
 |---|---|---|
