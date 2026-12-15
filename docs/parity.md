@@ -10,9 +10,9 @@ This table preserves the upstream snapshot and its totals. The historical
 `tests/animation_keyframe_track.rs` and `tests/animation_animation_mixer.rs`
 for the current checks. No new WebGPU page is counted for that change.
 
-The current WebGPU suite adds 34 graded scenes to the original 100. The 215
-gradeable pages comprise 134 graded entries, 26 ignored reference tests
-and 55 other pages. An entry in the suite can still fail on a given GPU.
+The current WebGPU suite adds 38 graded scenes to the original 100. The 215
+gradeable pages comprise 138 graded entries, 30 ignored reference tests
+and 47 other pages. An entry in the suite can still fail on a given GPU.
 Run the [verification steps](verification.md#four-webgpu-scenes) to check
 the new entries on your machine.
 
@@ -77,11 +77,11 @@ TSL by family:
 | materialx | 49 | 48 | 0 | 1 | 0 |
 | utils | 77 | 47 | 16 | 4 | 10 |
 
-Graded examples: 134 (the rows of the README's graded table, `webgpu_textures_2d-array_compressed` among them; its `rung!` spells the name with an underscore). 26 more have opt-in screenshot tests because Three itself fails the reference on the hardware listed below. A row whose only check is one of those is Partial.
+Graded examples: 138 (the rows of the README's graded table, `webgpu_textures_2d-array_compressed` among them; its `rung!` spells the name with an underscore). 30 more have opt-in screenshot tests because Three itself fails the reference on the hardware listed below. A row whose only check is one of those is Partial.
 
 ### Pages
 
-three ships 231 `webgpu_*` pages at 5f610f5. The README headline counts graded pages out of the gradeable ones, and the two tables below are what takes a page out of that denominator or keeps it out of the graded count (#293). A page is **N.A.** when no frame of it can be diffed against three's reference on a headless, session-less, media-less grading machine; the pieces of an N.A. page that are portable are judged as rows above, and the page itself is not a port target. A page is **ignored** when it is ported and its e2e test exists but is `#[ignore]`d because three.js itself fails its own reference screenshot on a tested GPU. The original 15 results use Intel Iris Xe, Mesa 25.3, Vulkan. The ping-pong, point light, particle, storage buffer, bitonic sort, centroid sampling, projector, area light, box-projected reflection, bird and attractor results use Apple M4 Metal. Of the 17 pages #293 lists, 16 are N.A. and one (`webgpu_sandbox`) turns out to be an ordinary scene and now passes the grader. In total, 26 pages are ignored. The suite grades 134 of the 215 gradeable pages.
+three ships 231 `webgpu_*` pages at 5f610f5. The README headline counts graded pages out of the gradeable ones, and the two tables below are what takes a page out of that denominator or keeps it out of the graded count (#293). A page is **N.A.** when no frame of it can be diffed against three's reference on a headless, session-less, media-less grading machine; the pieces of an N.A. page that are portable are judged as rows above, and the page itself is not a port target. A page is **ignored** when it is ported and its e2e test exists but is `#[ignore]`d because three.js itself fails its own reference screenshot on a tested GPU. The original 15 results use Intel Iris Xe, Mesa 25.3, Vulkan. The ping-pong, point light, particle, storage buffer, bitonic sort, centroid sampling, projector, area light, box-projected reflection, bird, attractor, material capture, cloth, reduction and linked particle results use Apple M4 Metal. Of the 17 pages #293 lists, 16 are N.A. and one (`webgpu_sandbox`) turns out to be an ordinary scene and now passes the grader. In total, 30 pages are ignored. The suite grades 138 of the 215 gradeable pages.
 
 Three's own `test/e2e/puppeteer.js` still screenshots 13 of the 17 (it excepts only the three TSL editors and `webgpu_compute_audio`), so most have a reference JPEG; the third column says what that JPEG is a picture of and why diffing the port against it would not verify the page.
 
@@ -131,6 +131,10 @@ Ported, `#[ignore]`d. Each row gives three's own score against its reference JPE
 | `webgpu_lights_rectarealight` | 129 | 129 | 0 | Both M4 frames miss the JPEG. | Check rotation and emission independently. |
 | `webgpu_materials_envmaps_bpcem` | 2698 | 2703 | 0 | The floor opts in to Adobe RGB (1998) conversion on texture load. | Switch box projection without rebuilding the probe. |
 | `webgpu_tsl_compute_attractors_particles` | 2093 | 2093 | 0 | Both M4 frames miss the JPEG. | Compare the same frame and verify that moving a handle changes the next dispatch. |
+| `webgpu_compute_reduce` | 1609 | 1864 | 1815 | The two GPU displays agree above the HTML panel. The Rust panel draws Droid Sans Mono outlines. | Check all six algorithms and the hover state separately. |
+| `webgpu_compute_cloth` | 60477 | 60121 | 0 | The first pinned frame differs substantially from the JPEG on both paths. | Check spring and collision behavior after advancing the simulation. |
+| `webgpu_tsl_vfx_linkedparticles` | 25246 | 25246 | 0 | The first spawn is dark on both paths. | Check visible links after time advances, then their decay. |
+| `webgpu_materials_matcap` | 126 | 126 | 0 | Both miss the JPEG by the same amount. | Replace the EXR and restore it to check that the surface reacts. |
 | `webgpu_compute_birds` | 508 | 508 | 0 | Both M4 frames miss the JPEG. | Check the first frame here and velocity changes separately. Rust double buffers velocities to avoid a cross-workgroup race. |
 | `webgpu_lights_projector` | 106 | 106 | 0 | Both Metal renders miss the upstream JPEG. | [Compare projected lighting](verification.md#check-shadows-and-reflections) |
 | `webgpu_centroid_sampling` | 422 | 450 | 325 | All RGB changes are in the 24-pixel caption band on M4. | [Five sampling modes](verification.md#centroid-sampling) |

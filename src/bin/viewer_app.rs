@@ -223,6 +223,10 @@ LightsRectarealight, webgpu_lights_rectarealight, "../../examples/webgpu_lights_
 MaterialsEnvmapsBpcem, webgpu_materials_envmaps_bpcem, "../../examples/webgpu_materials_envmaps_bpcem.rs";
 TslComputeAttractorsParticles, webgpu_tsl_compute_attractors_particles, "../../examples/webgpu_tsl_compute_attractors_particles.rs";
 ComputeBirds, webgpu_compute_birds, "../../examples/webgpu_compute_birds.rs";
+ComputeReduce, webgpu_compute_reduce, "../../examples/webgpu_compute_reduce.rs";
+ComputeCloth, webgpu_compute_cloth, "../../examples/webgpu_compute_cloth.rs";
+TslVfxLinkedparticles, webgpu_tsl_vfx_linkedparticles, "../../examples/webgpu_tsl_vfx_linkedparticles.rs";
+MaterialsMatcap, webgpu_materials_matcap, "../../examples/webgpu_materials_matcap.rs";
 LightsProjector, webgpu_lights_projector, "../../examples/webgpu_lights_projector.rs";
 LightsSpotlight, webgpu_lights_spotlight, "../../examples/webgpu_lights_spotlight.rs";
 PostprocessingMasking, webgpu_postprocessing_masking, "../../examples/webgpu_postprocessing_masking.rs";
@@ -310,6 +314,10 @@ LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../example
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
 CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
+LightprobesComplex, webgpu_lightprobes_complex, "../../examples/webgpu_lightprobes_complex.rs";
+Lightprobes, webgpu_lightprobes, "../../examples/webgpu_lightprobes.rs";
+TslProceduralTerrain, webgpu_tsl_procedural_terrain, "../../examples/webgpu_tsl_procedural_terrain.rs";
+LightsSunlight, webgpu_lights_sunlight, "../../examples/webgpu_lights_sunlight.rs";
 LightsDynamic, webgpu_lights_dynamic, "../../examples/webgpu_lights_dynamic.rs";
 LightsIesSpotlight, webgpu_lights_ies_spotlight, "../../examples/webgpu_lights_ies_spotlight.rs";
 ComputeParticlesRain, webgpu_compute_particles_rain, "../../examples/webgpu_compute_particles_rain.rs";
@@ -797,7 +805,34 @@ impl ApplicationHandler for Viewer {
                 self.modifiers = (state.control_key(), state.shift_key());
             }
 
-            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
+            WindowEvent::KeyboardInput { event, .. } => {
+                if let Some(Example::LightsSunlight(app)) = self.scene.as_mut() {
+                    use three_rs::addons::controls::KeyCode as FirstPersonKey;
+                    use winit::keyboard::{KeyCode, PhysicalKey};
+                    if let PhysicalKey::Code(code) = event.physical_key {
+                        let key = match code {
+                            KeyCode::KeyW => FirstPersonKey::KeyW,
+                            KeyCode::KeyS => FirstPersonKey::KeyS,
+                            KeyCode::KeyA => FirstPersonKey::KeyA,
+                            KeyCode::KeyD => FirstPersonKey::KeyD,
+                            KeyCode::KeyR => FirstPersonKey::KeyR,
+                            KeyCode::KeyF => FirstPersonKey::KeyF,
+                            KeyCode::ArrowUp => FirstPersonKey::ArrowUp,
+                            KeyCode::ArrowDown => FirstPersonKey::ArrowDown,
+                            KeyCode::ArrowLeft => FirstPersonKey::ArrowLeft,
+                            KeyCode::ArrowRight => FirstPersonKey::ArrowRight,
+                            _ => FirstPersonKey::Other,
+                        };
+                        if event.state == ElementState::Pressed {
+                            app.controls.key_down(key);
+                        } else {
+                            app.controls.key_up(key);
+                        }
+                    }
+                }
+                if event.state == ElementState::Released {
+                    return;
+                }
                 // Esc and the two switch keys are the viewer's; every other
                 // key the controls bind is the example's.
                 match event.logical_key.as_ref() {
@@ -846,6 +881,24 @@ impl ApplicationHandler for Viewer {
                 let Some(scene) = self.scene.as_mut() else {
                     return;
                 };
+                match scene {
+                    Example::LightsSunlight(app) => {
+                        if pressed {
+                            app.controls
+                                .pointer_down(event.button, event.client_x, event.client_y);
+                        } else {
+                            app.controls.pointer_up(event.button);
+                        }
+                    }
+                    Example::TslProceduralTerrain(app) if button == MouseButton::Left => {
+                        if pressed {
+                            webgpu_tsl_procedural_terrain::pointer_down(app);
+                        } else {
+                            webgpu_tsl_procedural_terrain::pointer_up(app);
+                        }
+                    }
+                    _ => {}
+                }
                 if let (Example::TslComputeAttractorsParticles(app), MouseButton::Left) =
                     (&mut *scene, button)
                 {
@@ -876,6 +929,23 @@ impl ApplicationHandler for Viewer {
                 let Some(scene) = self.scene.as_mut() else {
                     return;
                 };
+                if let Some(gpu) = &self.gpu {
+                    let (x, y) = self.cursor;
+                    let (w, h) = (f64::from(gpu.size.0), f64::from(gpu.size.1));
+                    match scene {
+                        Example::LightsSunlight(app) => app.controls.pointer_move(x, y),
+                        Example::TslProceduralTerrain(app) => {
+                            webgpu_tsl_procedural_terrain::pointer_move(app, x, y, w, h)
+                        }
+                        Example::TslVfxLinkedparticles(app) => {
+                            webgpu_tsl_vfx_linkedparticles::pointer_move(app, x, y, w, h)
+                        }
+                        Example::ComputeReduce(app) => {
+                            webgpu_compute_reduce::pointer_move(app, x, y)
+                        }
+                        _ => {}
+                    }
+                }
                 if let (None, Some(gpu)) = (self.dragging, &self.gpu) {
                     let (x, y) = self.cursor;
                     let (w, h) = (f64::from(gpu.size.0), f64::from(gpu.size.1));

@@ -356,7 +356,14 @@ pub(crate) fn setup_light(
         // normalWorld, lightProbe )`, the coefficients already scaled by the
         // intensity on the CPU.
         LightKind::Probe => {
-            let value = get_sh_irradiance_at(normal_world(), &light_probe_sh(index));
+            // A grid evaluates nine spatially varying coefficients instead
+            // of the ordinary probe's uniform coefficient array.
+            let value = match &light.shadow_map {
+                Some(ShadowMap::Analytic {
+                    color: Some(node), ..
+                }) => resolve_fn_call(node).mul(light_color_intensity(index)),
+                _ => get_sh_irradiance_at(normal_world(), &light_probe_sh(index)),
+            };
             out.push(irradiance().assign(irradiance().add(value)));
             return None;
         }

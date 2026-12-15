@@ -27,6 +27,9 @@
   "webgpu_clipping": [],
   "webgpu_clipping_stencil": [],
   "webgpu_compute_birds": [],
+  "webgpu_compute_cloth": [
+    "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
   "webgpu_compute_geometry": [
     "examples/models/gltf/LeePerrySmith/LeePerrySmith.glb"
   ],
@@ -36,6 +39,9 @@
   ],
   "webgpu_compute_particles_snow": [],
   "webgpu_compute_points": [],
+  "webgpu_compute_reduce": [
+    "examples/fonts/droid/droid_sans_mono_regular.typeface.json"
+  ],
   "webgpu_compute_sort_bitonic": [],
   "webgpu_compute_texture": [],
   "webgpu_compute_texture_3d": [],
@@ -132,6 +138,8 @@
     "examples/textures/cube/pisa/py.png",
     "examples/textures/cube/pisa/pz.png"
   ],
+  "webgpu_lightprobes": [],
+  "webgpu_lightprobes_complex": [],
   "webgpu_lights_dynamic": [],
   "webgpu_lights_ies_spotlight": [
     "examples/ies/007cfb11e343e2f42e3b476be4ab684e.ies",
@@ -169,6 +177,7 @@
     "examples/models/ply/binary/Lucy100k.ply",
     "examples/textures/disturb.jpg"
   ],
+  "webgpu_lights_sunlight": [],
   "webgpu_lines_fat": [],
   "webgpu_lines_fat_raycasting": [],
   "webgpu_lines_fat_wireframe": [],
@@ -312,6 +321,11 @@
     "examples/models/json/lightmap/lightmap.json",
     "examples/models/json/lightmap/rocks.jpg",
     "examples/models/json/lightmap/stone.jpg"
+  ],
+  "webgpu_materials_matcap": [
+    "examples/models/gltf/LeePerrySmith/Infinite-Level_02_Tangent_SmoothUV.jpg",
+    "examples/models/gltf/LeePerrySmith/LeePerrySmith.glb",
+    "examples/textures/matcaps/040full.exr"
   ],
   "webgpu_materials_texture_manualmipmap": [
     "examples/textures/758px-Canestra_di_frutta_(Caravaggio).jpg"
@@ -579,11 +593,15 @@
   "webgpu_tsl_interoperability": [
     "examples/textures/planets/earth_lights_2048.png"
   ],
+  "webgpu_tsl_procedural_terrain": [
+    "examples/textures/equirectangular/pedestrian_overpass_1k.hdr"
+  ],
   "webgpu_tsl_raging_sea": [],
   "webgpu_tsl_vfx_flames": [
     "examples/textures/noises/perlin/rgb-256x256.png",
     "examples/textures/noises/voronoi/grayscale-256x256.png"
   ],
+  "webgpu_tsl_vfx_linkedparticles": [],
   "webgpu_tsl_vfx_tornado": [
     "examples/textures/noises/perlin/rgb-256x256.png"
   ],

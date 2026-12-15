@@ -14,11 +14,11 @@ and the graded and ignored pages against the native test names.
 
 | Category | Pages | Meaning |
 | --- | ---: | --- |
-| Graded | 134 | In the default image tests. A particular device can still fail. |
-| Ignored | 26 | An opt-in reference comparison exists. |
+| Graded | 138 | In the default image tests. A particular device can still fail. |
+| Ignored | 30 | An opt-in reference comparison exists. |
 | Excluded | 16 | The page needs a different test, for example XR or a benchmark. |
 | Ungraded | 4 | A matching Rust example exists without a reference test. |
-| Missing | 51 | No Rust example file of that name. Individual APIs may already work. |
+| Missing | 43 | No Rust example file of that name. Individual APIs may already work. |
 
 ### What the four ungraded scenes show
 
@@ -575,3 +575,14 @@ their JPEGs in Three.js. Run
 to compare fresh frames. Run `cargo test --test e2e -- rect_area_light_rotation box_projected_probe_switches`
 to check the effect of turning off emission, rotating the light and
 switching projection without recapturing the environment.
+
+## Replay cascade split distances
+
+Run `bash tools/verify/cascades.sh` with the same environment as the math
+replay. It snapshots the committed Rust HEAD and the pinned upstream CSM
+implementation. Its evidence directory includes the revision, both contracts
+and the inputs. The adapter compares the normalized distances rounded to
+nine decimal places. It requires all 144 combinations of three split modes,
+six depth ranges and eight cascade counts in the recording before replay.
+Rust Anything adds generated inputs, which can include invalid parameters.
+This checks the split calculation separately from shadow rendering.

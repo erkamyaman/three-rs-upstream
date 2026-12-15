@@ -6,6 +6,7 @@ mod cache;
 mod cube_texture_loader;
 #[doc(hidden)]
 pub mod draco;
+mod exr_loader;
 mod file_loader;
 mod font_loader;
 mod gif;
@@ -34,6 +35,7 @@ pub use animation_loader::AnimationLoader;
 pub use buffer_geometry_loader::BufferGeometryLoader;
 pub use cache::Cache;
 pub use cube_texture_loader::CubeTextureLoader;
+pub use exr_loader::ExrLoader;
 pub use file_loader::{FileData, FileLoader, ResponseType, FILE_CACHE};
 pub use font_loader::{Font, FontLoader, TextDirection};
 pub use gltf_loader::{Gltf, GltfImage, GltfLoader, GltfMaterial, GltfPrimitive, GltfTexture};

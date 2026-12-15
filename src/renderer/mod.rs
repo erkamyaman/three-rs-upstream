@@ -1220,6 +1220,9 @@ pub struct Renderer {
     /// light's index in the render list — `light.shadow.map` in three.js. Filled
     /// by the shadow pass, before any material setup reads it.
     shadow_maps: HashMap<usize, ShadowMap>,
+    /// Only populated during a static probe-grid bake. Index by light id,
+    /// because scene traversal order may differ between cube faces.
+    static_point_shadows: Option<HashMap<u32, ShadowMap>>,
     /// `light.shadow.map` — the `RenderTarget` each spot/directional shadow
     /// pass draws into, kept across frames because `ShadowNode` allocates it
     /// once.
@@ -1623,6 +1626,7 @@ impl Renderer {
             shadow_map_transmitted: false,
             vsm_passes: HashMap::new(),
             shadow_maps: HashMap::new(),
+            static_point_shadows: None,
             shadow_targets: HashMap::new(),
             cube_shadow_targets: HashMap::new(),
             float32_filterable,
@@ -2937,7 +2941,19 @@ impl Renderer {
                         .is_some_and(|l| l.kind == LightKind::Point && l.shadow.is_some())
             };
             if is_point {
+                let id = node.borrow().id;
+                if let Some(map) = self
+                    .static_point_shadows
+                    .as_ref()
+                    .and_then(|cache| cache.get(&id))
+                {
+                    self.shadow_maps.insert(index, map.clone());
+                    continue;
+                }
                 self.render_point_shadow(index, node, scene, camera);
+                if let Some(cache) = &mut self.static_point_shadows {
+                    cache.insert(id, self.shadow_maps[&index].clone());
+                }
                 continue;
             }
 
@@ -3349,6 +3365,15 @@ impl Renderer {
             }
         });
         moments
+    }
+
+    /// Static probe captures rerender the same six point-shadow faces only
+    /// once per light. The normal frame loop always refreshes its shadow map.
+    pub(crate) fn with_static_point_shadows<T>(&mut self, bake: impl FnOnce(&mut Self) -> T) -> T {
+        let previous = self.static_point_shadows.replace(HashMap::new());
+        let result = bake(self);
+        self.static_point_shadows = previous;
+        result
     }
 
     /// `PointShadowNode.renderShadow()` + `PointLightShadow.updateMatrices()`:
