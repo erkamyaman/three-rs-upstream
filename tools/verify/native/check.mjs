@@ -9,18 +9,33 @@ const expected = ['seeded', 'uuid', 'randomFloat', 'randomInteger', 'randomSprea
   'normalized', 'denormalized', 'lodSweep', 'textureBytes', 'crease', 'urlBase', 'resolvePath'].sort();
 const cases = lines('bridge/cases.jsonl');
 const inputs = lines('inputs.jsonl');
-const key = row => JSON.stringify([row.fn, row.args]);
+assert.equal(inputs.length, 660, 'unexpected number of explicit inputs');
 assert.equal(original.passed, true);
 assert.deepEqual(original.missing, []);
 assert.equal(original.bridge, 'napi-rs');
 assert.equal(original.side, 'original');
 assert.match(original.sha256, /^[0-9a-f]{64}$/);
+if (Object.hasOwn(process.env, 'THREE_EXPECT_CASES')) {
+  assert.match(process.env.THREE_EXPECT_CASES, /^[0-9a-f]{64}$/);
+  assert.equal(original.portable_cases_sha256, process.env.THREE_EXPECT_CASES,
+    'original receipt does not match THREE_EXPECT_CASES');
+}
 assert.deepEqual(original.functions.sort(), expected);
 assert.equal(original.cases, cases.length);
 assert.deepEqual([...new Set(cases.map(row => row.fn))].sort(), expected);
 assert.ok(cases.every(row => Object.hasOwn(row, 'ok')));
-const recorded = new Set(cases.map(key));
-for (const row of inputs) assert.ok(recorded.has(key(row)), key(row));
+// Generated probes can duplicate explicit calls. Only an input's own
+// provenance proves that its particular line survived recording.
+const pending = new Map(inputs.map((input, index) => [index + 1, input]));
+for (const { fn, args, from } of cases) {
+  if (from?.source !== 'inputs') continue;
+  assert.equal(path.win32.basename(from.file), 'inputs.jsonl', 'wrong explicit input file');
+  const input = pending.get(from.line);
+  assert.ok(input, `unknown or duplicate explicit input line ${from.line}`);
+  assert.deepEqual({ fn, args }, input, `wrong call at explicit input line ${from.line}`);
+  pending.delete(from.line);
+}
+assert.equal(pending.size, 0, `missing explicit input lines: ${[...pending.keys()].join(', ')}`);
 if (process.argv[3] === '--replayed') {
   const replay = JSON.parse(read('full-replay.json'));
   assert.equal(replay.side, 'rust');
@@ -31,6 +46,10 @@ if (process.argv[3] === '--replayed') {
   assert.equal(replay.cases, cases.length);
   assert.equal(replay.matched, cases.length);
   assert.equal(replay.sha256, original.sha256);
+  if (Object.hasOwn(original, 'portable_cases_sha256')) {
+    assert.equal(replay.portable_cases_sha256, original.portable_cases_sha256,
+      'portable cases changed during replay');
+  }
   console.log(`${replay.matched} calls matched across ${expected.length} probes, including ${inputs.length} explicit cases`);
 } else {
   console.log(original.sha256);
