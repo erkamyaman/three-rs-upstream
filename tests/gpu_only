@@ -88,3 +88,5 @@ three-rs/renderer_tsl_wood
 three-rs/renderer_custom_fog
 three-rs/renderer_dynamic_cubemap
 three-rs/renderer_compute_rasterizer
+three-rs/renderer_instancing_morph
+three-rs/renderer_skinning_instancing
