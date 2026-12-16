@@ -68,3 +68,5 @@ three-rs/tsl_vfx_tornado
 three-rs/renderer_bitonic_sort
 three-rs/renderer_bitonic_demo
 three-rs/renderer_centroid_sampling
+three-rs/renderer_shadow_contact
+three-rs/renderer_shadowmap_csm
