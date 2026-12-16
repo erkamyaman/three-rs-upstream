@@ -344,6 +344,9 @@ mod webgpu_equirectangular;
 #[path = "webgpu_fog_height.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_fog_height;
+#[path = "webgpu_gaussian_splat.rs"]
+#[allow(dead_code)]
+mod webgpu_gaussian_splat;
 #[path = "webgpu_generator_building.rs"]
 #[allow(dead_code)]
 mod webgpu_generator_building;
@@ -425,6 +428,9 @@ mod webgpu_reflection_blurred;
 #[path = "webgpu_reflection_roughness.rs"]
 #[allow(dead_code)]
 mod webgpu_reflection_roughness;
+#[path = "webgpu_sculpt.rs"]
+#[allow(dead_code)]
+mod webgpu_sculpt;
 #[path = "webgpu_shadowmap_array.rs"]
 #[allow(dead_code)]
 mod webgpu_shadowmap_array;
@@ -936,6 +942,10 @@ const GRADED: &[(&str, fn())] = &[
         "webgpu_materials_sss",
         || drop(webgpu_materials_sss::init()),
     ),
+    ("webgpu_gaussian_splat", || {
+        drop(webgpu_gaussian_splat::init())
+    }),
+    ("webgpu_sculpt", || drop(webgpu_sculpt::init())),
 ];
 
 /// Where the committed manifests live, one `<example>.json` each.

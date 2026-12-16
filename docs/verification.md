@@ -14,11 +14,11 @@ and the graded and ignored pages against the native test names.
 
 | Category | Pages | Meaning |
 | --- | ---: | --- |
-| Graded | 153 | In the default image tests. A particular device can still fail. |
-| Ignored | 49 | An opt-in reference comparison exists. |
+| Graded | 155 | In the default image tests. A particular device can still fail. |
+| Ignored | 52 | An opt-in reference comparison exists. |
 | Excluded | 16 | The page needs a different test, for example XR or a benchmark. |
 | Ungraded | 4 | A matching Rust example exists without a reference test. |
-| Missing | 9 | No Rust example file of that name. Individual APIs may already work. |
+| Missing | 4 | No Rust example file of that name. Individual APIs may already work. |
 
 ### What the four ungraded scenes show
 
@@ -586,3 +586,12 @@ nine decimal places. It requires all 144 combinations of three split modes,
 six depth ranges and eight cascade counts in the recording before replay.
 Rust Anything adds generated inputs, which can include invalid parameters.
 This checks the split calculation separately from shadow rendering.
+
+### Splat picking, sculpting and moving light
+
+Run `cargo test --test renderer_gaussian_splat --test renderer_sculpt --test renderer_shadowmap_progressive --test renderer_postprocessing_ssgi_ballpool` with the pinned three.js checkout.
+
+* The splat demo loads Renaud's [Lion](https://superspl.at/scene/56155c3f) (CC BY 4.0) from that checkout. Click to pick an ellipsoid, drag to orbit. Its point centers determine framing. The wider covariance bounds determine the sort range. The grader includes the instanced draw in the frame counters. The alternate SPLAT and SPZ v4 sources and inspector are outside this port.
+* In the sculpt demo, drag across the sphere to sculpt or start outside it to orbit. Keys 1 through 9 select Clay, Brush, Inflate, Smooth, Flatten, Pinch, Crease, Drag and Scale. Use brackets for size, N for negative and W for wireframe. The test checks vertex positions for fixed topology and reads the GLB export back. Adaptive strokes batch disjoint edges and can produce a different mesh order than the JS octree.
+* In the native viewer, drag the light and receiver handles in the progressive light map. In the ball pool, move the light with the pointer and hold the left button to interact. The reference checks stay opt-in for both. A first-frame match cannot establish that an accumulation history or collision solver works.
+* The image-based lighting rasterizer uses the damaged helmet. Run `node tools/prepare-rasterizer-ibl.mjs` before starting the native example, then `cargo test --test renderer_rasterizer_ibl ibl_visibility -- --ignored`. The check reads back both raster queues and the depth hierarchy. The native viewer accepts first-person controls. Output modes, grids and error cutoffs are available from the Rust example.

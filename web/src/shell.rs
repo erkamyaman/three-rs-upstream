@@ -340,6 +340,8 @@ LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../example
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
 CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
+Sculpt, webgpu_sculpt, "../../examples/webgpu_sculpt.rs";
+GaussianSplat, webgpu_gaussian_splat, "../../examples/webgpu_gaussian_splat.rs";
 MaterialsSss, webgpu_materials_sss, "../../examples/webgpu_materials_sss.rs";
 MaterialsRetroreflection, webgpu_materials_retroreflection, "../../examples/webgpu_materials_retroreflection.rs";
 LightsClustered, webgpu_lights_clustered, "../../examples/webgpu_lights_clustered.rs";
@@ -950,6 +952,22 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
                 let _ = canvas.focus();
                 event.prevent_default();
                 let mut page = page.borrow_mut();
+                if event.button() == 0 {
+                    if let Example::Sculpt(app) = &mut page.example {
+                        webgpu_sculpt::pointer_down(
+                            app,
+                            event.offset_x().into(),
+                            event.offset_y().into(),
+                        );
+                    }
+                }
+                if let Example::GaussianSplat(app) = &mut page.example {
+                    webgpu_gaussian_splat::pointer_down(
+                        app,
+                        event.offset_x().into(),
+                        event.offset_y().into(),
+                    );
+                }
                 if let Some((controls, mut camera)) = page.example.controls_and_camera() {
                     controls.pointer_down(&mut camera, &pointer_event(&event));
                 };
@@ -972,6 +990,14 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
                 if let Example::Lensflares(app) = &mut page.example {
                     app.controls
                         .pointer_move(f64::from(event.offset_x()), f64::from(event.offset_y()));
+                }
+                if let Example::Sculpt(app) = &mut page.example {
+                    webgpu_sculpt::pointer_move(
+                        app,
+                        event.offset_x().into(),
+                        event.offset_y().into(),
+                        event.buttons() != 0,
+                    );
                 }
                 if event.buttons() == 0 {
                     let (x, y) = (f64::from(event.offset_x()), f64::from(event.offset_y()));
@@ -996,12 +1022,45 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
         );
     }
 
+    {
+        let page = page.clone();
+        listen(
+            canvas,
+            "pointerleave",
+            true,
+            move |_: web_sys::PointerEvent| {
+                if let Example::Sculpt(app) = &mut page.borrow_mut().example {
+                    webgpu_sculpt::pointer_leave(app);
+                }
+            },
+        );
+    }
     for name in ["pointerup", "pointercancel"] {
         let page = page.clone();
         let canvas_for_release = canvas.clone();
         listen(canvas, name, true, move |event: web_sys::PointerEvent| {
             let _ = canvas_for_release.release_pointer_capture(event.pointer_id());
             let mut page = page.borrow_mut();
+            if let Example::Sculpt(app) = &mut page.example {
+                if name == "pointercancel" {
+                    webgpu_sculpt::pointer_cancel(app);
+                } else if event.button() == 0 {
+                    webgpu_sculpt::pointer_up(
+                        app,
+                        event.offset_x().into(),
+                        event.offset_y().into(),
+                    );
+                }
+            }
+            if name == "pointerup" {
+                if let Example::GaussianSplat(app) = &mut page.example {
+                    webgpu_gaussian_splat::pointer_up(
+                        app,
+                        event.offset_x().into(),
+                        event.offset_y().into(),
+                    );
+                }
+            }
             if let Example::Lensflares(app) = &mut page.example {
                 if name == "pointercancel" {
                     app.controls.pointer_cancel();
@@ -1080,6 +1139,12 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
             "keydown",
             false,
             move |event: web_sys::KeyboardEvent| {
+                if let Example::Sculpt(app) = &mut page.borrow_mut().example {
+                    if !event.repeat() && webgpu_sculpt::key(app, &event.key()) {
+                        event.prevent_default();
+                        return;
+                    }
+                }
                 let Some(key) = key_event(&event) else { return };
                 event.prevent_default();
                 let mut page = page.borrow_mut();
