@@ -4844,6 +4844,28 @@ impl Renderer {
         out
     }
 
+    /// Upload the next frame of a float storage attribute to the existing
+    /// GPU buffer. Like setting `attribute.needsUpdate`, this preserves all
+    /// views and bindings, including read-only views used by compute kernels.
+    ///
+    /// # Panics
+    ///
+    /// The input must contain exactly one tightly packed `f32`, `vec2`,
+    /// `vec4` or column-major `mat4` per array element.
+    pub fn write_storage_buffer(&mut self, array: &StorageArray, values: &[f32]) {
+        let ty = array.element_ty();
+        assert!(
+            matches!(ty, Type::F32 | Type::Vec2 | Type::Vec4 | Type::Mat4),
+            "three-rs: expected a tightly packed float storage array"
+        );
+        assert_eq!(values.len(), array.count() * ty.components());
+        if !values.is_empty() {
+            let bytes = bytemuck::cast_slice(values);
+            let buffer = self.storage_buffer(array.id().get(), bytes.len() as u64, None);
+            self.queue.write_buffer(&buffer.gpu, 0, bytes);
+        }
+    }
+
     /// Read an `instancedArray()` back to the CPU.
     ///
     /// Not a three.js method — three has `getArrayBufferAsync( attribute )`,
