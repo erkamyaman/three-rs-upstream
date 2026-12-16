@@ -1,10 +1,11 @@
-//! A dispatched workgroup processes one 64-triangle chunk. Small projected
-//! triangles walk their bounding boxes in screen space with incremental edge
-//! functions. Large boxes are deferred to the ordinary triangle pipeline.
-use super::{Buffers, Settings, INST_BITS, INST_MASK, MAX_HARDWARE, MAX_WORK, TRI_BITS, TRI_MASK};
+// A dispatched workgroup processes one 64-triangle chunk. Small projected
+// triangles walk their bounding boxes in screen space with incremental edge
+// functions. Large boxes are deferred to the ordinary triangle pipeline.
+use super::{Buffers, Settings, INST_BITS, MAX_HARDWARE, MAX_WORK, TRI_BITS};
+use three_rs::core::IndirectStorageBufferAttribute;
 use three_rs::nodes::tsl::{
     atomic_add, atomic_load, atomic_max, atomic_store, float, if_else, if_then, instance_index,
-    loop_options, to_const, to_var, uint, StorageArray,
+    loop_options, storage_struct, struct_type, to_const, to_var, uint, StorageArray, StructMember,
 };
 use three_rs::nodes::{ComputeFlow, NodeRef, Type};
 
@@ -53,8 +54,8 @@ impl Triangle<'_> {
     // wins. Integer ties within one depth bin select the larger index.
     fn write(&self, pixel: NodeRef, z: &NodeRef) -> NodeRef {
         let value = z.one_minus().sqrt().sqrt();
-        let td = value.mul(INST_MASK as f64).to_uint();
-        let id = value.mul(TRI_MASK as f64).to_uint();
+        let td = value.mul(f64::from(u32::MAX >> TRI_BITS)).to_uint();
+        let id = value.mul(f64::from(u32::MAX >> INST_BITS)).to_uint();
         let packed_t = td.shift_left(uint(TRI_BITS)).bit_or(self.id.clone());
         let packed_i = id.shift_left(uint(INST_BITS)).bit_or(self.instance.clone());
         let t = self.tri.element(pixel.clone());
@@ -130,15 +131,22 @@ impl Triangle<'_> {
     fn defer(&self, hardware: &StorageArray) -> Vec<NodeRef> {
         let queue = hardware.to_atomic();
         let n = to_var(None, atomic_add(queue.element(uint(0)), uint(1)));
-        let payload = self
-            .instance
-            .shift_left(uint(TRI_BITS))
-            .bit_or(self.id.clone());
-        let send = atomic_store(queue.element(n.add(uint(1))), payload);
-        vec![
-            n.clone(),
-            if_then(n.less_than(uint(MAX_HARDWARE)), vec![send]),
-        ]
+        let send = if TRI_BITS + INST_BITS > 32 {
+            // Helmet LODs reserve independent 16-bit triangle and 17-bit
+            // instance indices, so this queue stores two words per item.
+            let slot = n.mul(uint(2)).add(uint(1));
+            vec![
+                atomic_store(queue.element(slot.clone()), self.instance.clone()),
+                atomic_store(queue.element(slot.add(uint(1))), self.id.clone()),
+            ]
+        } else {
+            let payload = self
+                .instance
+                .shift_left(uint(TRI_BITS))
+                .bit_or(self.id.clone());
+            vec![atomic_store(queue.element(n.add(uint(1))), payload)]
+        };
+        vec![n.clone(), if_then(n.less_than(uint(MAX_HARDWARE)), send)]
     }
 }
 
@@ -209,4 +217,44 @@ pub fn kernel(
         vec![if_then(i.less_than(count.mul(uint(64))), chunk)],
         MAX_WORK as usize * 64,
     )
+}
+
+pub fn arguments(
+    name: &'static str,
+    fields: &[(&'static str, NodeRef)],
+) -> (IndirectStorageBufferAttribute, ComputeFlow) {
+    let attr = IndirectStorageBufferAttribute::new(vec![0; fields.len()], fields.len());
+    let layout = struct_type(
+        name,
+        fields
+            .iter()
+            .map(|(n, _)| StructMember::new(n, Type::U32))
+            .collect(),
+    );
+    let args = storage_struct(&attr, layout);
+    let body = fields
+        .iter()
+        .map(|(k, v)| args.get(k).assign(v.clone()))
+        .collect();
+    (attr, ComputeFlow::new(body, 1))
+}
+
+pub fn clear(buffers: &Buffers, triangles: &StorageArray, instances: &StorageArray) -> ComputeFlow {
+    let count = triangles.count();
+    let mut clear = ComputeFlow::new(
+        vec![
+            atomic_store(triangles.to_atomic().element(instance_index()), uint(0)),
+            atomic_store(instances.to_atomic().element(instance_index()), uint(0)),
+            if_then(
+                instance_index().equal(uint(0)),
+                vec![
+                    atomic_store(buffers.work_count.to_atomic().element(uint(0)), uint(0)),
+                    atomic_store(buffers.hardware.to_atomic().element(uint(0)), uint(0)),
+                ],
+            ),
+        ],
+        count,
+    );
+    clear.workgroup_size = [256, 1, 1];
+    clear
 }
