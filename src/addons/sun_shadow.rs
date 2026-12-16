@@ -21,7 +21,7 @@ struct Cascade {
     interval: SettableValue,
 }
 
-/// Two stabilized, overlapping directional-light views for opaque casters.
+/// Two stabilized, overlapping directional-light views.
 pub struct SunShadowNode {
     cascades: [Cascade; 2],
     target: RenderTarget,

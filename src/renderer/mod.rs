@@ -1213,6 +1213,9 @@ pub struct Renderer {
     pub tone_mapping: ToneMapping,
     /// `renderer.shadowMap.enabled`.
     pub shadow_map_enabled: bool,
+    /// A shadow atlas render uses the ordinary draw path, but each caster
+    /// supplies its own alpha mask, vertex deformation and cull mode.
+    pub(crate) shadow_caster_override: bool,
     /// `renderer.shadowMap.type` — `PCFShadowMap` by default.
     pub shadow_map_type: ShadowMapType,
     /// `renderer.shadowMap.transmitted` — the receivers of a spot or
@@ -1628,6 +1631,7 @@ impl Renderer {
             random: DeterministicRandom::new(),
             tone_mapping: ToneMapping::None,
             shadow_map_enabled: false,
+            shadow_caster_override: false,
             shadow_map_type: ShadowMapType::default(),
             shadow_map_transmitted: false,
             vsm_passes: HashMap::new(),
@@ -2508,7 +2512,11 @@ impl Renderer {
             // One scene override may draw meshes with different displacement
             // maps. A cached shader holds the actual texture, so distinguish
             // source bindings even when their sampler settings are identical.
-            if scene.override_material.is_some() && self.outline_selection.is_none() {
+            if self.shadow_caster_override {
+                let source = item.material(&object).unwrap_or(&self.default_material);
+                material = materials::shadow_material_for(source, self.shadow_map_type);
+                key = MaterialKey::of(source).variant(VARIANT_SHADOW);
+            } else if scene.override_material.is_some() && self.outline_selection.is_none() {
                 let source = item.material(&object).unwrap_or(&self.default_material);
                 if source.displacement_map.is_some() || material.displacement_map.is_some() {
                     key = key.variant(hash_of(&(
