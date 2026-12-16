@@ -103,3 +103,4 @@ three-rs/renderer_probe_ranges
 three-rs/renderer_sun_shadow
 three-rs/renderer_materials_retroreflection
 three-rs/renderer_materials_sss
+three-rs/renderer_gaussian_splat
