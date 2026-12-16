@@ -162,3 +162,13 @@ export function crease(height, gap, threshold) {
   const words = g => new Uint32Array(g.attributes.position.array.buffer).join(',');
   return words(new EdgesGeometry(geometry, threshold)) + '/' + words(new WireframeGeometry(geometry));
 }
+
+import { Color } from '../math/Color.js';
+
+/** @param {number} hex
+ * @returns {string} */
+export function sandboxRgba(hex) {
+  const color = new Color(hex >>> 0);
+  return [Math.floor(color.r * 255), Math.floor(color.g * 255),
+    Math.floor(color.b * 255), 255].join(',');
+}
