@@ -1,5 +1,6 @@
 //! Ports of `three.js/src/loaders`.
 
+mod animation_loader;
 mod buffer_geometry_loader;
 mod cache;
 mod cube_texture_loader;
@@ -27,6 +28,7 @@ mod stl_loader;
 pub(crate) mod texture_loader;
 mod ultra_hdr_loader;
 
+pub use animation_loader::AnimationLoader;
 pub use buffer_geometry_loader::BufferGeometryLoader;
 pub use cache::Cache;
 pub use cube_texture_loader::CubeTextureLoader;
