@@ -28,6 +28,10 @@ have their own sections after the release they ship with. The format follows [Ke
 
 ### Changed
 
+- **Duplicate glTF node names** (#375) now start at `_1` to match three.js.
+  For example, the second node named `jaw` becomes `jaw_1` instead of
+  `jaw_2`. Update lookups that depend on the old suffixes.
+
 - **One `Renderer::render`, whatever holds the camera** (#356): `render`
   takes `&Scene` and any `IntoSceneCamera` — `&mut camera` as before, or
   `&camera` for the `Rc<RefCell<_>>` a page gave to `pass( scene, camera )`.
