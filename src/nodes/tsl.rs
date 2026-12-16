@@ -4921,12 +4921,17 @@ pub fn equirect_direction(uv: impl Into<NodeRef>) -> NodeRef {
 /// this builds a fresh one per call, so bind it once per material when it is
 /// read in several places.
 pub fn matcap_uv() -> NodeRef {
+    matcap_uv_with_normal(normal_view())
+}
+
+/// Project a material's perturbed view-space normal onto the matcap.
+pub fn matcap_uv_with_normal(normal: NodeRef) -> NodeRef {
     let view = position_view_direction();
     let x = vec3_join(vec![view.z(), float(0.0), view.x().negate()]).normalize();
     let y = view.cross(x.clone());
     to_var(
         Some("matcapUV"),
-        vec2_join(vec![x.dot(normal_view()), y.dot(normal_view())])
+        vec2_join(vec![x.dot(normal.clone()), y.dot(normal)])
             .mul(0.495)
             .add(0.5),
     )
@@ -6000,36 +6005,37 @@ pub(crate) fn light_probe_sh(index: usize) -> UniformArray {
 /// the `2.0 * …` constants are folded the way JavaScript folds them, so the
 /// WGSL is three's character for character.
 pub fn get_sh_irradiance_at(normal: NodeRef, sh: &UniformArray) -> NodeRef {
+    sh_irradiance(normal, |i| sh.element(i))
+}
+
+pub(crate) fn sh_irradiance(normal: NodeRef, coefficient: impl Fn(usize) -> NodeRef) -> NodeRef {
     let (x, y, z) = (normal.x(), normal.y(), normal.z());
 
     // band 0
-    let mut result = sh.element(0).mul(0.886227);
+    let mut result = coefficient(0).mul(0.886227);
 
     // band 1
-    result = result.add(sh.element(1).mul(2.0 * 0.511664).mul(y.clone()));
-    result = result.add(sh.element(2).mul(2.0 * 0.511664).mul(z.clone()));
-    result = result.add(sh.element(3).mul(2.0 * 0.511664).mul(x.clone()));
+    result = result.add(coefficient(1).mul(2.0 * 0.511664).mul(y.clone()));
+    result = result.add(coefficient(2).mul(2.0 * 0.511664).mul(z.clone()));
+    result = result.add(coefficient(3).mul(2.0 * 0.511664).mul(x.clone()));
 
     // band 2
     result = result.add(
-        sh.element(4)
+        coefficient(4)
             .mul(2.0 * 0.429043)
             .mul(x.clone())
             .mul(y.clone()),
     );
     result = result.add(
-        sh.element(5)
+        coefficient(5)
             .mul(2.0 * 0.429043)
             .mul(y.clone())
             .mul(z.clone()),
     );
-    result = result.add(
-        sh.element(6)
-            .mul(z.mul(z.clone()).mul(0.743125).sub(0.247708)),
-    );
-    result = result.add(sh.element(7).mul(2.0 * 0.429043).mul(x.clone()).mul(z));
+    result = result.add(coefficient(6).mul(z.mul(z.clone()).mul(0.743125).sub(0.247708)));
+    result = result.add(coefficient(7).mul(2.0 * 0.429043).mul(x.clone()).mul(z));
     result.add(
-        sh.element(8)
+        coefficient(8)
             .mul(0.429043)
             .mul(x.mul(x.clone()).sub(y.mul(y.clone()))),
     )

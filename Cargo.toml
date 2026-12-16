@@ -91,6 +91,7 @@ meshopt-rs = { version = "0.1.2", features = ["experimental"] }
 # byte for byte: lossy, lossy with alpha and lossless.
 image-webp = "0.2.4"
 zip.workspace = true
+exr = { version = "1.74.2", default-features = false }
 
 [workspace.dependencies]
 # The scanned-head volume is distributed as one deflated ZIP entry.

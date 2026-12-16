@@ -112,7 +112,12 @@ struct Cascade {
     interval: SettableValue,
 }
 
-fn filtered(index: usize, cascade: usize, matrix: NodeRef, depth: DepthTexture) -> NodeRef {
+pub(super) fn filtered(
+    index: usize,
+    cascade: usize,
+    matrix: NodeRef,
+    depth: DepthTexture,
+) -> NodeRef {
     let world = position_world().add(normal_world().mul(shadow_normal_bias(index)));
     let projected = matrix.mul(vec4_join(vec![world, float(1.)]));
     let p = projected.xyz().div(projected.w());
@@ -137,11 +142,7 @@ fn filtered(index: usize, cascade: usize, matrix: NodeRef, depth: DepthTexture) 
         shadow_coord: coord,
         dp: None,
     });
-    mix(
-        float(1.),
-        inside.select(factor, float(1.)),
-        shadow_intensity(index),
-    )
+    inside.select(factor, float(1.))
 }
 
 /// Per-camera set of stabilized shadow maps for a directional light.
@@ -180,7 +181,11 @@ impl CsmShadowNode {
             let (transform, matrix) =
                 uniform_settable(Type::Mat4, Matrix4::identity().elements.to_vec());
             let (span, interval) = uniform_settable(Type::Vec2, vec![0., 1.]);
-            let sample = filtered(light_index, i, transform, depth);
+            let sample = mix(
+                float(1.),
+                filtered(light_index, i, transform, depth),
+                shadow_intensity(light_index),
+            );
             let (mut lo, mut hi) = (span.x(), span.y());
             let update = if fade {
                 let middle = lo.add(hi.clone()).mul(0.5);
@@ -304,6 +309,25 @@ pub(super) fn render_shadow_maps<'a>(
     material: &mut Option<MeshBasicNodeMaterial>,
     maps: impl Iterator<Item = (&'a mut LightShadow, &'a RenderTarget, u32)>,
 ) {
+    with_shadow_casters(renderer, scene, material, |renderer, scene| {
+        for (shadow, target, layer) in maps {
+            let ShadowCamera::Orthographic(camera) = &mut shadow.camera else {
+                unreachable!("directional light required");
+            };
+            target.set_depth_layer(layer);
+            renderer.set_render_target(Some(target.clone()));
+            renderer.render(scene, camera);
+        }
+    });
+}
+
+// Sun shadows share the caster setup, but use two viewports in one atlas.
+pub(super) fn with_shadow_casters(
+    renderer: &mut Renderer,
+    scene: &mut Scene,
+    material: &mut Option<MeshBasicNodeMaterial>,
+    draw: impl FnOnce(&mut Renderer, &Scene),
+) {
     let mut renderer = renderer.reset_state();
     let shadows = renderer.shadow_map_enabled;
     renderer.shadow_map_enabled = false;
@@ -318,14 +342,7 @@ pub(super) fn render_shadow_maps<'a>(
             hidden.push(node.clone());
         }
     });
-    for (shadow, target, layer) in maps {
-        let ShadowCamera::Orthographic(camera) = &mut shadow.camera else {
-            unreachable!("directional light required");
-        };
-        target.set_depth_layer(layer);
-        renderer.set_render_target(Some(target.clone()));
-        renderer.render(scene, camera);
-    }
+    draw(&mut renderer, scene);
     for node in hidden {
         node.borrow_mut().visible = true;
     }
