@@ -352,23 +352,24 @@ fn project_drawable(
 ) {
     // `Frustum.intersectsObject( object )` fills `object.boundingSphere` in the
     // first time it is asked for it — `if ( object.boundingSphere === null )
-    // object.computeBoundingSphere()`. `InstancedMesh` is the one payload on
-    // the ladder that sets `boundingSphere = null` in its constructor, so
-    // without this an instanced draw is culled against the single geometry
-    // sphere at the object's origin rather than the spread of its instances,
-    // and a `RoomEnvironment` loses all six boxes from four of the six PMREM
-    // faces. Cached, as three.js caches it: later `setMatrixAt` calls do not
-    // invalidate it there either.
+    // object.computeBoundingSphere()`. For both batched and instanced meshes
+    // this must include the instance transforms. The source geometry alone
+    // would cull an entire batch when the origin lies outside a shadow tile.
     {
         let needs_sphere = {
             let o = object.borrow();
             o.frustum_culled
-                && matches!(&o.payload, Payload::InstancedMesh(instanced)
-                    if instanced.bounding_sphere.is_none())
+                && match &o.payload {
+                    Payload::InstancedMesh(m) => m.bounding_sphere.is_none(),
+                    Payload::BatchedMesh(m) => m.bounding_sphere.is_none(),
+                    _ => false,
+                }
         };
         if needs_sphere {
-            if let Payload::InstancedMesh(instanced) = &mut object.borrow_mut().payload {
-                instanced.compute_bounding_sphere();
+            match &mut object.borrow_mut().payload {
+                Payload::InstancedMesh(m) => m.compute_bounding_sphere(),
+                Payload::BatchedMesh(m) => m.compute_bounding_sphere(),
+                _ => unreachable!(),
             }
         }
     }

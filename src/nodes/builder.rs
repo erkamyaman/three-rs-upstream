@@ -598,6 +598,8 @@ pub(crate) struct BuildContext {
     /// build time; the renderer pushes their conjunction around the build and
     /// keys the program on it.
     pub(crate) alpha_to_coverage_samples: bool,
+    /// Whether a viewport depth copy must bind a multisampled texture.
+    pub(crate) viewport_multisampled: bool,
     /// Addon keys (`getViewZ`, `getUV`, `TRAANode`'s, the light-data
     /// nodes'): what `context( node, { … } )` installs, and what a
     /// [`CustomNode`] reads through [`NodeBuilder::context`].
@@ -626,6 +628,7 @@ impl Default for BuildContext {
             material_metalness: None,
             material_roughness: None,
             alpha_to_coverage_samples: false,
+            viewport_multisampled: false,
             extra: HashMap::new(),
             uniform_flow: false,
             node_name: None,
@@ -1119,7 +1122,8 @@ impl NodeBuilder {
                     | SampleMode::Bias(l)
                     | SampleMode::LoadLayer(l)
                     | SampleMode::SampleLayer(l)
-                    | SampleMode::Compare(l) => v.push(l.clone()),
+                    | SampleMode::Compare(l)
+                    | SampleMode::CompareLayer(_, l) => v.push(l.clone()),
                     SampleMode::Grad(x, y) => {
                         v.push(x.clone());
                         v.push(y.clone());
@@ -1524,6 +1528,9 @@ impl NodeBuilder {
                     TextureKind::Depth2D
                 },
             ),
+            TextureSource::ShadowMap(t) if t.layers() > 1 => {
+                (t.id(), TextureKind::DepthCompare2DArray)
+            }
             TextureSource::ShadowMap(t) => (t.id(), TextureKind::DepthCompare2D),
             TextureSource::Cube(t) => (t.id(), TextureKind::Cube),
             TextureSource::DataArray(t) => (t.id(), TextureKind::Float2DArray),
@@ -2299,6 +2306,10 @@ impl NodeBuilder {
                 } else {
                     format!("textureSample( {name}, {name}_sampler, {suv}, {slayer} )")
                 }
+            }
+            SampleMode::CompareLayer(layer, depth) => {
+                let sdepth = self.generate(&depth);
+                format!("textureSampleCompare( {name}, {name}_sampler, {suv}, {layer}, {sdepth} )")
             }
             SampleMode::Compare(depth) => {
                 let sdepth = self.generate(&depth);

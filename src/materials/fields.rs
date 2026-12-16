@@ -301,7 +301,7 @@ impl Field {
         let m = material;
         match self {
             EnvMap => m.env_map.is_some(),
-            PmremEnv => m.pmrem_env.is_some(),
+            PmremEnv => m.pmrem_env.is_some() || m.env_node.is_some(),
             ColorNode => m.color_node.is_some(),
             OpacityNode => m.opacity_node.is_some(),
             AlphaTestNode => m.alpha_test_node.is_some(),

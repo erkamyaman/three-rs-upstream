@@ -407,14 +407,15 @@ fn layout_entry(binding: u32, desc: &BindingDesc) -> wgpu::BindGroupLayoutEntry 
                     TextureKind::Depth2D
                     | TextureKind::DepthMultisampled2D
                     | TextureKind::DepthCompare2D
+                    | TextureKind::DepthCompare2DArray
                     | TextureKind::DepthCube => wgpu::TextureSampleType::Depth,
                     _ => wgpu::TextureSampleType::Float { filterable: true },
                 },
                 view_dimension: match kind {
                     TextureKind::Cube | TextureKind::DepthCube => wgpu::TextureViewDimension::Cube,
-                    TextureKind::Float2DArray | TextureKind::Sampled2DArray => {
-                        wgpu::TextureViewDimension::D2Array
-                    }
+                    TextureKind::Float2DArray
+                    | TextureKind::Sampled2DArray
+                    | TextureKind::DepthCompare2DArray => wgpu::TextureViewDimension::D2Array,
                     TextureKind::Float3D => wgpu::TextureViewDimension::D3,
                     _ => wgpu::TextureViewDimension::D2,
                 },
@@ -429,9 +430,9 @@ fn layout_entry(binding: u32, desc: &BindingDesc) -> wgpu::BindGroupLayoutEntry 
             visibility: visibility.stages(),
             ty: wgpu::BindingType::Sampler(match kind {
                 TextureKind::Depth2D => wgpu::SamplerBindingType::NonFiltering,
-                TextureKind::DepthCompare2D | TextureKind::DepthCube => {
-                    wgpu::SamplerBindingType::Comparison
-                }
+                TextureKind::DepthCompare2D
+                | TextureKind::DepthCompare2DArray
+                | TextureKind::DepthCube => wgpu::SamplerBindingType::Comparison,
                 _ => wgpu::SamplerBindingType::Filtering,
             }),
             count: None,
@@ -453,6 +454,8 @@ pub struct LightState {
     pub color: Color,
     /// The light's world position through the camera's view matrix.
     pub view_position: Vector3,
+    /// The half axes of a rectangular emitter, in view space.
+    pub half_axes: [Vector3; 2],
     /// `light.distance` — the shader's `cutoffDistance`.
     pub distance: f64,
     /// `light.decay`.
@@ -497,6 +500,7 @@ impl Default for LightState {
         Self {
             color: Color::new(0.0, 0.0, 0.0),
             view_position: Vector3::new(0.0, 0.0, 0.0),
+            half_axes: [Vector3::default(); 2],
             distance: 0.0,
             decay: 2.0,
             world_position: Vector3::new(0.0, 0.0, 0.0),
@@ -1048,6 +1052,11 @@ impl UniformContext<'_> {
                 UniformSource::LightDecay(i) => vec![self.lights[*i].decay as f32],
                 UniformSource::LightViewPosition(i) => {
                     let p = self.lights[*i].view_position;
+                    vec![p.x as f32, p.y as f32, p.z as f32]
+                }
+                UniformSource::LightHalfWidth(i) | UniformSource::LightHalfHeight(i) => {
+                    let axis = usize::from(matches!(&member.source, UniformSource::LightHalfHeight(_)));
+                    let p = self.lights[*i].half_axes[axis];
                     vec![p.x as f32, p.y as f32, p.z as f32]
                 }
                 // `Morph.js`' `OnObjectUpdate`: `base.value = 1 - Σ influences`

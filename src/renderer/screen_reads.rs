@@ -37,11 +37,8 @@ pub(super) struct ScreenReads {
     /// A colour copy is possible: the pass has a single-sampled colour
     /// texture to copy from (every pass but a cube shadow face).
     color: bool,
-    /// A depth copy is possible: the pass has a depth texture and it is
-    /// single-sampled. WebGPU copies between textures of one sample count
-    /// only, and the destination is bound as `texture_depth_2d`, so under MSAA
-    /// the copy is skipped and the reading draw sees the depth texture's
-    /// previous contents (zeros, the first time).
+    /// WebGPU depth copies require identical sample counts at both ends.
+    sample_count: u32,
     depth: bool,
     /// The index the draw being built will have in the pass.
     pub(super) draw_index: usize,
@@ -96,7 +93,8 @@ impl ScreenReads {
             color_format: target.color_format,
             depth_format: target.depth_format,
             color: target.color_texture.is_some(),
-            depth: target.depth_texture.is_some() && target.sample_count == 1,
+            sample_count: target.sample_count,
+            depth: target.depth_texture.is_some(),
             draw_index: 0,
             copies: Vec::new(),
         }
@@ -159,20 +157,27 @@ impl Renderer {
         }
     }
 
+    pub(crate) fn viewport_multisampled(&self) -> bool {
+        self.screen_reads
+            .as_ref()
+            .is_some_and(|reads| reads.sample_count > 1)
+    }
+
     /// `renderer.copyFramebufferToTexture( depthTexture )` — the depth
     /// attachment, for `viewportDepthTexture()`. As
     /// [`copy_framebuffer_to_texture`](Self::copy_framebuffer_to_texture).
     pub(crate) fn copy_framebuffer_to_depth_texture(&mut self, depth: &DepthTexture) {
-        let (width, height, format, copy) = match &self.screen_reads {
+        let (width, height, format, sample_count, copy) = match &self.screen_reads {
             Some(reads) => (
                 reads.width,
                 reads.height,
                 reads
                     .depth_format
                     .unwrap_or(wgpu::TextureFormat::Depth24Plus),
+                reads.sample_count,
                 reads.depth,
             ),
-            None => (1, 1, wgpu::TextureFormat::Depth24Plus, false),
+            None => (1, 1, wgpu::TextureFormat::Depth24Plus, 1, false),
         };
 
         let current = depth
@@ -180,6 +185,7 @@ impl Renderer {
             .borrow()
             .gpu
             .clone()
+            .filter(|gpu| gpu.sample_count() == sample_count)
             .filter(|gpu| gpu.width() == width && gpu.height() == height && gpu.format() == format)
             .filter(|gpu| self.screen_read_textures.owns((true, depth.id()), gpu));
         let gpu = match current {
@@ -193,10 +199,13 @@ impl Renderer {
                         depth_or_array_layers: 1,
                     },
                     mip_level_count: 1,
-                    sample_count: 1,
+                    sample_count,
                     dimension: wgpu::TextureDimension::D2,
                     format,
-                    usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
+                    // WebGPU requires multisampled textures to be renderable.
+                    usage: wgpu::TextureUsages::COPY_DST
+                        | wgpu::TextureUsages::TEXTURE_BINDING
+                        | wgpu::TextureUsages::RENDER_ATTACHMENT,
                     view_formats: &[],
                 });
                 // The type follows the source, as three's `updateTexture(

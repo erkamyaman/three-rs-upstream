@@ -291,18 +291,18 @@ impl CsmShadowNode {
         let maps = self
             .cascades
             .iter_mut()
-            .map(|cascade| (&mut cascade.shadow, &cascade.target));
+            .map(|cascade| (&mut cascade.shadow, &cascade.target, 0));
         render_shadow_maps(renderer, scene, &mut self.material, maps);
     }
 }
 
-// Cascades render opaque casters into a series of
+// Both CSM and tiled shadows render opaque casters into a series of
 // directional depth views. Restore caller state once after the whole set.
 pub(super) fn render_shadow_maps<'a>(
     renderer: &mut Renderer,
     scene: &mut Scene,
     material: &mut Option<MeshBasicNodeMaterial>,
-    maps: impl Iterator<Item = (&'a mut LightShadow, &'a RenderTarget)>,
+    maps: impl Iterator<Item = (&'a mut LightShadow, &'a RenderTarget, u32)>,
 ) {
     let mut renderer = renderer.reset_state();
     let shadows = renderer.shadow_map_enabled;
@@ -318,10 +318,11 @@ pub(super) fn render_shadow_maps<'a>(
             hidden.push(node.clone());
         }
     });
-    for (shadow, target) in maps {
+    for (shadow, target, layer) in maps {
         let ShadowCamera::Orthographic(camera) = &mut shadow.camera else {
             unreachable!("directional light required");
         };
+        target.set_depth_layer(layer);
         renderer.set_render_target(Some(target.clone()));
         renderer.render(scene, camera);
     }
