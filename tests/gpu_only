@@ -66,3 +66,4 @@ sdf-text/d3_treemap_labels          326 of 100000 pixels off d3-three's own rend
 three-rs/renderer_storage_buffer
 three-rs/tsl_vfx_tornado
 three-rs/renderer_bitonic_sort
+three-rs/renderer_bitonic_demo

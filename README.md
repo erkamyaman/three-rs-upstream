@@ -424,13 +424,14 @@ for an indirect draw, as three's does, not what the GPU was told to draw.
 The native viewer also includes pages outside the browser suite. Four
 examples have no reference test yet. Others have opt-in comparisons where
 the original JavaScript also misses the stored image. The [full list of
-19 opt-in tests](docs/parity.md#pages) records each discrepancy. The
+20 opt-in tests](docs/parity.md#pages) records each discrepancy. The
 [device comparison](docs/verification.md#six-graded-scenes-and-two-controls)
 shows how a visually identical result can miss the JPEG.
 
 | example | why it has no grade |
 |---|---|
 | [`webgpu_lights_pointlights`](examples/webgpu_lights_pointlights.rs) | Rust and Three miss the same 208 pixels on M4. A separate test measures how each light deforms the mesh. |
+| [`webgpu_compute_sort_bitonic`](examples/webgpu_compute_sort_bitonic.rs) | Both GPU sorts finish and restart. [The first steps match](docs/verification.md#gpu-bitonic-sort), but the timers can advance before the screenshot. |
 | [`webgpu_compute_particles`](examples/webgpu_compute_particles.rs) | Both miss the same 464 pixels on M4. GPU buffer tests check gravity, bounce and pointer hits. |
 | [`webgpu_postprocessing_traa`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_postprocessing_traa.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_postprocessing_traa-progress.md) | in three's e2e exception list (`test/e2e/puppeteer.js`, "Black screen"). It is gated instead on its resolve shader against three's dump and on `tests/traa_frames.rs` |
 | [`webgpu_postprocessing_ssgi`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_postprocessing_ssgi.rs) · [notes](https://github.com/oneilltomhq/three-rs/blob/main/docs/webgpu_postprocessing_ssgi-progress.md) | in three's e2e exception list (`test/e2e/puppeteer.js`, "Black screen"). It is gated instead on its SSGI, composite and TRAA shaders against three's dump and on `tests/ssgi_frames.rs` |
@@ -539,7 +540,7 @@ measured; add `--screenshot out.png` to keep the last frame. It also writes
 the count ladder sits beside the time one. The e2e harness writes the same
 strip per rung (`steady-strip.png`) and one for the geometry-mutation case.
 
-The viewer embeds an asset list for all 131 viewer scenes so it can report a missing
+The viewer embeds an asset list for all 132 viewer scenes so it can report a missing
 file before opening the GPU. After changing a scene, refresh the browser
 manifests first for graded examples. The following command reuses those
 manifests and traces the remaining examples on the GPU.
