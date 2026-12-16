@@ -320,6 +320,12 @@ mod webgpu_compute_particles_rain;
 #[path = "webgpu_compute_particles_snow.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_particles_snow;
+#[path = "webgpu_compute_water.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_water;
+#[path = "webgpu_custom_fog_scattering.rs"]
+#[allow(dead_code)]
+mod webgpu_custom_fog_scattering;
 #[path = "webgpu_equirectangular.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_equirectangular;
@@ -407,6 +413,9 @@ mod webgpu_textures_partialupdate;
 #[path = "webgpu_tsl_procedural_terrain.rs"]
 #[allow(dead_code)]
 mod webgpu_tsl_procedural_terrain;
+#[path = "webgpu_tsl_wood.rs"]
+#[allow(dead_code)]
+mod webgpu_tsl_wood;
 
 #[path = "webgpu_loader_gltf_diffuse_roughness.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -849,6 +858,14 @@ const GRADED: &[(&str, fn())] = &[
     ("webgpu_lightprobes_complex", || {
         drop(webgpu_lightprobes_complex::init())
     }),
+    (
+        "webgpu_compute_water",
+        || drop(webgpu_compute_water::init()),
+    ),
+    ("webgpu_tsl_wood", || drop(webgpu_tsl_wood::init())),
+    ("webgpu_custom_fog_scattering", || {
+        drop(webgpu_custom_fog_scattering::init())
+    }),
 ];
 
 /// Where the committed manifests live, one `<example>.json` each.
@@ -901,14 +918,37 @@ fn render(assets: &[String]) -> String {
     out
 }
 
+/// With no filters retain the full CI inventory. Validate every name
+/// before opening a device or rewriting any manifest.
+fn select(args: impl IntoIterator<Item = String>) -> Result<(bool, BTreeSet<String>), String> {
+    let mut check = false;
+    let mut names = BTreeSet::new();
+    for arg in args {
+        if arg == "--check" {
+            check = true;
+        } else if GRADED.iter().any(|(name, _)| *name == arg) {
+            names.insert(arg);
+        } else {
+            return Err(format!("unknown graded scene or option: {arg}"));
+        }
+    }
+    Ok((check, names))
+}
+
 fn main() {
-    let check = std::env::args().any(|arg| arg == "--check");
+    let (check, names) = select(std::env::args().skip(1)).unwrap_or_else(|error| {
+        eprintln!("web_manifests: {error}");
+        std::process::exit(2)
+    });
     let dir = manifests_dir();
     std::fs::create_dir_all(&dir).expect("web_manifests: cannot create web/manifests");
 
     let mut stale = Vec::new();
 
     for (name, init) in GRADED {
+        if !names.is_empty() && !names.contains(*name) {
+            continue;
+        }
         let assets = record(name, *init);
         let rendered = render(&assets);
         let path = dir.join(format!("{name}.json"));
@@ -946,6 +986,18 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn selected_scenes_are_validated_before_writing() {
+        assert_eq!(select([]).unwrap(), (false, BTreeSet::new()));
+        let scene = GRADED[0].0.to_owned();
+        let args = [scene.clone(), "--check".into(), scene.clone()];
+        assert_eq!(
+            select(args).unwrap(),
+            (true, BTreeSet::from([scene.clone()]))
+        );
+        assert!(select([scene, "webgpu_typo".into()]).is_err());
+    }
 
     /// The README's "Examples graded green" table, by name — the same source
     /// of truth `examples/gallery.rs` parses, read the same way.

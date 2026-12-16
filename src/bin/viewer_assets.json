@@ -45,6 +45,10 @@
   "webgpu_compute_sort_bitonic": [],
   "webgpu_compute_texture": [],
   "webgpu_compute_texture_3d": [],
+  "webgpu_compute_water": [
+    "examples/models/gltf/duck.glb",
+    "examples/textures/equirectangular/blouberg_sunrise_2_1k.hdr"
+  ],
   "webgpu_cubemap_adjustments": [
     "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.bin",
     "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf",
@@ -87,6 +91,7 @@
     "examples/models/gltf/DamagedHelmet/glTF/Default_normal.jpg",
     "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
   ],
+  "webgpu_custom_fog_scattering": [],
   "webgpu_deferred": [
     "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
   ],
@@ -217,6 +222,25 @@
     "examples/models/gltf/IridescentDishWithOlives.glb",
     "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
   ],
+  "webgpu_loader_texture_ktx2": [
+    "examples/fonts/droid/droid_sans_mono_regular.typeface.json",
+    "examples/textures/ktx2/2d_astc4x4.ktx2",
+    "examples/textures/ktx2/2d_bc1.ktx2",
+    "examples/textures/ktx2/2d_bc3.ktx2",
+    "examples/textures/ktx2/2d_bc4.ktx2",
+    "examples/textures/ktx2/2d_bc5.ktx2",
+    "examples/textures/ktx2/2d_bc7.ktx2",
+    "examples/textures/ktx2/2d_etc1.ktx2",
+    "examples/textures/ktx2/2d_etc1s.ktx2",
+    "examples/textures/ktx2/2d_etc2.ktx2",
+    "examples/textures/ktx2/2d_r11g11b10_linear.ktx2",
+    "examples/textures/ktx2/2d_rgb9e5_linear.ktx2",
+    "examples/textures/ktx2/2d_rgba16_linear.ktx2",
+    "examples/textures/ktx2/2d_rgba32_linear.ktx2",
+    "examples/textures/ktx2/2d_rgba8.ktx2",
+    "examples/textures/ktx2/2d_rgba8_linear.ktx2",
+    "examples/textures/ktx2/2d_uastc.ktx2"
+  ],
   "webgpu_materials": [
     "examples/textures/alphaMap.jpg",
     "examples/textures/uv_grid_opengl.jpg"
@@ -335,6 +359,15 @@
   ],
   "webgpu_materials_transmission": [
     "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_materialx_noise": [
+    "examples/fonts/helvetiker_regular.typeface.json",
+    "examples/textures/cube/pisaHDR/nx.hdr",
+    "examples/textures/cube/pisaHDR/ny.hdr",
+    "examples/textures/cube/pisaHDR/nz.hdr",
+    "examples/textures/cube/pisaHDR/px.hdr",
+    "examples/textures/cube/pisaHDR/py.hdr",
+    "examples/textures/cube/pisaHDR/pz.hdr"
   ],
   "webgpu_mesh_batch": [],
   "webgpu_mirror": [
@@ -604,6 +637,10 @@
   "webgpu_tsl_vfx_linkedparticles": [],
   "webgpu_tsl_vfx_tornado": [
     "examples/textures/noises/perlin/rgb-256x256.png"
+  ],
+  "webgpu_tsl_wood": [
+    "examples/fonts/helvetiker_regular.typeface.json",
+    "examples/textures/equirectangular/san_giuseppe_bridge_2k.hdr"
   ],
   "webgpu_upscaling_fsr1": [
     "examples/models/gltf/LittlestTokyo.glb"

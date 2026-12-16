@@ -491,6 +491,12 @@ mod webgpu_compute_texture_3d;
 #[path = "../../examples/webgpu_compute_texture_pingpong.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_texture_pingpong;
+#[path = "../../examples/webgpu_compute_water.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_water;
+#[path = "../../examples/webgpu_custom_fog_scattering.rs"]
+#[allow(dead_code)]
+mod webgpu_custom_fog_scattering;
 #[path = "../../examples/webgpu_instance_points.rs"]
 #[allow(dead_code)]
 mod webgpu_instance_points;
@@ -533,12 +539,18 @@ mod webgpu_lines_fat_raycasting;
 #[path = "../../examples/webgpu_lines_fat_wireframe.rs"]
 #[allow(dead_code)]
 mod webgpu_lines_fat_wireframe;
+#[path = "../../examples/webgpu_loader_texture_ktx2.rs"]
+#[allow(dead_code)]
+mod webgpu_loader_texture_ktx2;
 #[path = "../../examples/webgpu_materials_envmaps_bpcem.rs"]
 #[allow(dead_code)]
 mod webgpu_materials_envmaps_bpcem;
 #[path = "../../examples/webgpu_materials_matcap.rs"]
 #[allow(dead_code)]
 mod webgpu_materials_matcap;
+#[path = "../../examples/webgpu_materialx_noise.rs"]
+#[allow(dead_code)]
+mod webgpu_materialx_noise;
 #[path = "../../examples/webgpu_mesh_batch.rs"]
 #[allow(dead_code)]
 mod webgpu_mesh_batch;
@@ -608,6 +620,9 @@ mod webgpu_tsl_vfx_linkedparticles;
 #[path = "../../examples/webgpu_tsl_vfx_tornado.rs"]
 #[allow(dead_code)]
 mod webgpu_tsl_vfx_tornado;
+#[path = "../../examples/webgpu_tsl_wood.rs"]
+#[allow(dead_code)]
+mod webgpu_tsl_wood;
 
 #[path = "../../examples/webgpu_tsl_raging_sea.rs"]
 #[allow(dead_code)]
@@ -6532,6 +6547,139 @@ fn webgpu_compute_cloth() {
     steady_frame(name, &mut app, animate, |app| app.renderer.device());
 }
 
+#[test]
+fn webgpu_tsl_wood() {
+    let name = "webgpu_tsl_wood";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_tsl_wood::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_tsl_wood::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, webgpu_tsl_wood::animate, |app| {
+        app.renderer.device()
+    });
+}
+
+#[test]
+fn webgpu_compute_water() {
+    use webgpu_compute_water::{animate, init};
+    let name = "webgpu_compute_water";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+#[ignore = "M4 JPEG differences: Rust 154, Three 154. See docs/parity.md for the direct comparison."]
+fn webgpu_materialx_noise() {
+    let name = "webgpu_materialx_noise";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_materialx_noise::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_materialx_noise::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, webgpu_materialx_noise::animate, |app| {
+        app.renderer.device()
+    });
+}
+
+#[test]
+#[ignore = "M4 JPEG differences: Rust 1738, Three 651. See docs/parity.md for the direct comparison."]
+fn webgpu_loader_texture_ktx2() {
+    use webgpu_loader_texture_ktx2::{animate, init};
+    let name = "webgpu_loader_texture_ktx2";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn webgpu_custom_fog_scattering() {
+    let name = "webgpu_custom_fog_scattering";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_custom_fog_scattering::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_custom_fog_scattering::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(
+        name,
+        &mut app,
+        webgpu_custom_fog_scattering::animate,
+        |app| app.renderer.device(),
+    );
+}
+
 /// Exercise a compute-written 3D texture, including the second dispatch row.
 #[test]
 fn webgpu_compute_texture_3d() {
@@ -9601,6 +9749,11 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_compute_cloth);
     rung!(webgpu_tsl_vfx_linkedparticles);
     rung!(webgpu_materials_matcap);
+    rung!(webgpu_compute_water);
+    rung!(webgpu_tsl_wood);
+    rung!(webgpu_custom_fog_scattering);
+    rung!(webgpu_loader_texture_ktx2);
+    rung!(webgpu_materialx_noise);
     rung!(webgpu_shadowmap);
     rung!(webgpu_shadowmap_vsm);
     rung!(webgpu_shadowmap_pointlight);
