@@ -57,6 +57,9 @@ pub struct PerspectiveCamera {
     /// The coordinate system [`update_projection_matrix`](Self::update_projection_matrix)
     /// builds the projection for.
     pub coordinate_system: CoordinateSystem,
+    /// Use reversed depth, mapping the near plane to 1 and the far plane to
+    /// 0. Also use a zero depth clear and greater-or-equal depth testing.
+    pub reversed_depth: bool,
     /// `Camera.projectionMatrix`.
     pub projection_matrix: Matrix4,
     /// `Camera.projectionMatrixInverse`.
@@ -93,6 +96,7 @@ impl PerspectiveCamera {
             film_offset: 0.0,
             // `WebGPURenderer` sets `camera.coordinateSystem` to `WebGPUCoordinateSystem`.
             coordinate_system: CoordinateSystem::WebGpu,
+            reversed_depth: false,
             projection_matrix: Matrix4::identity(),
             projection_matrix_inverse: Matrix4::identity(),
             matrix_world_inverse: Matrix4::identity(),
@@ -230,6 +234,13 @@ impl PerspectiveCamera {
             self.far,
             self.coordinate_system,
         );
+
+        if self.reversed_depth {
+            // Matrix4.makePerspective(..., reversedDepth = true). Compute the
+            // coefficients directly to retain precision at very large ranges.
+            self.projection_matrix.elements[10] = near / (self.far - near);
+            self.projection_matrix.elements[14] = self.far * near / (self.far - near);
+        }
 
         self.projection_matrix_inverse = self.projection_matrix;
         self.projection_matrix_inverse.invert();

@@ -903,6 +903,7 @@ pub struct Renderer {
     /// scene has `background === null`, so its render target clears to
     /// `(0, 0, 0, 0)` and the untouched texels are transparent.
     clear_color: [f64; 4],
+    clear_depth_value: f32,
 
     /// `CanvasTarget._viewport` — `new Vector4( 0, 0, width, height )` in
     /// *logical* pixels; the pass rectangle is this times the pixel ratio. See
@@ -1541,6 +1542,7 @@ impl Renderer {
             width: 300.0,
             height: 150.0,
             clear_color: [0.0, 0.0, 0.0, 0.0],
+            clear_depth_value: 1.0,
             // `new CanvasTarget()`: the viewport and the scissor start as the
             // whole canvas, which `setSize()` then keeps in step.
             viewport: Vector4::new(0.0, 0.0, 300.0, 150.0),
@@ -1832,6 +1834,22 @@ impl Renderer {
     /// page's `setClearColor( 0x000000, 1.0 )`.
     pub fn set_clear_color(&mut self, color: Color, alpha: f64) {
         self.clear_color = [color.r, color.g, color.b, alpha];
+    }
+
+    /// `renderer.setClearDepth()`. Use 0 with a reversed projection and
+    /// greater-or-equal depth testing. Does not clear the current target.
+    ///
+    /// # Panics
+    ///
+    /// If the depth is outside WebGPU's inclusive range from 0 to 1.
+    pub fn set_clear_depth(&mut self, depth: f32) {
+        assert!((0.0..=1.0).contains(&depth));
+        self.clear_depth_value = depth;
+    }
+
+    /// Value written on a depth clear, initially 1.
+    pub fn clear_depth_value(&self) -> f32 {
+        self.clear_depth_value
     }
 
     /// `renderer.getClearColor()`.
@@ -2995,11 +3013,17 @@ impl Renderer {
             };
             let vsm = shadow_type == ShadowMapType::Vsm;
 
-            // `ShadowNode.setupRenderTarget()`: an `rgba8unorm` colour target
+            // `ShadowNode.setupRenderTarget()`: an LDR or HDR colour target
             // — sampled only with `shadowMap.transmitted`, where it holds each
             // caster's `castShadowNode` — plus the `depth24plus`
             // `ShadowDepthTexture` every `textureSampleCompare` reads.
             let (width, height) = (map_size.x as u32, map_size.y as u32);
+            // A light may switch to HDR without changing its resolution.
+            if self.shadow_targets.get(&index).is_some_and(|target| {
+                target.texture().format() != shadow.map_type.color_gpu_format()
+            }) {
+                self.shadow_targets.remove(&index);
+            }
             let target = self
                 .shadow_targets
                 .entry(index)
@@ -3008,14 +3032,14 @@ impl Renderer {
                         width,
                         height,
                         RenderTargetOptions {
-                            texture_type: TextureType::UnsignedByte,
+                            texture_type: shadow.map_type,
                             samples: 0,
                             depth_buffer: true,
                             min_filter: TextureFilter::Linear,
                             mag_filter: TextureFilter::Linear,
                         },
                     )
-                    .expect("three-rs: the shadow target is an UnsignedByte colour type");
+                    .expect("three-rs: shadow.map_type must be a colour type");
                     let depth = DepthTexture::new();
                     depth.set_filters(TextureFilter::Linear, TextureFilter::Linear);
                     target.set_depth_texture(depth);
@@ -4373,9 +4397,8 @@ impl Renderer {
                 wgpu::RenderPassDepthStencilAttachment {
                     view,
                     depth_ops: Some(wgpu::Operations {
-                        // `Renderer._clearDepth` is 1.
                         load: if clear.depth {
-                            wgpu::LoadOp::Clear(1.0)
+                            wgpu::LoadOp::Clear(self.clear_depth_value)
                         } else {
                             wgpu::LoadOp::Load
                         },
