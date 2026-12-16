@@ -87,3 +87,4 @@ three-rs/renderer_materialx_noise
 three-rs/renderer_tsl_wood
 three-rs/renderer_custom_fog
 three-rs/renderer_dynamic_cubemap
+three-rs/renderer_compute_rasterizer
