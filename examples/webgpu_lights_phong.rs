@@ -181,9 +181,8 @@ pub fn init() -> App {
 /// The page's `animate()`. `performance.now()` is 0 under the harness, so
 /// `lightTime` is 0 and every `sin` / `cos` below collapses to a constant.
 pub fn animate(app: &mut App) {
-    // `const time = performance.now() / 1000;` — the page calls it `time` and
-    // then `lightTime`; the second name is the one the bodies below read.
-    let light_time = now_ms() / 1000.0;
+    // The page moves the lights at half speed.
+    let light_time = now_ms() / 1000.0 * 0.5;
 
     {
         let mut light = app.lights[0].borrow_mut();
