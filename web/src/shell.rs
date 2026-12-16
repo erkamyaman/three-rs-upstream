@@ -340,6 +340,8 @@ LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../example
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
 CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
+MaterialsSss, webgpu_materials_sss, "../../examples/webgpu_materials_sss.rs";
+MaterialsRetroreflection, webgpu_materials_retroreflection, "../../examples/webgpu_materials_retroreflection.rs";
 LightsClustered, webgpu_lights_clustered, "../../examples/webgpu_lights_clustered.rs";
 Lensflares, webgpu_lensflares, "../../examples/webgpu_lensflares.rs";
 GeometryLoft, webgpu_geometry_loft, "../../examples/webgpu_geometry_loft.rs";

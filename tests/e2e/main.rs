@@ -479,6 +479,9 @@ mod webgpu_compute_geometry;
 #[path = "../../examples/webgpu_compute_particles.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_particles;
+#[path = "../../examples/webgpu_compute_particles_fluid.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_particles_fluid;
 #[path = "../../examples/webgpu_compute_particles_rain.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_particles_rain;
@@ -545,6 +548,9 @@ mod webgpu_lightprobes;
 #[path = "../../examples/webgpu_lightprobes_complex.rs"]
 #[allow(dead_code)]
 mod webgpu_lightprobes_complex;
+#[path = "../../examples/webgpu_lightprobes_sponza.rs"]
+#[allow(dead_code)]
+mod webgpu_lightprobes_sponza;
 #[path = "../../examples/webgpu_lights_clustered.rs"]
 #[allow(dead_code)]
 mod webgpu_lights_clustered;
@@ -590,6 +596,12 @@ mod webgpu_materials_envmaps_bpcem;
 #[path = "../../examples/webgpu_materials_matcap.rs"]
 #[allow(dead_code)]
 mod webgpu_materials_matcap;
+#[path = "../../examples/webgpu_materials_retroreflection.rs"]
+#[allow(dead_code)]
+mod webgpu_materials_retroreflection;
+#[path = "../../examples/webgpu_materials_sss.rs"]
+#[allow(dead_code)]
+mod webgpu_materials_sss;
 #[path = "../../examples/webgpu_materials_video.rs"]
 #[allow(dead_code)]
 mod webgpu_materials_video;
@@ -614,6 +626,9 @@ mod webgpu_reflection_blurred;
 #[path = "../../examples/webgpu_reflection_roughness.rs"]
 #[allow(dead_code)]
 mod webgpu_reflection_roughness;
+#[path = "../../examples/webgpu_rendertarget_2d-array_3d.rs"]
+#[allow(dead_code)]
+mod webgpu_rendertarget_2d_array_3d;
 #[path = "../../examples/webgpu_reversed_depth_buffer.rs"]
 #[allow(dead_code)]
 mod webgpu_reversed_depth_buffer;
@@ -7778,6 +7793,214 @@ fn webgpu_geometry_loft() {
     });
 }
 
+#[test]
+fn webgpu_materials_sss() {
+    use webgpu_materials_sss::{animate, init};
+    let name = "webgpu_materials_sss";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+#[ignore = "M4 JPEG differences: Rust 34627, Three 34617. See docs/parity.md for the direct comparison."]
+fn webgpu_compute_particles_fluid() {
+    use webgpu_compute_particles_fluid::{animate, init};
+    let name = "webgpu_compute_particles_fluid";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn fluid_indirect_dispatch_matches_particle_count_and_transfers_momentum() {
+    use three_rs::Vector3;
+    use webgpu_compute_particles_fluid::{init, set_particle_count};
+    let _gpu = gpu();
+    let mut app = init();
+    // A partially filled final workgroup must leave the inactive tail alone.
+    set_particle_count(&mut app, 4097);
+    app.fluid.step(&mut app.renderer, 0., Vector3::ZERO);
+    let start = app
+        .renderer
+        .read_storage_buffer(&app.fluid.particles)
+        .unwrap();
+    // First particle of the pinned JS run, after one 10 us step.
+    for (sample, expected) in start[..3].iter().zip([0.24078119, 0.6306179, 0.49260402]) {
+        assert!((*sample - expected).abs() < 1e-6);
+    }
+    assert!(start[4096 * 20 + 5] < 0.);
+    assert_eq!(start[4097 * 20 + 5], 0.);
+    app.fluid.step(&mut app.renderer, 1. / 60., Vector3::ZERO);
+    let moved = app
+        .renderer
+        .read_storage_buffer(&app.fluid.particles)
+        .unwrap();
+    assert!(moved[1] < start[1]);
+    assert_eq!(&moved[4097 * 20..], &start[4097 * 20..]);
+    // Increase the count across the original dispatch bound and exercise
+    // the mouse term independently of the rendered environment.
+    set_particle_count(&mut app, 32769);
+    app.fluid.set_pointer(
+        Vector3::new(0.24078119, 0., 0.49260402),
+        Vector3::new(0., 1., 0.),
+    );
+    app.fluid
+        .step(&mut app.renderer, 1. / 60., Vector3::new(0.2, 0., 0.));
+    let pushed = app
+        .renderer
+        .read_storage_buffer(&app.fluid.particles)
+        .unwrap();
+    assert!(pushed[0] > moved[0] && pushed[4] > 1.);
+    assert!(pushed[32768 * 20 + 5] < 0.);
+    assert_eq!(pushed[32769 * 20 + 5], 0.);
+    assert!(pushed.iter().all(|v| v.is_finite()));
+}
+
+#[test]
+#[ignore = "M4 JPEG differences: Rust 9761, Three 487. See docs/parity.md for the direct comparison."]
+fn webgpu_rendertarget_2d_array_3d() {
+    use webgpu_rendertarget_2d_array_3d::{animate, init};
+    let name = "webgpu_rendertarget_2d-array_3d";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn layered_copies_advance_both_targets_without_changing_the_sources() {
+    use webgpu_rendertarget_2d_array_3d::{animate, init};
+    let _gpu = gpu();
+    let mut app = init();
+    let mut frame = |ms, expected| {
+        three_rs::testing::pin_time(Some(ms));
+        animate(&mut app);
+        assert_eq!(app.layers, expected);
+        app.renderer.read_canvas_pixels().unwrap().2
+    };
+    let first = frame(0., 1);
+    let early = frame(49., 1);
+    assert!(first == early);
+    let early_volume = frame(1250., 26);
+    let half = frame(2600., 53);
+    let full = frame(5400., 0);
+    three_rs::testing::pin_time(Some(0.));
+    let boundary = 800 * 250 * 4;
+    assert!(first[boundary..] == half[boundary..]);
+    assert!(first[boundary..] == full[boundary..]);
+    for left in [0, 400] {
+        let changed = |a: &[u8], b: &[u8]| {
+            (0..250)
+                .flat_map(|y| (left..left + 400).map(move |x| 4 * (y * 800 + x)))
+                .filter(|&i| a[i].abs_diff(b[i]) > 20)
+                .count()
+        };
+        assert!(changed(&first, &early_volume) > 3000);
+        assert!(changed(&early_volume, &half) > 3000);
+        assert!(changed(&half, &full) > 1000);
+    }
+}
+
+#[test]
+#[ignore = "Requires node tools/prepare-sponza.mjs. Both Sponza renders differ from the JPEG."]
+fn webgpu_lightprobes_sponza() {
+    let name = "webgpu_lightprobes_sponza";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_lightprobes_sponza::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_lightprobes_sponza::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, webgpu_lightprobes_sponza::animate, |app| {
+        app.renderer.device()
+    });
+}
+
+#[test]
+fn webgpu_materials_retroreflection() {
+    use webgpu_materials_retroreflection::{animate, init};
+    let name = "webgpu_materials_retroreflection";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
 /// Exercise a compute-written 3D texture, including the second dispatch row.
 #[test]
 fn webgpu_compute_texture_3d() {
@@ -10875,6 +11098,10 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_lights_clustered);
     rung!(webgpu_generator_city);
     rung!(webgpu_shadertoy);
+    rung!(webgpu_materials_retroreflection);
+    rung!(webgpu_materials_sss);
+    rung!(webgpu_compute_particles_fluid);
+    rung!(webgpu_rendertarget_2d_array_3d);
     rung!(webgpu_shadowmap);
     rung!(webgpu_shadowmap_vsm);
     rung!(webgpu_shadowmap_pointlight);

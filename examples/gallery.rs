@@ -1263,8 +1263,11 @@ Measured on Intel Iris Xe.
                 pending = false;
             }
         }
+        // Rust identifiers map a hyphen in an upstream filename to "_".
+        let identifiers: BTreeSet<_> = ignored.iter().map(|name| name.replace('-', "_")).collect();
+        assert_eq!(identifiers.len(), ignored.len(), "ambiguous page names");
         assert_eq!(
-            ignored, e2e_ignored,
+            identifiers, e2e_ignored,
             "docs/parity.md's ignored-page table and the #[ignore]d rungs in tests/e2e/main.rs differ"
         );
         assert!(

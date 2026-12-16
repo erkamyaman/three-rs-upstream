@@ -383,6 +383,12 @@ mod webgpu_lights_sunlight;
 #[path = "webgpu_loader_gltf_compressed.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_loader_gltf_compressed;
+#[path = "webgpu_materials_retroreflection.rs"]
+#[allow(dead_code)]
+mod webgpu_materials_retroreflection;
+#[path = "webgpu_materials_sss.rs"]
+#[allow(dead_code)]
+mod webgpu_materials_sss;
 #[path = "webgpu_materials_toon.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_materials_toon;
@@ -923,6 +929,13 @@ const GRADED: &[(&str, fn())] = &[
     ("webgpu_lights_clustered", || {
         drop(webgpu_lights_clustered::init())
     }),
+    ("webgpu_materials_retroreflection", || {
+        drop(webgpu_materials_retroreflection::init())
+    }),
+    (
+        "webgpu_materials_sss",
+        || drop(webgpu_materials_sss::init()),
+    ),
 ];
 
 /// Where the committed manifests live, one `<example>.json` each.
