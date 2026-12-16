@@ -4668,7 +4668,7 @@ impl Renderer {
         }
 
         // `time` is the render group's one uniform a kernel can read; it is
-        // the `NodeFrame`'s, which the last `render()` advanced.
+        // shared with the render when the animation frame is already open.
         let uniforms = UniformContext {
             time: self.node_frame.time,
             ..Default::default()
@@ -7459,6 +7459,13 @@ impl Renderer {
         if self.node_frame.frame_id == 0 {
             self.node_frame.update(crate::utils::now_ms());
         }
+    }
+
+    /// Open the animation frame before dispatching a time-dependent compute
+    /// kernel. The next render shares this clock tick, and rendering to the
+    /// screen closes it. Repeated calls within an open frame do nothing.
+    pub fn begin_animation_frame(&mut self) {
+        self.node_frame.open(crate::utils::now_ms());
     }
 
     /// Run the update-before of whatever node renders `texture_id` — a pass,
