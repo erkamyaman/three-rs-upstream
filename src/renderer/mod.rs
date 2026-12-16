@@ -4651,7 +4651,7 @@ impl Renderer {
         }
 
         // `time` is the render group's one uniform a kernel can read; it is
-        // which the last `render()` advanced.
+        // the `NodeFrame`'s, which the last `render()` advanced.
         let uniforms = UniformContext {
             time: self.node_frame.time,
             ..Default::default()
