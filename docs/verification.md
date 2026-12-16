@@ -15,10 +15,10 @@ and the graded and ignored pages against the native test names.
 | Category | Pages | Meaning |
 | --- | ---: | --- |
 | Graded | 155 | In the default image tests. A particular device can still fail. |
-| Ignored | 52 | An opt-in reference comparison exists. |
+| Ignored | 56 | An opt-in reference comparison exists. |
 | Excluded | 16 | The page needs a different test, for example XR or a benchmark. |
 | Ungraded | 4 | A matching Rust example exists without a reference test. |
-| Missing | 4 | No Rust example file of that name. Individual APIs may already work. |
+| Missing | 0 | No Rust example file of that name. Individual APIs may already work. |
 
 ### What the four ungraded scenes show
 
@@ -595,3 +595,23 @@ Run `cargo test --test renderer_gaussian_splat --test renderer_sculpt --test ren
 * In the sculpt demo, drag across the sphere to sculpt or start outside it to orbit. Keys 1 through 9 select Clay, Brush, Inflate, Smooth, Flatten, Pinch, Crease, Drag and Scale. Use brackets for size, N for negative and W for wireframe. The test checks vertex positions for fixed topology and reads the GLB export back. Adaptive strokes batch disjoint edges and can produce a different mesh order than the JS octree.
 * In the native viewer, drag the light and receiver handles in the progressive light map. In the ball pool, move the light with the pointer and hold the left button to interact. The reference checks stay opt-in for both. A first-frame match cannot establish that an accumulation history or collision solver works.
 * The image-based lighting rasterizer uses the damaged helmet. Run `node tools/prepare-rasterizer-ibl.mjs` before starting the native example, then `cargo test --test renderer_rasterizer_ibl ibl_visibility -- --ignored`. The check reads back both raster queues and the depth hierarchy. The native viewer accepts first-person controls. Output modes, grids and error cutoffs are available from the Rust example.
+
+### Material inputs, HTML interaction and voxel lighting
+
+Use the same pinned three.js checkout as the image tests. The following commands exercise the native ports with their additional inputs.
+
+```sh
+python3 tools/prepare-materialx.py
+cargo test --test renderer_loader_materialx -- --ignored
+cargo test --test renderer_transmission_order
+cargo test --test renderer_html_texture -- --ignored
+cargo test --test renderer_vxgi
+node tools/prepare-sponza.mjs
+cargo test --test renderer_vxgi_sponza -- --ignored
+```
+
+**MaterialX.** Preparation resolves 37 sample documents and obtains the pinned remote images. The Python and Node helpers check the input digests and generate the graph data and tangents in `target/materialx`. The renderer reads this subset offline. Other documents and the full MaterialX specification remain outside the example. Press 1, 2 or 3 to see both meshes, calibration alone or the material preview alone. Reversing the order of two separate glass objects used to change 6,828 channel values even though the first image was within the 100-pixel allowance. The order test compares both renders directly.
+
+**HTML texture.** Install the three.js checkout's npm dependencies and set `CHROME` if Puppeteer cannot find its executable. This example starts an isolated headless browser with offline page loading. It lays out only the form in the upstream example. Rust uses the resulting pixels as the material map on a rounded box. Click the button or type in the field. The native viewer sends pointer positions and typed text to the local helper. The original page shows an unpainted panel at the grading instant. The port waits for the first paint, so the full-frame test remains opt-in. Later paints arrive asynchronously and can lag the mesh.
+
+**VXGI.** Use keys 1 through 4 for combined, direct, indirect and occlusion views. Press 5 to toggle directional radiance. The volume supports one shadowed point or directional light at a resolution of up to 128. The Sponza scene uses the same external model as the light probe example. Several triangles may write the same voxel and the last write depends on GPU scheduling. On one M4, repeating the original changed 194 of 100,000 samples at the grading threshold. Separate tests check the triangle collector, light motion and regional changes. The image limit stays fixed.

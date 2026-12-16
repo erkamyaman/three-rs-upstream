@@ -249,6 +249,10 @@ Rendertarget2dArray3d, webgpu_rendertarget_2d_array_3d, "../../examples/webgpu_r
 ShadowmapProgressive, webgpu_shadowmap_progressive, "../../examples/webgpu_shadowmap_progressive.rs";
 ComputeRasterizerIbl, webgpu_compute_rasterizer_ibl, "../../examples/webgpu_compute_rasterizer_ibl.rs";
 PostprocessingSsgiBallpool, webgpu_postprocessing_ssgi_ballpool, "../../examples/webgpu_postprocessing_ssgi_ballpool.rs";
+MaterialsTextureHtml, webgpu_materials_texture_html, "../../examples/webgpu_materials_texture_html.rs";
+LoaderMaterialx, webgpu_loader_materialx, "../../examples/webgpu_loader_materialx.rs";
+Vxgi, webgpu_vxgi, "../../examples/webgpu_vxgi.rs";
+VxgiSponza, webgpu_vxgi_sponza, "../../examples/webgpu_vxgi_sponza.rs";
 LightsProjector, webgpu_lights_projector, "../../examples/webgpu_lights_projector.rs";
 LightsSpotlight, webgpu_lights_spotlight, "../../examples/webgpu_lights_spotlight.rs";
 PostprocessingMasking, webgpu_postprocessing_masking, "../../examples/webgpu_postprocessing_masking.rs";
@@ -429,6 +433,49 @@ impl Which {
     /// Keep asset checks available after installation, when the source
     /// checkout and the browser manifests may no longer exist.
     fn check_assets(self) -> Result<(), String> {
+        if matches!(self, Self::LoaderMaterialx) {
+            let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/materialx");
+            let files = [
+                "materials.json",
+                "tangents.bin",
+                "Images/brass_color.jpg",
+                "Images/brass_roughness.jpg",
+                "Images/brick_base_gray.jpg",
+                "Images/brick_dirt_mask.jpg",
+                "Images/brick_mask.jpg",
+                "Images/brick_normal.jpg",
+                "Images/brick_roughness.jpg",
+                "Images/brick_variation_mask.jpg",
+                "Images/wood_color.jpg",
+                "Images/wood_roughness.jpg",
+            ];
+            if files.iter().any(|file| !root.join(file).is_file()) {
+                return Err(format!(
+                    "{} requires python3 tools/prepare-materialx.py",
+                    self.name()
+                ));
+            }
+        }
+        if matches!(self, Self::MaterialsTextureHtml) {
+            let modules = three_rs::testing::three_js_dir().join("node_modules");
+            if !modules.join("puppeteer-core").is_dir()
+                || !modules.join("puppeteer").is_dir()
+                || !std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("tools/html-texture.mjs")
+                    .is_file()
+                || !std::env::var_os("PATH").is_some_and(|paths| {
+                    std::env::split_paths(&paths).any(|dir| {
+                        dir.join(if cfg!(windows) { "node.exe" } else { "node" })
+                            .is_file()
+                    })
+                })
+            {
+                return Err(format!(
+                    "{} needs the source checkout, Node, Chrome and npm ci in THREE_JS_DIR",
+                    self.name()
+                ));
+            }
+        }
         if matches!(self, Self::ComputeRasterizerIbl)
             && !std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("target/helmet-ibl/meshlets.bin")
@@ -440,7 +487,7 @@ impl Which {
             ));
         }
         // Files outside the three.js checkout are prepared separately.
-        if matches!(self, Self::LightprobesSponza) {
+        if matches!(self, Self::LightprobesSponza | Self::VxgiSponza) {
             let manifest: std::collections::BTreeMap<String, String> =
                 serde_json::from_str(include_str!("../../tools/sponza.sha256.json"))
                     .map_err(|e| e.to_string())?;
@@ -895,6 +942,26 @@ impl ApplicationHandler for Viewer {
                 }
             }
             WindowEvent::KeyboardInput { event, .. } => {
+                if event.state == ElementState::Pressed {
+                    if let Some(key) = event.text.as_deref() {
+                        match self.scene.as_mut() {
+                            Some(Example::Vxgi(app)) if !event.repeat => webgpu_vxgi::key(app, key),
+                            Some(Example::VxgiSponza(app)) if !event.repeat => {
+                                webgpu_vxgi_sponza::key(app, key)
+                            }
+                            Some(Example::MaterialsTextureHtml(app)) if !self.modifiers.0 => {
+                                webgpu_materials_texture_html::key(app, key)
+                            }
+                            Some(Example::LoaderMaterialx(app)) => match key {
+                                "1" => webgpu_loader_materialx::set_visibility(app, true, true),
+                                "2" => webgpu_loader_materialx::set_visibility(app, true, false),
+                                "3" => webgpu_loader_materialx::set_visibility(app, false, true),
+                                _ => {}
+                            },
+                            _ => {}
+                        }
+                    }
+                }
                 if event.state == ElementState::Pressed && !event.repeat {
                     if let (Some(Example::Sculpt(app)), Some(key)) =
                         (self.scene.as_mut(), event.text.as_deref())
@@ -928,6 +995,13 @@ impl ApplicationHandler for Viewer {
                         let down = event.state == ElementState::Pressed;
                         match scene {
                             Example::LightsSunlight(app) => {
+                                if down {
+                                    app.controls.key_down(key);
+                                } else {
+                                    app.controls.key_up(key);
+                                }
+                            }
+                            Example::VxgiSponza(app) => {
                                 if down {
                                     app.controls.key_down(key);
                                 } else {
@@ -1048,6 +1122,14 @@ impl ApplicationHandler for Viewer {
                             app.controls.pointer_up(event.button);
                         }
                     }
+                    Example::VxgiSponza(app) => {
+                        if pressed {
+                            app.controls
+                                .pointer_down(event.button, event.client_x, event.client_y);
+                        } else {
+                            app.controls.pointer_up(event.button);
+                        }
+                    }
                     Example::LightprobesSponza(app) => {
                         if pressed {
                             app.controls
@@ -1079,6 +1161,16 @@ impl ApplicationHandler for Viewer {
                         } else {
                             webgpu_sculpt::pointer_up(app, x, y);
                         }
+                    }
+                    Example::MaterialsTextureHtml(app)
+                        if button == MouseButton::Left && pressed =>
+                    {
+                        webgpu_materials_texture_html::pointer(
+                            app,
+                            self.cursor.0,
+                            self.cursor.1,
+                            true,
+                        )
                     }
                     Example::GaussianSplat(app) if button == MouseButton::Left => {
                         let (x, y) = self.cursor;
@@ -1180,6 +1272,7 @@ impl ApplicationHandler for Viewer {
                     let (x, y) = self.cursor;
                     let (w, h) = (f64::from(gpu.size.0), f64::from(gpu.size.1));
                     match scene {
+                        Example::VxgiSponza(app) => app.controls.pointer_move(x, y),
                         Example::LightprobesSponza(app) => app.controls.pointer_move(x, y),
                         Example::ComputeRasterizer(app) => app.controls.pointer_move(x, y),
                         Example::ComputeRasterizerIbl(app) => app.controls.pointer_move(x, y),
@@ -1208,6 +1301,9 @@ impl ApplicationHandler for Viewer {
                         }
                         Example::Sculpt(app) => {
                             webgpu_sculpt::pointer_move(app, x, y, self.dragging.is_some())
+                        }
+                        Example::MaterialsTextureHtml(app) => {
+                            webgpu_materials_texture_html::pointer(app, x, y, false)
                         }
                         Example::Hdr(app) => webgpu_hdr::pointer_move(app, x, y),
                         Example::ComputeWater(app) => webgpu_compute_water::pointer_move(app, x, y),
@@ -1866,7 +1962,7 @@ mod asset_tests {
         let three = three_rs::testing::three_js_dir();
         let mut assets = BTreeMap::new();
         for which in Which::ALL {
-            if matches!(which, Which::LightprobesSponza) {
+            if matches!(which, Which::LightprobesSponza | Which::VxgiSponza) {
                 // Every asset comes from the pinned Khronos manifest.
                 assets.insert(which.name(), Vec::<String>::new());
                 continue;
@@ -1888,6 +1984,34 @@ mod asset_tests {
                     "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg".to_owned(),
                 );
                 assets.insert(which.name(), files);
+                continue;
+            }
+            if matches!(which, Which::LoaderMaterialx) {
+                assets.insert(
+                    which.name(),
+                    [
+                        "materialx/resources/Images/grid.png",
+                        "models/gltf/ShaderBall.glb",
+                        "textures/brick_bump.jpg",
+                        "textures/brick_diffuse.jpg",
+                        "textures/brick_roughness.jpg",
+                        "textures/equirectangular/san_giuseppe_bridge_2k.hdr",
+                    ]
+                    .map(|f| format!("examples/{f}"))
+                    .to_vec(),
+                );
+                continue;
+            }
+            if matches!(which, Which::MaterialsTextureHtml) {
+                assets.insert(
+                    which.name(),
+                    [
+                        "textures/758px-Canestra_di_frutta_(Caravaggio).jpg",
+                        "webgpu_materials_texture_html.html",
+                    ]
+                    .map(|f| format!("examples/{f}"))
+                    .to_vec(),
+                );
                 continue;
             }
             let files = web_assets(which.name()).unwrap_or_else(|| {
