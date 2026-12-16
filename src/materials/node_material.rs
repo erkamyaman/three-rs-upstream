@@ -49,6 +49,8 @@ pub struct SetupContext {
     /// both change the generated code, so they are part of the program's cache
     /// key by construction.
     pub lights: Vec<LightDesc>,
+    /// Optional live point-light arrays for the physical lighting model.
+    pub dynamic_point_lights: Option<crate::addons::dynamic_lighting::DynamicPointLights>,
     /// `getEntry( geometry )` when the geometry has morph attributes: what
     /// `NodeMaterial.setupPosition()` needs to emit `morphReference()`.
     pub morph: Option<crate::nodes::morph::MorphEntry>,
@@ -1855,7 +1857,12 @@ fn setup_standard(
 
     // The `AONode` is one of the `materialLightings` too, so an occluded
     // material runs the chain even with no light and no environment.
-    let outgoing = if scene_lighting && (environment.is_some() || has_ao || !lights.is_empty()) {
+    let outgoing = if scene_lighting
+        && (environment.is_some()
+            || has_ao
+            || !lights.is_empty()
+            || ctx.dynamic_point_lights.is_some())
+    {
         let model = Physical::start(
             use_sheen,
             use_clearcoat,
@@ -1888,6 +1895,9 @@ fn setup_standard(
             );
         }
 
+        if let Some(batch) = &ctx.dynamic_point_lights {
+            fragment.push(batch.direct(&model));
+        }
         model.indirect_diffuse(fragment);
         // `EnvironmentNode` is a lighting node, so its two `addAssign`s land
         // between `indirectDiffuse()` and `indirectSpecular()` — and with them

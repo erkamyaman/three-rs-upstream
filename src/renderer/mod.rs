@@ -950,6 +950,9 @@ pub struct Renderer {
     /// carries only the flag, because nothing on the ladder uses a `Lighting`
     /// for anything else.
     pub lighting_enabled: bool,
+    /// Opt into uniform-array batching for unshadowed point lights on
+    /// Standard and Physical materials with the scene's default lights.
+    pub dynamic_point_lights: Option<crate::addons::dynamic_lighting::DynamicPointLights>,
     /// `renderer.contextNode`'s `getShadow` — the `builtinShadowContext` of
     /// the pass being rendered, which `PassNode.updateBefore()` merges into
     /// the renderer's context for the duration of its render. Every scene
@@ -1546,6 +1549,7 @@ impl Renderer {
             opaque: true,
             transparent: true,
             lighting_enabled: true,
+            dynamic_point_lights: None,
             context_shadow: None,
             context_ao: None,
             toon_outline: None,
@@ -2154,6 +2158,10 @@ impl Renderer {
         // `AnalyticLightNode` subclass generates, and the shadow map (present
         // only for a light that casts and an object that receives) decides
         // whether a shadow factor multiplies the light colour.
+        let batched_points = self
+            .dynamic_point_lights
+            .as_ref()
+            .map(|batch| batch.update(&render_list.lights, &camera.matrix_world_inverse()));
         let light_descs: Vec<_> = render_list
             .lights
             .iter()
@@ -2461,6 +2469,17 @@ impl Renderer {
                     )));
                     material.copy_displacement_from(source);
                 }
+                // Renderer.renderObject keeps the source positionNode for
+                // override draws, including the collision pass of GPU snow.
+                // Its storage attributes also belong to the source mesh.
+                if let Some(position) = &source.position_node {
+                    key = key.variant(hash_of(&(
+                        "override position",
+                        key.variant,
+                        MaterialKey::of(source),
+                    )));
+                    material.position_node = Some(position.clone());
+                }
             }
             if let Some(side) = side {
                 material.side = side;
@@ -2497,6 +2516,13 @@ impl Renderer {
                 None => (material, key),
             };
 
+            let dynamic = self.dynamic_point_lights.as_ref().filter(|_| {
+                material.lights_node.is_none()
+                    && matches!(
+                        material.kind,
+                        materials::MaterialKind::Standard | materials::MaterialKind::Physical
+                    )
+            });
             let renderable = Renderable {
                 object: Some(item.node.clone()),
                 geometry: geometry.clone(),
@@ -2537,9 +2563,11 @@ impl Renderer {
                     instance_count: instance_matrix.as_ref().map(|a| a.count()),
                     instanced: instance_matrix.is_some(),
                     instance_color: instance_color.as_ref().map(|a| a.count()),
+                    dynamic_point_lights: dynamic.cloned(),
                     lights: light_descs
                         .iter()
                         .enumerate()
+                        .filter(|(i, _)| dynamic.is_none() || !batched_points.as_ref().unwrap()[*i])
                         .map(|(index, (kind, casts, projection, color, ltc))| {
                             LightDesc {
                                 index,
@@ -3089,6 +3117,7 @@ impl Renderer {
                         // shadow draw too; the walk left the others out.
                         clipping: item.clipping.clone(),
                         lights: Vec::new(),
+                        dynamic_point_lights: None,
                         // The shadow pass does not carry morph targets yet:
                         // nothing in the ladder both morphs and casts a shadow.
                         morph: None,
@@ -3504,6 +3533,7 @@ impl Renderer {
                         // shadow draw too; the walk left the others out.
                         clipping: item.clipping.clone(),
                         lights: Vec::new(),
+                        dynamic_point_lights: None,
                         morph: None,
                         skin: None,
                         batch: None,
@@ -4681,10 +4711,11 @@ impl Renderer {
             }
         }
 
-        // `time` is the render group's one uniform a kernel can read; it is
-        // shared with the render when the animation frame is already open.
+        // Share the frame clock with the render. In particular, a compute
+        // pass following a collision render needs the same elapsed delta.
         let uniforms = UniformContext {
             time: self.node_frame.time,
+            delta_time: self.node_frame.delta_time,
             ..Default::default()
         };
         let bind_groups = self.compute_bind_groups(program.cache_key, &program, &uniforms);
@@ -4746,28 +4777,30 @@ impl Renderer {
                             wgpu::BufferUsages::UNIFORM,
                         ))
                     }
-                    BindingDesc::Buffer {
-                        source: BufferSource::SkeletonBoneMatrices(skeleton),
-                        count,
-                        ..
-                    } => Resource::Buffer(self.skeleton_bone_buffer(
-                        SlotKey {
-                            owner: SlotOwner::Compute(program_key),
-                            group: group_index as u32,
-                            binding: resources.len() as u32,
-                        },
-                        skeleton,
-                        *count,
-                    )),
+                    // A compute kernel can mix uniform arrays (including
+                    // arrays refreshed on each dispatch) and storage buffers.
+                    // Resolve the same binding types as a draw, without mesh
+                    // instance matrices or colours.
                     BindingDesc::Buffer {
                         id,
                         count,
                         element_ty,
                         source,
                         ..
-                    } => {
-                        Resource::Buffer(self.storage_buffer_for(*id, source, *count, *element_ty))
-                    }
+                    } => Resource::Buffer(self.node_buffer(
+                        SlotKey {
+                            owner: SlotOwner::Compute(program_key),
+                            group: group_index as u32,
+                            binding: resources.len() as u32,
+                        },
+                        *id,
+                        source,
+                        *count,
+                        *element_ty,
+                        &None,
+                        &None,
+                        uniforms,
+                    )),
                     BindingDesc::Texture { source, kind, .. } => {
                         Resource::View(self.texture_view(source, *kind))
                     }

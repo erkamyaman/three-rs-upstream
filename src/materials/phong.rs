@@ -102,6 +102,8 @@ pub(crate) fn brdf_blinn_phong(light_direction: NodeRef) -> NodeRef {
 pub enum SpotProjection {
     /// `SpotLight.map`. The cone still uses angular attenuation.
     Map(crate::textures::Texture),
+    /// `IESSpotLight.iesMap`. An angular intensity profile replaces the cone.
+    Ies(crate::textures::Texture),
     /// `ProjectorLight.colorNode`. Takes projected XYZ and returns RGB.
     /// The projected rectangle replaces the cone's angular attenuation.
     Projector(fn(NodeRef) -> NodeRef),
@@ -111,7 +113,7 @@ impl std::hash::Hash for SpotProjection {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         std::mem::discriminant(self).hash(state);
         match self {
-            Self::Map(map) => map.id().hash(state),
+            Self::Map(map) | Self::Ies(map) => map.id().hash(state),
             Self::Projector(color) => color.hash(state),
         }
     }
@@ -299,6 +301,25 @@ fn projector_attenuation(index: usize, out: &mut Vec<NodeRef>) -> NodeRef {
     attenuation
 }
 
+/// IESSpotLightNode samples tilt over [0, π] and twist around the light axis.
+/// A half-texel offset centers the end angles on their measured samples.
+fn ies_attenuation(index: usize, map: &crate::textures::Texture, angle_cos: NodeRef) -> NodeRef {
+    use crate::nodes::node::TextureSource;
+    use std::f64::consts::PI;
+    let dimensions = texture_size(TextureSource::Texture2D(map.clone()), int(0)).to(Type::Vec2);
+    let inset = to_const(None, float(0.5).div(dimensions));
+    let coord = to_const(None, light_projection_uv(index, position_world()).sub(0.5));
+    let twist = coord
+        .y()
+        .atan2(coord.x())
+        .remap(-PI, PI, 0., 1.)
+        .add(inset.y());
+    let tilt = angle_cos
+        .acos()
+        .remap(0., PI, inset.x(), float(1.).sub(inset.x()));
+    texture_level(map, vec2_join(vec![tilt, twist]), float(0.)).x()
+}
+
 /// `LightsNode.setupLightsNode()`'s per-light half that every lighting model
 /// shares: an ambient, hemisphere or probe light adds straight to
 /// `irradiance` and yields nothing; an analytic light yields `LightNode.setup()`'s
@@ -386,11 +407,11 @@ pub(crate) fn setup_light(
         LightKind::Spot => {
             let l_vector = light_view_position(index).sub(position_view());
             let light_direction = l_vector.clone().normalize();
-            let spot_attenuation = if matches!(projection, Some(SpotProjection::Projector(_))) {
-                projector_attenuation(index, out)
-            } else {
-                let angle_cos = light_direction.clone().dot(light_target_direction(index));
-                smoothstep(light_cone_cos(index), light_penumbra_cos(index), angle_cos)
+            let angle_cos = light_direction.clone().dot(light_target_direction(index));
+            let spot_attenuation = match projection {
+                Some(SpotProjection::Projector(_)) => projector_attenuation(index, out),
+                Some(SpotProjection::Ies(map)) => ies_attenuation(index, map, angle_cos),
+                _ => smoothstep(light_cone_cos(index), light_penumbra_cos(index), angle_cos),
             };
             let attenuation = distance_attenuation(
                 length(l_vector),
@@ -398,15 +419,13 @@ pub(crate) fn setup_light(
                 light_decay(index),
             );
             let color = color.mul(spot_attenuation).mul(attenuation);
-            let Some(projection) = projection else {
-                return Some((light_direction, color));
-            };
             let coord = to_const(None, light_projection_uv(index, position_world()));
-            let inside = coord.mul(2.).sub(1.).abs().less_than(1.).all();
             let projected = match projection {
-                SpotProjection::Map(map) => texture_uv(map, coord.xy()).rgb(),
-                SpotProjection::Projector(callback) => callback(coord),
+                None | Some(SpotProjection::Ies(_)) => return Some((light_direction, color)),
+                Some(SpotProjection::Map(map)) => texture_uv(map, coord.xy()).rgb(),
+                Some(SpotProjection::Projector(callback)) => callback(coord.clone()),
             };
+            let inside = coord.mul(2.).sub(1.).abs().less_than(1.).all();
             (light_direction, inside.select(color.mul(projected), color))
         }
         LightKind::Directional => (light_target_direction(index), color),

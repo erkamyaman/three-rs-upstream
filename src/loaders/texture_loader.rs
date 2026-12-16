@@ -47,6 +47,19 @@ impl TextureLoader {
         Ok(Texture::new(image.width, image.height, Some(image.data)))
     }
 
+    /// Load a JPEG with the standard Adobe RGB (1998) matrix and gamma
+    /// profile, converting its pixels to sRGB bytes before upload. Chromium
+    /// does this during image decoding even for a map read as `NoColorSpace`.
+    /// The ordinary loader preserves raw channel values for data textures.
+    ///
+    /// Returns an error for missing or unrecognized profiles. This is not a
+    /// general ICC transform.
+    pub fn load_adobe_rgb_jpeg(&self, url: impl AsRef<Path>) -> Result<Texture, Error> {
+        let path = url.as_ref();
+        let image = jpeg(path, &crate::io::read(path)?, true)?;
+        Ok(Texture::new(image.width, image.height, Some(image.data)))
+    }
+
     /// The bytes of an image the loader never sees as a file: a glTF image
     /// stored in the BIN chunk or a data URI. `ImageBitmapLoader` /
     /// `createImageBitmap` in the browser; here the decode is picked by the
@@ -164,15 +177,29 @@ pub(crate) fn decode_jpeg_bytes(
     path: &Path,
     bytes: &[u8],
 ) -> Result<crate::textures::Image, Error> {
+    jpeg(path, bytes, false)
+}
+
+fn jpeg(path: &Path, bytes: &[u8], adobe_rgb: bool) -> Result<crate::textures::Image, Error> {
     let options = zune_jpeg::zune_core::options::DecoderOptions::default()
         .jpeg_set_out_colorspace(zune_jpeg::zune_core::colorspace::ColorSpace::RGBA);
 
     let mut decoder =
         zune_jpeg::JpegDecoder::new_with_options(std::io::Cursor::new(bytes), options);
 
-    let data = decoder
+    let mut data = decoder
         .decode()
         .map_err(|e| Error::image(path, e.to_string()))?;
+    if adobe_rgb {
+        let profile = decoder.icc_profile();
+        if !profile.as_deref().is_some_and(is_adobe_rgb) {
+            return Err(Error::image(
+                path,
+                "expected an Adobe RGB (1998) JPEG profile",
+            ));
+        }
+        adobe_rgb_to_srgb(&mut data);
+    }
     let (width, height) = decoder
         .dimensions()
         .ok_or_else(|| Error::image(path, "the JPEG has no dimensions"))?;
@@ -182,6 +209,71 @@ pub(crate) fn decode_jpeg_bytes(
         height: height as u32,
         data,
     })
+}
+
+// Match the profile's actual colorants (D50 XYZ in s15Fixed16) and gamma,
+// never an arbitrary description string. Ignore unrecognized tag layouts.
+fn is_adobe_rgb(profile: &[u8]) -> bool {
+    let word = |bytes: &[u8]| u32::from_be_bytes(bytes.try_into().unwrap()) as usize;
+    if profile.len() < 132
+        || word(&profile[..4]) != profile.len()
+        || &profile[16..24] != b"RGB XYZ "
+        || &profile[36..40] != b"acsp"
+    {
+        return false;
+    }
+    let count = word(&profile[128..132]);
+    let entries = profile[132..].as_chunks::<12>().0;
+    let Some(directory) = entries.get(..count) else {
+        return false;
+    };
+    let tag = |key: &[u8; 4]| {
+        let entry = directory.iter().find(|item| &item[..4] == key)?;
+        let offset = word(&entry[4..8]);
+        let len = word(&entry[8..]);
+        profile.get(offset..)?.get(..len)
+    };
+    [b"rTRC", b"gTRC", b"bTRC"]
+        .iter()
+        .all(|key| tag(key) == Some(b"curv\0\0\0\0\0\0\0\x01\x02\x33".as_slice()))
+        && [
+            (b"rXYZ", [0x9c18, 0x4fa5, 0x04fc]),
+            (b"gXYZ", [0x348d, 0xa02c, 0x0f95]),
+            (b"bXYZ", [0x2631, 0x102f, 0xbe9c]),
+        ]
+        .iter()
+        .all(|(key, xyz)| {
+            tag(key).is_some_and(|data| {
+                data.len() == 20
+                    && &data[..8] == b"XYZ \0\0\0\0"
+                    && data[8..]
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .map(|n| word(n))
+                        .eq(xyz.iter().copied())
+            })
+        })
+}
+
+fn adobe_rgb_to_srgb(data: &mut [u8]) {
+    // Adobe RGB's encoded exponent is 563/256. Both gamuts use D65,
+    // so the linear primary transform leaves the green channel unchanged.
+    let linear: [f64; 256] = std::array::from_fn(|i| (i as f64 / 255.).powf(563. / 256.));
+    let encode = |v: f64| {
+        let srgb = if v <= 0.0031308 {
+            v * 12.92
+        } else {
+            1.055 * v.powf(1. / 2.4) - 0.055
+        };
+        (srgb * 255.).round() as u8
+    };
+    for pixel in data.as_chunks_mut::<4>().0 {
+        let [r, g, b, _] = pixel.map(|value| linear[usize::from(value)]);
+        pixel[0] = encode(1.398283 * r - 0.398283 * g);
+        pixel[1] = encode(g);
+        pixel[2] = encode(1.04294 * b - 0.04294 * g);
+    }
 }
 
 /// A RIFF container whose form type is `WEBP` — the WHATWG mime-sniffing
@@ -238,6 +330,31 @@ pub(crate) fn decode_webp(path: &Path, bytes: &[u8]) -> Result<crate::textures::
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn adobe_rgb_conversion_preserves_alpha_and_clips_out_of_gamut_values() {
+        let mut pixels = [128, 64, 32, 17, 0, 255, 0, 127, 255, 255, 255, 255];
+        adobe_rgb_to_srgb(&mut pixels);
+        assert_eq!(
+            pixels,
+            [146, 62, 23, 17, 0, 255, 0, 127, 255, 255, 255, 255]
+        );
+    }
+
+    #[test]
+    fn adobe_rgb_rejects_broken_tag_directories() {
+        let mut profile = [0u8; 144];
+        profile[..4].copy_from_slice(&144u32.to_be_bytes());
+        profile[16..24].copy_from_slice(b"RGB XYZ ");
+        profile[36..40].copy_from_slice(b"acsp");
+        profile[128..132].copy_from_slice(&u32::MAX.to_be_bytes());
+        assert!(!is_adobe_rgb(&profile));
+        profile[128..132].copy_from_slice(&1u32.to_be_bytes());
+        profile[132..136].copy_from_slice(b"rTRC");
+        profile[136..144].fill(255);
+        assert!(!is_adobe_rgb(&profile));
+        assert!(!is_adobe_rgb(b"Adobe RGB (1998)"));
+    }
 
     /// A 1×1 lossless WebP of opaque (255, 0, 0), as libwebp writes it.
     const RED_LOSSLESS: [u8; 36] = [

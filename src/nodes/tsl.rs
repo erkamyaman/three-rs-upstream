@@ -5915,6 +5915,14 @@ pub fn uniform_array_f32(values: &[f64]) -> UniformArray {
 }
 
 impl UniformArray {
+    /// `.element( i )` retaining all four packed components of a live array.
+    pub(crate) fn element_vec4(&self, index: NodeRef) -> NodeRef {
+        NodeRef::new(Node::BufferElement {
+            buffer: self.0.clone(),
+            index,
+        })
+    }
+
     /// `.element( i )` — `NodeBuffer_N.value[ i ].xyz`.
     pub fn element(&self, index: usize) -> NodeRef {
         NodeRef::new(Node::BufferElement {
@@ -5955,14 +5963,11 @@ impl UniformArray {
     }
 }
 
-/// `uniformArray( array )` over a `Vector3` array the application keeps
-/// changing — `LightProbeHelper`'s `uniformArray( lightProbe.sh.coefficients
-/// )`. `read` returns the elements already padded, four floats each, and is
-/// called every draw; `count` is the element count the WGSL declares.
-pub(crate) fn uniform_array_live(
-    count: usize,
-    read: impl Fn() -> Vec<f64> + 'static,
-) -> UniformArray {
+/// `uniformArray( array )` over a changing array, e.g. the coefficients in
+/// `LightProbeHelper` or the force sources in the attractor simulation.
+/// Each draw or compute dispatch calls `read` for the current values.
+/// Return `count` elements padded to four floats each, in XYZ(W) order.
+pub fn uniform_array_live(count: usize, read: impl Fn() -> Vec<f64> + 'static) -> UniformArray {
     UniformArray(Rc::new(BufferNode {
         id: crate::nodes::node::BufferId::next(),
         source: BufferSource::Live(crate::nodes::node::LiveValue::new(read)),
