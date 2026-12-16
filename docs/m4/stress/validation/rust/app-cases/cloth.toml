@@ -1,0 +1,4 @@
+bin.name = "check"
+args = ["cloth"]
+status.code = 0
+fs.sandbox = true

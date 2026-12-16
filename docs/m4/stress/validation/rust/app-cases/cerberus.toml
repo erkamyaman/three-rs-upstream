@@ -1,0 +1,4 @@
+bin.name = "check"
+args = ["cerberus"]
+status.code = 0
+fs.sandbox = true

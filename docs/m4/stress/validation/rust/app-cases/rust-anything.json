@@ -1,0 +1,16 @@
+{
+  "schema": "rust-anything/app-cases@1",
+  "name": "check",
+  "run": [
+    "python3",
+    "check.py",
+    "js"
+  ],
+  "timeout_secs": 30,
+  "recorded": [
+    "graph",
+    "cloth",
+    "terrain",
+    "cerberus"
+  ]
+}

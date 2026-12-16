@@ -1,0 +1,24 @@
+{
+  "schema": "rust-anything-cases/1",
+  "original": {
+    "runtime": "python3 Python 3.9.6"
+  },
+  "cases": {
+    "cerberus": {
+      "digest": "7c54d0f188d8f269ec3ec1a096346e06bbe4a4779d1a152e7f657e648d36c2c2",
+      "wild": []
+    },
+    "cloth": {
+      "digest": "c0e526b5a365a74a56a897cfea013c2b7dc5e0e3b94042729609984d0844f3af",
+      "wild": []
+    },
+    "graph": {
+      "digest": "6077dee4e3c49da9eac052614354487865086d9a52458d2cc668794504b27334",
+      "wild": []
+    },
+    "terrain": {
+      "digest": "d9b804584ca3bb4bfab1d94204806ffc547909c158e686f46afe6a338e7207de",
+      "wild": []
+    }
+  }
+}
