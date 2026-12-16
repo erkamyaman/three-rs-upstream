@@ -11,8 +11,8 @@ use three_rs::materials::Side;
 use three_rs::nodes::node::SettableValue;
 use three_rs::nodes::pmrem_node::PmremEnvironment;
 use three_rs::nodes::tsl::{
-    float, global_id, if_then, instance_index, normal_world_geometry, position_local, storage_f32,
-    to_var, to_varying, transform_normal_to_view, uint, uniform_settable, uniform_value, vec2_join,
+    float, if_then, instance_index, normal_world_geometry, position_local, storage_f32, to_var,
+    to_varying, transform_normal_to_view, uint, uniform_settable, uniform_value, vec2_join,
     vec3_join, vec4_join, vertex_index, StorageArray,
 };
 use three_rs::nodes::{ComputeFlow, NodeRef, Type};
@@ -64,7 +64,6 @@ pub struct Pool {
     a_active: SettableValue,
     selector: NodeRef,
     update: [ComputeFlow; 2],
-    dispatch: IndirectStorageBufferAttribute,
     move_ducks: ComputeFlow,
 }
 
@@ -181,12 +180,15 @@ impl Pool {
                 .mul(0.5)
                 .sub(prev.clone())
                 .mul(damping.clone());
-            let point = global_id()
-                .xy()
-                .to(Type::Vec2)
-                .div(WIDTH as f64)
-                .sub(0.5)
-                .mul(BOUNDS);
+            // The page dispatches an 8×8 grid and uses globalId.xy. Recover
+            // that same cell from its row-major index for a direct dispatch.
+            let point = vec2_join(vec![
+                index.modulo(uint(WIDTH)).to(Type::F32),
+                index.div(uint(WIDTH)).to(Type::F32),
+            ])
+            .div(WIDTH as f64)
+            .sub(0.5)
+            .mul(BOUNDS);
             let phase = point
                 .sub(position.clone())
                 .length()
@@ -205,8 +207,6 @@ impl Pool {
             pass.workgroup_size = [16, 16, 1];
             pass
         });
-        // Explicit [8,8,1] dispatch, so globalId.xy addresses the surface.
-        let dispatch = IndirectStorageBufferAttribute::new(vec![WIDTH / 16, WIDTH / 16, 1], 3);
         Self {
             heights,
             previous,
@@ -220,7 +220,6 @@ impl Pool {
             a_active,
             selector,
             update,
-            dispatch,
             move_ducks,
         }
     }
@@ -229,10 +228,18 @@ impl Pool {
         &self.heights[self.current]
     }
 
+    // At the default speed these three kernels first run on frames two
+    // and four. Prepare their pipelines and bindings with zero workgroups
+    // so neither the wave history nor the initial duck poses advance.
+    fn prepare(&self, renderer: &mut Renderer) {
+        let empty = IndirectStorageBufferAttribute::new(vec![0, 1, 1], 3);
+        for kernel in [&self.update[0], &self.update[1], &self.move_ducks] {
+            renderer.compute_indirect(kernel, &empty).unwrap();
+        }
+    }
+
     pub fn advance(&mut self, renderer: &mut Renderer, ducks_enabled: bool) {
-        renderer
-            .compute_indirect(&self.update[self.current], &self.dispatch)
-            .unwrap();
+        renderer.compute(&self.update[self.current]).unwrap();
         self.current = 1 - self.current;
         self.a_active.set(vec![(1 - self.current) as f64]);
         if ducks_enabled {
@@ -309,6 +316,7 @@ pub fn init() -> App {
     renderer.set_size(INNER_WIDTH, INNER_HEIGHT);
     renderer.tone_mapping = ToneMapping::AcesFilmic;
     renderer.tone_mapping_exposure = 0.5;
+    pool.prepare(&mut renderer);
     let root = three_js_dir().join("examples");
     let map = HdrLoader::new()
         .load(root.join("textures/equirectangular/blouberg_sunrise_2_1k.hdr"))

@@ -510,15 +510,13 @@ fails a rung whose steady frame is over a ceiling set well above these
 (`STEADY_FRAME_CEILING` in `tests/e2e/main.rs`), so a per-frame cost the single
 graded frame cannot see fails the ladder.
 
-The last two columns are `renderer.info()` for the whole graded frame — draw
-calls and the triangles they drew, instancing multiplied in (`webgpu_rtt`'s 14
-is a cube and two full-screen quads; `webgpu_instance_mesh`'s million is one
-instanced draw). Unlike the time, these are exact: the same grader asserts
-that frames two and three of every rung compile, build and upload *nothing*,
-as an equality, which is what catches a regression that re-uploads a live
-geometry every frame while staying well under a time ceiling. `Info` has the
-rest of the counts (pipelines, geometries, attribute buffers, textures, and
-the resident totals).
+The draw and triangle columns count the whole graded frame, including
+instances. The steady-frame test checks build counters independently of time.
+Most scenes must reuse everything from frame two. A few initialize a second
+history buffer or add helpers after the first render. The test names those
+cases and checks reuse from frame three. The batched mesh also streams two
+textures per frame. The exact expectations live in
+[`steady_frame_builds_nothing`](tests/e2e/main.rs).
 
 ## Building
 

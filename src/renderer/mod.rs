@@ -1963,11 +1963,19 @@ impl Renderer {
     /// updated it, and this one does not. Any other holder is a bug in the
     /// caller, and panics here rather than in a draw.
     pub fn render<'a>(&mut self, scene: &Scene, camera: impl IntoSceneCamera<'a>) {
-        self.render_with_camera(scene, camera.into_scene_camera());
+        self.render_with_camera(scene, camera.into_scene_camera(), true);
+    }
+
+    /// Draw an intermediate viewport without closing the current frame.
+    /// Finish with [`render`](Self::render) or [`render_quad`](Self::render_quad)
+    /// to advance the frame clock on the next draw. This keeps all views in
+    /// sync and ages cached resources once per displayed frame.
+    pub fn render_view<'a>(&mut self, scene: &Scene, camera: impl IntoSceneCamera<'a>) {
+        self.render_with_camera(scene, camera.into_scene_camera(), false);
     }
 
     /// The body of [`render`](Self::render), past the argument.
-    fn render_with_camera(&mut self, scene: &Scene, camera: SceneCamera<'_>) {
+    fn render_with_camera(&mut self, scene: &Scene, camera: SceneCamera<'_>, finish: bool) {
         // `Renderer.render()`: `if ( this.info.autoReset === true )
         // this.info.reset()`. A frame that is several renders turns
         // `auto_reset` off and resets once itself; see [`Info::auto_reset`].
@@ -2012,7 +2020,7 @@ impl Renderer {
                 }
             }
         });
-        self.end_frame(render);
+        self.end_frame((render.0, render.1 && finish));
     }
 
     /// `resolveOccludedAsync()`'s `await mapAsync()` resolving: in a browser

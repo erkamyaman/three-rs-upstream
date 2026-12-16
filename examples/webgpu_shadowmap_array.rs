@@ -37,7 +37,7 @@ pub struct App {
     pub tiles: TileShadowNode,
     pub torus_knot: ObjectRef,
     pub helper: ObjectRef,
-    camera_helpers: Vec<CameraHelper>,
+    camera_helpers: Vec<(CameraHelper, Matrix4)>,
     timer: Timer,
 }
 
@@ -148,6 +148,9 @@ fn scenery(scene: &mut Scene) -> ObjectRef {
         object.cast_shadow = true;
         let batch = object.payload.batched_mesh_mut().unwrap();
         batch.per_object_frustum_culled = false;
+        // Opaque, depth-tested trees share the same draw list in every tile.
+        // Sorting per camera would rewrite the indirect texture five times.
+        batch.sort_objects = false;
         let ids = geometry.map(|g| batch.add_geometry(g));
         for _ in 0..40 {
             let x = random.next() * 300. - 150.;
@@ -292,9 +295,22 @@ fn update_helper(app: &mut App) {
             app.helper.add(&display);
             let helper = CameraHelper::new(camera);
             app.helper.add(&helper.node);
-            app.camera_helpers.push(helper);
+            app.camera_helpers.push((helper, camera.projection_matrix));
+        } else {
+            // Orthographic cameras have no node to alias. Track the moving
+            // light by copying its transform, leaving the local frustum
+            // vertices alone unless the projection itself changed.
+            let (helper, projection) = &mut app.camera_helpers[i];
+            if *projection != camera.projection_matrix {
+                helper.update(camera);
+                *projection = camera.projection_matrix;
+            }
+            let mut node = helper.node.borrow_mut();
+            if node.matrix != camera.object.matrix_world {
+                node.matrix = camera.object.matrix_world;
+                node.matrix_world_needs_update = true;
+            }
         }
-        app.camera_helpers[i].update(camera);
     }
 }
 

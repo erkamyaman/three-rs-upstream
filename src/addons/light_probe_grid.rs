@@ -4,6 +4,7 @@
 //! them into the same seven padded RGBA16F slabs as Three's two raster passes.
 //! This keeps all radiance data on the device, including during a rebake.
 
+use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -109,12 +110,22 @@ fn evaluate(atlas: &Data3DTexture, nz: u32, uvw: NodeRef) -> NodeRef {
     sh_irradiance(normal_world(), |i| c[i].clone()).max(vec3s(0.))
 }
 
+// A progressive bake may span dozens of frames. Reuse the capture target,
+// cameras and projection program while the lens and face size stay fixed.
+struct Capture {
+    lens: (u32, f64, f64),
+    camera: CubeCamera,
+    flow: ComputeFlow,
+    cell: SettableValue,
+}
+
 /// A regular world-space grid of order-two spherical harmonics. Populate it
 /// with a direct-light bake before adding its light and optional helper.
 pub struct LightProbeGrid {
     /// Irradiance light, toggled through its visible flag.
     pub light: ObjectRef,
     atlas: Data3DTexture,
+    capture: RefCell<Option<Capture>>,
     center: Vector3,
     size: Vector3,
     resolution: [u32; 3],
@@ -167,6 +178,7 @@ impl LightProbeGrid {
         Self {
             light,
             atlas,
+            capture: RefCell::new(None),
             center,
             size,
             resolution,
@@ -233,10 +245,25 @@ impl LightProbeGrid {
         if range.is_empty() {
             return Ok(());
         }
-        let target = CubeRenderTarget::new(cubemap_size, TextureType::HalfFloat)?;
-        target.texture.set_generate_mipmaps(false);
-        let (flow, cell) = projector(&target.texture, &self.atlas, nz);
-        let mut camera = CubeCamera::new(near, far, target);
+        let lens = (cubemap_size, near, far);
+        let mut capture = self.capture.try_borrow_mut().map_err(|_| Error::Object {
+            reason: "Recursive light probe bake".into(),
+        })?;
+        if capture.as_ref().is_none_or(|c| c.lens != lens) {
+            let target = CubeRenderTarget::new(cubemap_size, TextureType::HalfFloat)?;
+            target.texture.set_generate_mipmaps(false);
+            let (flow, cell) = projector(&target.texture, &self.atlas, nz);
+            let camera = CubeCamera::new(near, far, target);
+            *capture = Some(Capture {
+                lens,
+                camera,
+                flow,
+                cell,
+            });
+        }
+        let Capture {
+            camera, flow, cell, ..
+        } = capture.as_mut().unwrap();
         let visible = self.light.borrow().visible;
         self.light.borrow_mut().visible = false;
         let mut renderer = renderer.save_state();
@@ -247,7 +274,7 @@ impl LightProbeGrid {
                 camera.node.borrow_mut().position = self.probe_position([x, y, z]);
                 camera.update(renderer, scene);
                 cell.set(vec![x as f64, y as f64, z as f64]);
-                renderer.compute(&flow)?;
+                renderer.compute(flow)?;
             }
             Ok(())
         });
