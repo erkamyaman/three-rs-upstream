@@ -104,3 +104,5 @@ three-rs/renderer_sun_shadow
 three-rs/renderer_materials_retroreflection
 three-rs/renderer_materials_sss
 three-rs/renderer_gaussian_splat
+three-rs/renderer_postprocessing_ssgi_ballpool
+three-rs/renderer_sculpt
