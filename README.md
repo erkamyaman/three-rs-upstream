@@ -58,7 +58,9 @@ On one Apple M4, the native Rust batch scene took less time in **32 of 32 paired
 
 These are pooled medians. The rendering test compares Chrome WebGPU with native offscreen Metal, waiting after every frame. CPU tests compare Node 24 with release Rust. Startup includes the runtimes. These numbers do not predict browser FPS.
 
-[Erkam Yaman](https://github.com/erkamyaman) ran the benchmarks and used [Rust Anything](https://github.com/erkamyaman/rust-anything) to replay four CPU output checks against Rust. All four matched. The batch scene separately passed eight sampled image comparisons with three.js’s own comparator.
+[![Verified with Rust Anything, 4 of 4 CPU checks matched](docs/showcase/rust-anything.svg)](https://github.com/erkamyaman/rust-anything)
+
+[Erkam Yaman](https://github.com/erkamyaman) ran the benchmarks and used Rust Anything to [replay four CPU checks](https://github.com/erkamyaman/three-rs-upstream/blob/46780c9e50f4a1fbd66427e8df9e907deef38d9a/docs/m4/stress/validation/rust/app-cases/replay-report.md) covering scene visibility, cloth motion and two OBJ loads. The batch scene separately passed eight sampled image comparisons with three.js’s own comparator.
 
 [Inspect the timings, memory use and checks](https://github.com/oneilltomhq/three-rs/pull/383) · [Reproduce the run](https://github.com/erkamyaman/three-rs-upstream/tree/46780c9e50f4a1fbd66427e8df9e907deef38d9a/docs/m4#reproduce)
 
