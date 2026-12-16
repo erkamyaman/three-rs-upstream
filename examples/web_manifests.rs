@@ -404,6 +404,9 @@ mod webgpu_shadowmap_array;
 #[path = "webgpu_shadowmap_opacity.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_shadowmap_opacity;
+#[path = "webgpu_skinning_instancing.rs"]
+#[allow(dead_code)]
+mod webgpu_skinning_instancing;
 #[path = "webgpu_texturegather.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_texturegather;
@@ -871,6 +874,9 @@ const GRADED: &[(&str, fn())] = &[
     }),
     ("webgpu_cubemap_dynamic", || {
         drop(webgpu_cubemap_dynamic::init())
+    }),
+    ("webgpu_skinning_instancing", || {
+        drop(webgpu_skinning_instancing::init())
     }),
 ];
 

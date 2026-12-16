@@ -122,6 +122,9 @@
   ],
   "webgpu_fog_height": [],
   "webgpu_furnace_test": [],
+  "webgpu_hdr": [
+    "examples/fonts/droid/droid_sans_mono_regular.typeface.json"
+  ],
   "webgpu_instance_mesh": [
     "examples/models/json/suzanne_buffergeometry.json"
   ],
@@ -136,6 +139,9 @@
     "examples/textures/cube/SwedishRoyalCastle/px.jpg",
     "examples/textures/cube/SwedishRoyalCastle/py.jpg",
     "examples/textures/cube/SwedishRoyalCastle/pz.jpg"
+  ],
+  "webgpu_instancing_morph": [
+    "examples/models/gltf/Horse.glb"
   ],
   "webgpu_layers": [
     "examples/textures/sprites/blossom.png"
@@ -596,6 +602,9 @@
   "webgpu_skinning": [
     "examples/models/gltf/Michelle.glb"
   ],
+  "webgpu_skinning_instancing": [
+    "examples/models/gltf/Michelle.glb"
+  ],
   "webgpu_skinning_points": [
     "examples/models/gltf/Michelle.glb"
   ],
@@ -662,6 +671,15 @@
     "examples/models/gltf/LittlestTokyo.glb"
   ],
   "webgpu_volume_cloud": [],
+  "webgpu_volume_lighting": [
+    "examples/textures/colors.png"
+  ],
+  "webgpu_volume_lighting_rectarea": [
+    "examples/jsm/lights/RectAreaLightTexturesLib.js"
+  ],
+  "webgpu_volume_lighting_traa": [
+    "examples/textures/colors.png"
+  ],
   "webgpu_volume_perlin": [],
   "webgpu_water": [
     "examples/models/gltf/pool.glb",

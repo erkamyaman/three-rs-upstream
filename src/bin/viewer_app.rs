@@ -231,6 +231,11 @@ LoaderTextureKtx2, webgpu_loader_texture_ktx2, "../../examples/webgpu_loader_tex
 MaterialxNoise, webgpu_materialx_noise, "../../examples/webgpu_materialx_noise.rs";
 ComputeRasterizer, webgpu_compute_rasterizer, "../../examples/webgpu_compute_rasterizer.rs";
 CustomFog, webgpu_custom_fog, "../../examples/webgpu_custom_fog.rs";
+InstancingMorph, webgpu_instancing_morph, "../../examples/webgpu_instancing_morph.rs";
+VolumeLighting, webgpu_volume_lighting, "../../examples/webgpu_volume_lighting.rs";
+VolumeLightingRectarea, webgpu_volume_lighting_rectarea, "../../examples/webgpu_volume_lighting_rectarea.rs";
+VolumeLightingTraa, webgpu_volume_lighting_traa, "../../examples/webgpu_volume_lighting_traa.rs";
+Hdr, webgpu_hdr, "../../examples/webgpu_hdr.rs";
 LightsProjector, webgpu_lights_projector, "../../examples/webgpu_lights_projector.rs";
 LightsSpotlight, webgpu_lights_spotlight, "../../examples/webgpu_lights_spotlight.rs";
 PostprocessingMasking, webgpu_postprocessing_masking, "../../examples/webgpu_postprocessing_masking.rs";
@@ -318,6 +323,7 @@ LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../example
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
 CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
+SkinningInstancing, webgpu_skinning_instancing, "../../examples/webgpu_skinning_instancing.rs";
 CubemapDynamic, webgpu_cubemap_dynamic, "../../examples/webgpu_cubemap_dynamic.rs";
 CustomFogScattering, webgpu_custom_fog_scattering, "../../examples/webgpu_custom_fog_scattering.rs";
 TslWood, webgpu_tsl_wood, "../../examples/webgpu_tsl_wood.rs";
@@ -844,6 +850,13 @@ impl ApplicationHandler for Viewer {
                 // Esc and the two switch keys are the viewer's; every other
                 // key the controls bind is the example's.
                 match event.logical_key.as_ref() {
+                    Key::Character("h" | "H")
+                        if !event.repeat && matches!(self.scene, Some(Example::Hdr(_))) =>
+                    {
+                        if let Some(Example::Hdr(app)) = self.scene.as_mut() {
+                            webgpu_hdr::toggle_highlights(app);
+                        }
+                    }
                     Key::Named(NamedKey::Escape) => event_loop.exit(),
                     Key::Character("[") => self.switch(Direction::Previous),
                     Key::Character("]") => self.switch(Direction::Next),
@@ -950,6 +963,7 @@ impl ApplicationHandler for Viewer {
                     let (w, h) = (f64::from(gpu.size.0), f64::from(gpu.size.1));
                     match scene {
                         Example::LightsSunlight(app) => app.controls.pointer_move(x, y),
+                        Example::Hdr(app) => webgpu_hdr::pointer_move(app, x, y),
                         Example::ComputeWater(app) => webgpu_compute_water::pointer_move(app, x, y),
                         Example::TslProceduralTerrain(app) => {
                             webgpu_tsl_procedural_terrain::pointer_move(app, x, y, w, h)
