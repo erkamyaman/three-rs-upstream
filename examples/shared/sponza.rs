@@ -1,5 +1,5 @@
-//! Shared atrium and first-person camera for the two Sponza examples.
-//! Prepare the separately distributed Khronos files with node tools/prepare-sponza.mjs.
+// Shared atrium and first-person camera for the two Sponza examples.
+// Prepare the separately distributed Khronos files with node tools/prepare-sponza.mjs.
 use std::path::Path;
 use three_rs::addons::controls::FirstPersonControls;
 use three_rs::addons::objects::SkyMesh;
