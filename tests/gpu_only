@@ -81,3 +81,5 @@ three-rs/renderer_compute_reduce
 three-rs/renderer_linked_particles
 three-rs/renderer_procedural_terrain
 three-rs/renderer_texture_gallery
+three-rs/renderer_compute_water
+three-rs/renderer_fog_scattering
