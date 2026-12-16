@@ -15,10 +15,10 @@ and the graded and ignored pages against the native test names.
 | Category | Pages | Meaning |
 | --- | ---: | --- |
 | Graded | 119 | In the default image tests. A particular device can still fail. |
-| Ignored | 20 | An opt-in reference comparison exists. |
+| Ignored | 21 | An opt-in reference comparison exists. |
 | Excluded | 16 | The page needs a different test, for example XR or a benchmark. |
 | Ungraded | 4 | A matching Rust example exists without a reference test. |
-| Missing | 72 | No Rust example file of that name. Individual APIs may already work. |
+| Missing | 71 | No Rust example file of that name. Individual APIs may already work. |
 
 ### What the four ungraded scenes show
 
@@ -90,12 +90,16 @@ tools/verify/native/run.sh
 
 This adapter reads the pinned sources from Git. It records calls before
 building the native bridge against the full crate. A local Rust Anything
-6.1.0 build matched 5,437 calls across 14
-probes on the M4, including 1,040 explicit
+6.1.0 build matched 5,836 calls across 15
+probes on the M4, including 1,065 explicit
 inputs. The earlier 4,812 calls use a separate recording. Keep both reports
 when comparing revisions. A Rust edit during a build can invalidate a
 replay. Rebuild the bridge after the edit and retain the original digest.
 
+- The varying probe sends all 25 ordered pairs of sampling modes to
+  Three's WGSL builder and the Rust node builder. It compares both
+  fragment input declarations, including locations and types, after
+  removing whitespace. The GPU tests exercise the vertex stage too.
 - The bitonic probe records calls to the renderer made by Three's own
   `BitonicSort`. The 120 explicit pairs span 2 to 32,768 keys and 1 to 128
   requested lanes. The trace checks pass order, source buffers, counts and
@@ -124,7 +128,7 @@ with the directory printed by the script. The controls use temporary copies.
 When using a Rust Anything build that supports `contract --expect-cases`,
 set `THREE_EXPECT_CASES` to the reviewed 64-character lowercase portable
 digest. For this recording the value was
-`2846d26013c33ec63e102561b49ce593a37aeb3f4622d5491c40fd4d0321d615`.
+`bf2381a21bc2932006503bbe95d7ba52497c814175edf67df3099c9b11cc4322`.
 An empty or malformed pin fails before recording. Leave the variable
 unset for 6.1.0. In both modes the full digest stays mandatory.
 
@@ -461,3 +465,30 @@ The Rust Anything trace checks the order of calls made by the JavaScript
 sort to its renderer. Removing the alignment call in a copy of input 929
 made both the full contract and the portable case checks reject the copy.
 The GPU readbacks above check what the dispatched code actually did.
+
+## Centroid sampling
+
+The scene draws 100 tiles twice, with one sample per pixel on the left
+and four on the right. The UVs meet at the edge of four colors in a
+16 × 16 texture. Changing where the GPU samples a pixel can change
+which color appears along an edge.
+
+```sh
+cargo test --locked -p three-rs --test renderer_centroid_sampling
+cargo run --locked -p three-rs --example webgpu_centroid_sampling -- target/centroid.png --sampling centroid
+node tools/metal-parity.mjs webgpu_centroid_sampling
+```
+
+Choose `normal`, `centroid`, `sample`, `flat-first` or `flat-either` on
+the command line. The test reads both render targets, checks their
+sample counts and composites, and exercises all five modes and resize.
+The page's default uses ordinary texture coordinates.
+
+On Apple M4 with Chrome 159 the last command exited 1. At 400 × 250,
+Rust missed 450 pixels against the JPEG and Three.js missed 422.
+The two fresh frames differed at 325 pixels. At full resolution the
+tool also counts every RGB difference before downsampling. All 1,891
+changed pixels were in the 24 rows of captions. Rust draws the labels
+with strokes, while Chrome uses the system monospace font. All
+380,800 pixels below that band matched exactly. The official comparison
+includes the labels, so the page stays outside the default grading set.

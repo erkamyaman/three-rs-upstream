@@ -449,6 +449,9 @@ mod webgpu_morphtargets;
 #[allow(dead_code)]
 mod webgpu_morphtargets_face;
 
+#[path = "../../examples/webgpu_centroid_sampling.rs"]
+#[allow(dead_code)]
+mod webgpu_centroid_sampling;
 #[path = "../../examples/webgpu_compute_geometry.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_geometry;
@@ -6685,6 +6688,32 @@ fn webgpu_lights_custom() {
         out.display()
     );
     steady_frame(name, &mut app, webgpu_lights_custom::animate, |app| {
+        app.renderer.device()
+    });
+}
+
+#[test]
+#[ignore = "Three.js also misses the JPEG on the HTML captions. See docs/verification.md and tests/renderer_centroid_sampling.rs"]
+fn webgpu_centroid_sampling() {
+    let name = "webgpu_centroid_sampling";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_centroid_sampling::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_centroid_sampling::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, webgpu_centroid_sampling::animate, |app| {
         app.renderer.device()
     });
 }

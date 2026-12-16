@@ -6,6 +6,7 @@
     "examples/models/gltf/Michelle.glb"
   ],
   "webgpu_camera_array": [],
+  "webgpu_centroid_sampling": [],
   "webgpu_clearcoat": [
     "examples/textures/carbon/Carbon.png",
     "examples/textures/carbon/Carbon_Normal.png",

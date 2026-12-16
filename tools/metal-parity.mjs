@@ -88,6 +88,27 @@ function firstSortStep(name, out) {
 	return frame;
 }
 
+// The page leaves a line of HTML text above two WebGPU canvases. Count
+// every full-resolution RGB change in each region, before any downscaling.
+// This diagnostic cannot replace the normal whole-page comparison.
+function centroidRegions(browser, native) {
+	const captions = { pixels: 0, anyRgbDelta: 0 };
+	const panels = { pixels: 0, anyRgbDelta: 0 };
+	for (let y = 0; y < browser.height; ++y) {
+		const region = y < 24 ? captions : panels;
+		for (let x = 0; x < browser.width; ++x) {
+			const i = (y * browser.width + x) * 4;
+			region.pixels++;
+			for (let channel = i; channel < i + 3; ++channel) {
+				if (browser.data[channel] === native.data[channel]) continue;
+				region.anyRgbDelta++;
+				break;
+			}
+		}
+	}
+	return { captions, panels };
+}
+
 async function measure(name, out, Image) {
 	const rust = renderRust(name, out);
 	const js = renderThree(name, out);
@@ -115,8 +136,12 @@ async function measure(name, out, Image) {
 		return frame;
 	};
 	const reference = await read(path.join(three, 'examples/screenshots', name + '.jpg'), 400, 250);
-	const native = (await read(rust.png, 800, 500, rust.frame)).scale(0.5);
-	const browser = (await read(js.png, 800, 500, js.frame)).scale(0.5);
+	const fullNative = await read(rust.png, 800, 500, rust.frame);
+	const fullBrowser = await read(js.png, 800, 500, js.frame);
+	const regions = name === 'webgpu_centroid_sampling' ? centroidRegions(fullBrowser, fullNative) : undefined;
+	if (regions) console.log('Centroid sampling at 800x500 (diagnostic only)', regions);
+	const native = fullNative.scale(0.5);
+	const browser = fullBrowser.scale(0.5);
 	// Three's own Image.compare, exactly as in src/testing/compare.mjs.
 	const compare = (a, b, threshold = 0.1) => a.compare(b, b.clone(), threshold);
 	const passes = n => n / (reference.width * reference.height) * 100 < 0.1;
@@ -133,7 +158,7 @@ async function measure(name, out, Image) {
 		console.log('Bitonic step one (diagnostic only)', firstStep);
 	}
 	return {
-		name, firstStep, rustAdapter: rust.adapter, jsAdapter: js.adapter, browser: js.browser,
+		name, firstStep, regions, rustAdapter: rust.adapter, jsAdapter: js.adapter, browser: js.browser,
 		rustVsReference, jsVsReference, rustVsJs, anyRgbDelta: compare(browser, native, 0),
 		rustPass: rust.pass, jsPass: passes(jsVsReference), localPass: passes(rustVsJs),
 	};
