@@ -21,6 +21,11 @@ use crate::animation::property_binding::ParseTrackNameError;
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Error {
+    /// ObjectLoader rejected a malformed or unsupported object description.
+    Object {
+        /// The offending field or reference.
+        reason: String,
+    },
     /// A file a loader was pointed at could not be read.
     Io {
         /// The file that could not be read.
@@ -230,6 +235,7 @@ pub enum GltfError {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Object { reason } => write!(f, "ObjectLoader: {reason}"),
             Self::Io { path, source } => write!(f, "cannot read {}: {source}", path.display()),
             Self::Json {
                 path: Some(path),

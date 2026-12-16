@@ -23,6 +23,7 @@ mod lut_text;
 #[doc(hidden)]
 pub mod meshopt;
 mod obj_loader;
+mod object_loader;
 mod ply_loader;
 mod stl_loader;
 pub(crate) mod texture_loader;
@@ -47,6 +48,7 @@ pub use lut_3dl_loader::{Lut3dl, Lut3dlLoader};
 pub use lut_cube_loader::{LutCube, LutCubeLoader};
 pub use lut_image_loader::{LutImage, LutImageLoader};
 pub use obj_loader::{Obj, ObjLoader};
+pub use object_loader::{MaterialLoader, ObjectLoader};
 pub use ply_loader::PlyLoader;
 pub use stl_loader::{Stl, StlLoader};
 pub use texture_loader::TextureLoader;

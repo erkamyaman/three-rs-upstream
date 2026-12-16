@@ -160,7 +160,7 @@ pub mod utils;
 pub use cameras::{
     ArrayCamera, CubeCamera, OrthographicCamera, PerspectiveCamera, RenderCamera, StereoCamera,
 };
-pub use core::{BufferGeometry, Intersection, Object3D, ObjectRef, Raycaster, Timer};
+pub use core::{BufferGeometry, Clock, Intersection, Object3D, ObjectRef, Raycaster, Timer};
 pub use environments::RoomEnvironment;
 pub use error::{Error, GltfError};
 pub use extras::{
@@ -169,8 +169,8 @@ pub use extras::{
     QuadraticBezierCurve3, Shape, ShapePath, SplineCurve,
 };
 pub use geometries::{
-    box_geometry, plane_geometry, quad_geometry, sphere_geometry, teapot_geometry,
-    torus_knot_geometry,
+    box_geometry, box_line_geometry, edges_geometry, plane_geometry, quad_geometry,
+    sphere_geometry, teapot_geometry, torus_knot_geometry, wireframe_geometry,
 };
 pub use helpers::{CameraHelper, GridHelper};
 pub use lights::{
@@ -178,8 +178,9 @@ pub use lights::{
     LightShadow, PointLight, ShadowCamera, SpotLight,
 };
 pub use loaders::{
-    BufferGeometryLoader, CubeTextureLoader, HdrCubeTextureLoader, HdrLoader, Ktx2Loader,
-    TextureLoader,
+    AnimationLoader, BufferGeometryLoader, Cache, CubeTextureLoader, FileLoader,
+    HdrCubeTextureLoader, HdrLoader, Ktx2Loader, Loader, LoaderUtils, LoadingManager,
+    MaterialLoader, ObjectLoader, PlyLoader, StlLoader, TextureLoader,
 };
 pub use materials::{
     Line2NodeMaterial, LineBasicNodeMaterial, MaterialKind, MeshBasicNodeMaterial,
@@ -187,9 +188,11 @@ pub use materials::{
     MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, MeshToonNodeMaterial, PointsNodeMaterial,
     SpriteNodeMaterial, ToneMapping,
 };
-pub use math::{Color, ColorSpace, Euler, Matrix3, Matrix4, Quaternion, Vector2, Vector3};
+pub use math::{
+    Color, ColorSpace, Euler, FrustumArray, Matrix3, Matrix4, Quaternion, Vector2, Vector3,
+};
 pub use objects::{
-    Background, ClippingGroup, Fog, FogExp2, Group, InstancedMesh, Line, LineSegments, Mesh,
+    Background, ClippingGroup, Fog, FogExp2, Group, InstancedMesh, Line, LineSegments, Lod, Mesh,
     Payload, Points, QuadMesh, Scene, SceneFog, Sprite,
 };
 pub use renderer::{
