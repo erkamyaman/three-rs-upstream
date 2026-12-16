@@ -8,6 +8,8 @@ have their own sections after the release they ship with. The format follows [Ke
 
 ### Added
 
+- [Apple M4 benchmark results](docs/m4.md) with paired timings, memory use and reproduction steps.
+
 - **Metal on Apple targets.** `renderer::BACKENDS` is `METAL` on macOS and
   iOS, where there is no Vulkan driver to pick, and wgpu's `metal` feature is
   enabled for those targets only; every other target builds exactly as before.
