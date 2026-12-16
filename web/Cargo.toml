@@ -27,6 +27,9 @@ zip.workspace = true
 # library's so that both halves of the page are the one wgpu.
 wgpu = { version = "30.0.1", default-features = false, features = ["std", "wgsl"] }
 serde_json = "1"
+# SPZ geometry decoding and packed GPU storage for the splat example.
+flate2 = "1"
+bytemuck = { version = "1", features = ["derive"] }
 
 # Everything below is the browser, and only builds there. Natively `main.rs` is
 # a `main` that does nothing (see its header), so `cargo build --workspace`
