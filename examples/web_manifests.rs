@@ -275,6 +275,9 @@ mod webgpu_tsl_raging_sea;
 #[path = "webgpu_tsl_vfx_flames.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_tsl_vfx_flames;
+#[path = "webgpu_tsl_vfx_tornado.rs"]
+#[allow(dead_code)] // only `init()` is called here
+mod webgpu_tsl_vfx_tornado;
 
 #[path = "webgpu_shadowmap_vsm.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -731,6 +734,9 @@ const GRADED: &[(&str, fn())] = &[
     }),
     ("webgpu_compute_geometry", || {
         drop(webgpu_compute_geometry::init())
+    }),
+    ("webgpu_tsl_vfx_tornado", || {
+        drop(webgpu_tsl_vfx_tornado::init())
     }),
 ];
 

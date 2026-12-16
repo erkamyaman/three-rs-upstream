@@ -485,6 +485,7 @@
   "webgpu_sprites": [
     "examples/textures/sprite1.png"
   ],
+  "webgpu_storage_buffer": [],
   "webgpu_struct_drawindirect": [],
   "webgpu_texturegather": [],
   "webgpu_texturegrad": [
@@ -523,6 +524,9 @@
   "webgpu_tsl_vfx_flames": [
     "examples/textures/noises/perlin/rgb-256x256.png",
     "examples/textures/noises/voronoi/grayscale-256x256.png"
+  ],
+  "webgpu_tsl_vfx_tornado": [
+    "examples/textures/noises/perlin/rgb-256x256.png"
   ],
   "webgpu_upscaling_fsr1": [
     "examples/models/gltf/LittlestTokyo.glb"

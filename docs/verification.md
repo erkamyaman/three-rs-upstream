@@ -14,11 +14,11 @@ and the graded and ignored pages against the native test names.
 
 | Category | Pages | Meaning |
 | --- | ---: | --- |
-| Graded | 118 | In the default image tests. A particular device can still fail. |
-| Ignored | 18 | An opt-in reference comparison exists. |
+| Graded | 119 | In the default image tests. A particular device can still fail. |
+| Ignored | 19 | An opt-in reference comparison exists. |
 | Excluded | 16 | The page needs a different test, for example XR or a benchmark. |
 | Ungraded | 4 | A matching Rust example exists without a reference test. |
-| Missing | 75 | No Rust example file of that name. Individual APIs may already work. |
+| Missing | 73 | No Rust example file of that name. Individual APIs may already work. |
 
 ### What the four ungraded scenes show
 
@@ -386,3 +386,32 @@ cargo test --locked -p three-rs --test e2e -- both_point_lights compute_particle
 # These two comparisons deliberately report reference failures on the M4.
 node tools/metal-parity.mjs webgpu_lights_pointlights webgpu_compute_particles
 ```
+
+## Storage buffer and tornado
+
+```sh
+cargo test --locked --test renderer_storage_buffer --test tsl_vfx_tornado
+cargo test --locked --test e2e webgpu_tsl_vfx_tornado
+cargo test --locked --test e2e webgpu_storage_buffer -- --ignored
+```
+
+The last command is an opt-in comparison. On Apple M4 Metal the Rust
+storage scene missed 864 of 100,000 pixels in the reference. Three.js
+normally advances the scene on a one-second timer. Holding the timer after
+step one and capturing both canvases together four times gave 864, 239,
+394 and 549 misses. Comparing each of those directly to Rust gave 0, 630,
+475 and 315 misses, confined to the last bar of the WebGPU panel.
+
+The upstream inversion shader dispatches 64 lanes for 32 slots. For a
+diagnostic run only, using 32 lanes twice gave two identical JS captures
+and zero pixels above threshold against Rust. The original JPEG and test
+threshold stay unchanged. The Rust implementation uses a storage barrier
+in one 32-lane group. It models the WebGL panel with a separate GPU
+snapshot under WebGPU. This does not test a WebGL driver. The buffer test
+reads back all four element widths on both sides before and after the
+one-second boundary and checks the colors at both ends of each band.
+
+The tornado passed on the M4 with 38 pixels above threshold against the
+JPEG. The live JS and Rust frames matched at grading resolution even with
+zero tolerance. The motion test advances time, freezes the effect and
+changes the shape while time is stopped.
