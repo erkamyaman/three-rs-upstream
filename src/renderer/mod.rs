@@ -2368,7 +2368,11 @@ impl Renderer {
 
             // `MorphNode.update()`: with `morphTargetsRelative === false` the
             // base keeps the unmorphed position's share of the blend.
-            let morph = crate::nodes::morph::get_entry(&geometry);
+            let mut morph = crate::nodes::morph::get_entry(&geometry);
+            if let (Some(entry), Some(mesh)) = (&mut morph, object.payload.instanced_mesh()) {
+                // Weight rows belong to the object, never the shared geometry cache.
+                entry.instance_weights = mesh.morph_texture();
+            }
             let morph_influences = object.payload.morph_target_influences().to_vec();
             let morph_base = if morph.is_some() && !geometry.morph_targets_relative {
                 1.0 - morph_influences.iter().sum::<f64>()

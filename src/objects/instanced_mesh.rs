@@ -5,12 +5,14 @@
 //! it extends, and the node's [`Payload`] variant keeps the two apart for the
 //! renderer.
 
+use std::cell::{Cell, OnceCell};
 use std::rc::Rc;
 
 use crate::core::{AttributeId, BufferGeometry, Object3D, ObjectRef};
 use crate::materials::MeshBasicNodeMaterial;
 use crate::math::{Color, Matrix4, Sphere};
 use crate::objects::{Mesh, Payload};
+use crate::textures::Texture;
 
 /// `new InstancedBufferAttribute( new Float32Array( count * 16 ), 16 )`.
 ///
@@ -129,6 +131,56 @@ impl InstanceData {
     }
 }
 
+// One texture row per instance: base influence, then one weight per
+// morph target. Apply all dirty rows in one upload at the next draw.
+struct MorphRows {
+    width: usize,
+    values: Vec<f32>,
+    texture: OnceCell<Texture>,
+    dirty: Cell<bool>,
+}
+
+impl Clone for MorphRows {
+    fn clone(&self) -> Self {
+        Self {
+            width: self.width,
+            values: self.values.clone(),
+            texture: OnceCell::new(),
+            dirty: Cell::new(false),
+        }
+    }
+}
+
+impl MorphRows {
+    fn new(width: usize, count: usize) -> Self {
+        let mut values = vec![0.; width * count];
+        for row in values.chunks_exact_mut(width) {
+            row[0] = 1.;
+        }
+        Self {
+            width,
+            values,
+            texture: OnceCell::new(),
+            dirty: Cell::new(false),
+        }
+    }
+
+    fn texture(&self) -> Texture {
+        let texture = self.texture.get_or_init(|| {
+            self.dirty.set(false);
+            Texture::data_r32float(
+                self.width as u32,
+                (self.values.len() / self.width) as u32,
+                &self.values,
+            )
+        });
+        if self.dirty.replace(false) {
+            texture.set_data(bytemuck::cast_slice(&self.values).to_vec());
+        }
+        texture.clone()
+    }
+}
+
 /// `InstancedMesh extends Mesh`: one geometry and material, drawn `count`
 /// times with a per-instance transform (and optionally colour).
 #[derive(Clone)]
@@ -141,6 +193,7 @@ pub struct InstancedMesh {
     pub instance_matrix: InstancedBufferAttribute,
     /// `InstancedMesh.instanceColor`, `null` until `setColorAt()` is called.
     pub instance_color: Option<InstancedBufferAttribute>,
+    morph: Option<Box<MorphRows>>,
     /// `InstancedMesh.boundingSphere` — the object's *own* bounding sphere, in
     /// object space, over all of its instances.
     ///
@@ -177,6 +230,7 @@ impl InstancedMesh {
             count,
             instance_matrix: InstancedBufferAttribute::new(vec![0.0; count * 16], 16),
             instance_color: None,
+            morph: None,
             bounding_sphere: None,
         };
         // `for ( let i = 0; i < count; i ++ ) this.setMatrixAt( i, _identity );`
@@ -293,6 +347,57 @@ impl InstancedMesh {
                 intersects.push(intersect);
             }
         }
+    }
+
+    /// `setMorphAt(index, object)` with the source mesh's morph influences.
+    /// Rows are uploaded together before the next draw. The geometry's
+    /// position target count must match the number of weights.
+    pub fn set_morph_at(&mut self, index: usize, weights: &[f64]) {
+        let geometry = &self.mesh.geometry;
+        let targets = geometry
+            .get_morph_attribute("position")
+            .map_or(0, |targets| targets.len());
+        assert_eq!(weights.len(), targets, "morph target count");
+        assert!(index < self.instance_matrix.count(), "morph instance index");
+        if weights.is_empty() {
+            return;
+        }
+        let rows = self.morph.get_or_insert_with(|| {
+            Box::new(MorphRows::new(targets + 1, self.instance_matrix.count()))
+        });
+        let start = index * rows.width;
+        let base = if geometry.morph_targets_relative {
+            1.
+        } else {
+            1. - weights.iter().sum::<f64>()
+        };
+        let values = std::iter::once(base).chain(weights.iter().copied());
+        for (dst, w) in rows.values[start..start + rows.width]
+            .iter_mut()
+            .zip(values)
+        {
+            if *dst != w as f32 {
+                *dst = w as f32;
+                rows.dirty.set(true);
+            }
+        }
+    }
+
+    /// `getMorphAt(index, object)` returns the instance's target weights,
+    /// excluding the base influence, or None if the row does not exist.
+    pub fn get_morph_at(&self, index: usize) -> Option<&[f32]> {
+        let rows = self.morph.as_ref()?;
+        if index >= self.instance_matrix.count() {
+            return None;
+        }
+        let start = index * rows.width;
+        Some(&rows.values[start + 1..start + rows.width])
+    }
+
+    /// `InstancedMesh.morphTexture`. Upload pending changes without replacing
+    /// the texture used by previously compiled materials.
+    pub fn morph_texture(&self) -> Option<Texture> {
+        self.morph.as_deref().map(MorphRows::texture)
     }
 
     /// `InstancedMesh.setColorAt( index, color )`.

@@ -165,6 +165,8 @@ pub fn depth_pass(scene: SceneRef, camera: CameraRef) -> PassNode {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct PassOptions {
+    /// Disable when a pass only writes colour and never samples its own depth.
+    pub depth_buffer: bool,
     /// `options.minFilter` — the pass's colour texture's minification filter.
     pub min_filter: TextureFilter,
     /// `options.magFilter` — the pass's colour texture's magnification filter.
@@ -185,6 +187,7 @@ impl Default for PassOptions {
     /// `DepthTexture`, and `autoClearDepth` on.
     fn default() -> Self {
         Self {
+            depth_buffer: true,
             min_filter: TextureFilter::Linear,
             mag_filter: TextureFilter::Linear,
             depth_texture: None,
@@ -224,13 +227,15 @@ impl PassNode {
                 // `renderer.getOutputBufferType()`, which is `HalfFloatType`.
                 texture_type: TextureType::HalfFloat,
                 samples: 0,
-                depth_buffer: true,
+                depth_buffer: options.depth_buffer,
                 min_filter: options.min_filter,
                 mag_filter: options.mag_filter,
             },
         )
         .expect("three-rs: PassNode's render target is a HalfFloat colour type");
-        render_target.set_depth_texture(options.depth_texture.clone().unwrap_or_default());
+        if options.depth_buffer {
+            render_target.set_depth_texture(options.depth_texture.clone().unwrap_or_default());
+        }
 
         // `getTextureNode()`'s node — the `PassTextureNode` — and the
         // `PassNode` that wraps it. Both are `TempNode`s, which is why a pass
@@ -256,7 +261,7 @@ impl PassNode {
             camera_near,
             camera_far,
             auto_clear_depth: options.auto_clear_depth,
-            owns_depth_texture: options.depth_texture.is_none(),
+            owns_depth_texture: options.depth_buffer && options.depth_texture.is_none(),
             layers: RefCell::new(None),
             size_divisor: std::cell::Cell::new(1),
             resolution_scale: Cell::new(1.0),
@@ -323,7 +328,7 @@ impl PassNode {
 
     /// The pass's depth attachment, sampled at `coord` — the tap
     /// `getTextureNode( 'depth' ).sample( coord )` makes.
-    pub(crate) fn depth_texture_node_at(&self, coord: NodeRef) -> NodeRef {
+    pub fn depth_texture_node_at(&self, coord: NodeRef) -> NodeRef {
         crate::nodes::tsl::pass_depth_texture_uv(&self.depth_texture(), coord)
     }
 
@@ -406,11 +411,11 @@ impl PassNode {
     ///
     /// Three seeds `_textures[ 'depth' ]` in the constructor when the target
     /// has a depth buffer and throws from `getTexture()` for any other pass;
-    /// here the target always has one, so this is infallible.
+    /// this panics for a colour-only pass, as in Three.js.
     pub fn depth_texture(&self) -> DepthTexture {
         self.render_target
             .depth_texture()
-            .expect("three-rs: a PassNode's render target always carries a DepthTexture")
+            .expect("three-rs: a colour-only PassNode has no DepthTexture")
     }
 
     /// `passNode.getViewZNode( name )` — the depth attachment read back as a

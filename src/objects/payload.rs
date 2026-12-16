@@ -440,6 +440,10 @@ impl Payload {
     pub(crate) fn count(&self) -> u32 {
         match self {
             Payload::InstancedMesh(instanced) => instanced.count as u32,
+            Payload::SkinnedMesh(skin) => {
+                let capacity = skin.instance_matrix.as_ref().map_or(1, |a| a.count());
+                skin.mesh.count.unwrap_or(capacity).min(capacity) as u32
+            }
             Payload::Points(points) => points.count.unwrap_or(1) as u32,
             Payload::Sprite(sprite) => sprite.count as u32,
             // An instanced geometry's `instanceCount` (a `LineSegments2`'s
@@ -453,6 +457,7 @@ impl Payload {
     pub fn instance_matrix(&self) -> Option<&InstancedBufferAttribute> {
         match self {
             Payload::InstancedMesh(instanced) => Some(&instanced.instance_matrix),
+            Payload::SkinnedMesh(skin) => skin.instance_matrix.as_ref(),
             _ => None,
         }
     }

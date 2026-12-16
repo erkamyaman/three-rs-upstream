@@ -12,6 +12,7 @@ pub mod phong;
 pub mod physical;
 pub(crate) mod toon;
 pub mod transmission;
+pub mod volume;
 
 pub use node_material::{
     background_color_node, background_environment_color_node, background_node_color_node,
@@ -1166,6 +1167,19 @@ impl MeshBasicNodeMaterial {
         }
     }
 
+    /// `new ShadowNodeMaterial( { color, opacity } )`. Only the shadowed
+    /// fraction of a receiving mesh contributes to the transparent surface.
+    pub fn shadow(color: Color, opacity: f64) -> Self {
+        Self {
+            color,
+            opacity,
+            lights: true,
+            transparent: true,
+            lighting_model: Some(std::rc::Rc::new(lighting_model::ShadowMaskModel)),
+            ..Self::default()
+        }
+    }
+
     /// `new MeshPhongNodeMaterial( { color } )`. `NodeMaterial.lights` is true
     /// for every lit material, which is what puts the `LightsNode` flow in the
     /// fragment stage.
@@ -1233,6 +1247,9 @@ impl MeshBasicNodeMaterial {
         }
     }
 }
+
+/// Shadow catcher, constructed with [`MeshBasicNodeMaterial::shadow`].
+pub type ShadowNodeMaterial = MeshBasicNodeMaterial;
 
 /// three.js' name for a `NodeMaterial` whose kind is `Phong`. The struct is
 /// shared because `WebGPURenderer` treats every material as a `NodeMaterial`

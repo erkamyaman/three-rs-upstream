@@ -6,7 +6,7 @@ use std::rc::Rc;
 use crate::core::{BufferGeometry, Object3D, ObjectRef};
 use crate::materials::MeshBasicNodeMaterial;
 use crate::math::{Box3, Matrix4, Sphere, Vector3, Vector4};
-use crate::objects::{Mesh, Payload, Skeleton};
+use crate::objects::{InstancedBufferAttribute, Mesh, Payload, Skeleton};
 
 /// `AttachedBindMode` / `DetachedBindMode` from `src/constants.js`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -29,6 +29,9 @@ pub enum BindMode {
 pub struct SkinnedMesh {
     /// The `Mesh` it extends: `geometry` and `material`.
     pub mesh: Mesh,
+    /// Optional per-instance transforms applied after skinning. All copies
+    /// share the same pose. Each matrix is a 16-component column-major item.
+    pub instance_matrix: Option<InstancedBufferAttribute>,
     /// `SkinnedMesh.skeleton`.
     pub skeleton: Option<Rc<RefCell<Skeleton>>>,
     /// `SkinnedMesh.bindMode`.
@@ -83,6 +86,7 @@ impl SkinnedMesh {
                 line_segments: None,
                 count: None,
             },
+            instance_matrix: None,
             skeleton: None,
             bind_mode: BindMode::Attached,
             bind_matrix: Matrix4::identity(),
