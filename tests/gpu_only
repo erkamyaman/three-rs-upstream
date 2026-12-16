@@ -99,3 +99,4 @@ three-rs/renderer_depth_panels
 three-rs/renderer_animation_retargeting_readyplayer
 three-rs/renderer_geometry_loft
 three-rs/renderer_generator_city
+three-rs/renderer_probe_ranges
