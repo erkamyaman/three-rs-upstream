@@ -80,3 +80,4 @@ three-rs/renderer_compute_cloth
 three-rs/renderer_compute_reduce
 three-rs/renderer_linked_particles
 three-rs/renderer_procedural_terrain
+three-rs/renderer_texture_gallery
