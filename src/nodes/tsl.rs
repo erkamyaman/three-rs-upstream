@@ -3833,6 +3833,19 @@ pub fn parallax_direction() -> NodeRef {
 pub fn parallax_uv(uv: impl Into<NodeRef>, scale: impl Into<NodeRef>) -> NodeRef {
     uv.into().sub(parallax_direction().mul(scale.into()))
 }
+
+/// Build [parallax_uv] with the same mapped view normal as the material.
+/// Three resolves normalView at shader build time. A graph assembled before
+/// material setup can supply that normal here for the derivative TBN frame.
+pub fn parallax_uv_with_normal(
+    uv: impl Into<NodeRef>,
+    scale: impl Into<NodeRef>,
+    normal: NodeRef,
+) -> NodeRef {
+    let _normal = push_context(|cx| cx.setup_normal = Some(normal));
+    parallax_uv(uv, scale)
+}
+
 /// `normalWorld` — `normalView` rotated out of view space.
 pub fn normal_world() -> NodeRef {
     let key = normal_key();

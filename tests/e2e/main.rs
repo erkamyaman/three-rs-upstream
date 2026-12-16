@@ -101,6 +101,18 @@ fn steady_frame<A>(name: &str, app: &mut A, animate: fn(&mut A), device: fn(&A) 
     );
 }
 
+#[path = "../../examples/webgpu_sandbox.rs"]
+#[allow(dead_code)]
+mod webgpu_sandbox;
+
+#[path = "../../examples/webgpu_parallax_uv.rs"]
+#[allow(dead_code)]
+mod webgpu_parallax_uv;
+
+#[path = "../../examples/webgpu_tonemapping.rs"]
+#[allow(dead_code)]
+mod webgpu_tonemapping;
+
 #[path = "../../examples/webgpu_depth_texture.rs"]
 #[allow(dead_code)] // the example's own `main()` is unused here
 mod webgpu_depth_texture;
@@ -564,6 +576,192 @@ fn compare(name: &str, actual: &Path, out: &Path) -> Comparison {
     let result = three_rs::testing::compare(actual, &expected, out);
     println!("compare: {result:?}");
     result
+}
+
+#[test]
+fn webgpu_sandbox() {
+    let name = "webgpu_sandbox";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_sandbox::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_sandbox::animate(&mut app);
+
+    // Sparse draws can slip through an image threshold. Check their native
+    // topologies in addition to the screenshot.
+    let render = app.renderer.info().render;
+    assert_eq!((render.points, render.lines), (1000, 4));
+
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, webgpu_sandbox::animate, |app| {
+        app.renderer.device()
+    });
+    let rotation = app.cube.borrow().rotation;
+    let frames = f64::from(STEADY_FRAMES + 1);
+    assert!((rotation.x - frames * 0.01).abs() < 1e-12);
+    assert!((rotation.y - frames * 0.02).abs() < 1e-12);
+}
+
+#[test]
+fn webgpu_parallax_uv() {
+    let name = "webgpu_parallax_uv";
+    let out = out_dir(name);
+    let _gpu = gpu();
+
+    let mut app = webgpu_parallax_uv::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+
+    webgpu_parallax_uv::animate(&mut app);
+    println!("{name}: {}", app.renderer.info());
+
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+
+    let result = compare(name, &actual, &out);
+
+    println!(
+        "{name}: {:.1}% different ({} of {} pixels, {}x{}), limit {}%",
+        result.different_pixels,
+        result.num_different_pixels,
+        result.width * result.height,
+        result.width,
+        result.height,
+        result.max_different_pixels
+    );
+    println!("images: {}", out.display());
+
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, webgpu_parallax_uv::animate, |app| {
+        app.renderer.device()
+    });
+
+    // Hold the camera still so the two slider checks cannot pass by
+    // mistaking the page's automatic orbit for a texture change.
+    app.controls.auto_rotate = false;
+    let mut frame = || {
+        app.renderer.render(&app.scene, &mut app.camera);
+        app.renderer.read_canvas_pixels().unwrap().2
+    };
+    let base = frame();
+    app.parallax_scale.set(vec![0.2]);
+    let shifted = frame();
+    assert!(base != shifted, "parallax scale had no effect");
+    app.scale_uv.set(vec![1.0]);
+    assert!(shifted != frame(), "UV scale had no effect");
+}
+
+#[test]
+fn webgpu_tonemapping() {
+    let name = "webgpu_tonemapping";
+    let out = out_dir(name);
+    let _gpu = gpu();
+
+    let mut app = webgpu_tonemapping::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+
+    webgpu_tonemapping::animate(&mut app);
+    println!("{name}: {}", app.renderer.info());
+
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+
+    let result = compare(name, &actual, &out);
+
+    println!(
+        "{name}: {:.1}% different ({} of {} pixels, {}x{}), limit {}%",
+        result.different_pixels,
+        result.num_different_pixels,
+        result.width * result.height,
+        result.width,
+        result.height,
+        result.max_different_pixels
+    );
+    println!("images: {}", out.display());
+
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, webgpu_tonemapping::animate, |app| {
+        app.renderer.device()
+    });
+
+    // Exercise the page's tone-mapping selector without moving the camera.
+    // At exposure 1 the linear clamp and no tone mapping can both produce
+    // the same 8-bit pixels. At 0.7 only the latter ignores exposure.
+    // Compare against the final steady frame. OrbitControls ran between
+    // the reference capture and this point. Keep the view fixed from here.
+    app.renderer.render(&app.scene, &mut app.camera);
+    let fixed = app.renderer.read_canvas_pixels().unwrap().2;
+    app.renderer.tone_mapping_exposure = 0.7;
+    let mut frames: Vec<Vec<u8>> = Vec::new();
+    for (label, operator) in webgpu_tonemapping::TONE_MAPPING_OPTIONS {
+        app.renderer.tone_mapping = operator;
+        app.renderer.render(&app.scene, &mut app.camera);
+        let frame = app.renderer.read_canvas_pixels().unwrap().2;
+        for previous in &frames {
+            let changed = frame
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(previous.as_chunks::<4>().0)
+                .filter(|(a, b)| a != b)
+                .count();
+            assert!(
+                changed > 1000,
+                "duplicate tone mapping: {label} ({changed} pixels changed)"
+            );
+        }
+        frames.push(frame);
+    }
+    app.renderer.tone_mapping_exposure = 1.0;
+    app.renderer.render(&app.scene, &mut app.camera);
+    let restored = app.renderer.read_canvas_pixels().unwrap().2;
+    let path = out.join("restored.png");
+    three_rs::testing::write_png(path.to_str().unwrap(), width, height, &restored);
+    let result = compare(name, &path, &out.join("restored"));
+    println!("restored neutral: {result:?}");
+    assert!(result.pass, "restored {name}: {result:?}");
+    assert!(
+        restored == fixed,
+        "Neutral did not round-trip, {} changed channels",
+        restored.iter().zip(&fixed).filter(|(x, y)| x != y).count()
+    );
+
+    app.scene.background_blurriness = 0.8;
+    app.renderer.render(&app.scene, &mut app.camera);
+    let blurred = app.renderer.read_canvas_pixels().unwrap().2;
+    assert!(blurred != fixed, "background blur had no effect");
+    app.scene.background_intensity = 0.0;
+    app.renderer.render(&app.scene, &mut app.camera);
+    let dark = app.renderer.read_canvas_pixels().unwrap().2;
+    assert!(dark != blurred, "background intensity had no effect");
 }
 
 #[test]
@@ -6715,6 +6913,9 @@ fn steady_frame_builds_nothing() {
         };
     }
 
+    rung!(webgpu_sandbox);
+    rung!(webgpu_parallax_uv);
+    rung!(webgpu_tonemapping);
     rung!(webgpu_depth_texture);
     rung!(webgpu_instance_mesh);
     rung!(webgpu_instance_path);
