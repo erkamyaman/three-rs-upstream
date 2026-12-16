@@ -426,6 +426,9 @@ mod webgpu_lines_fat;
 #[path = "../../examples/webgpu_lines_fat_raycasting.rs"]
 #[allow(dead_code)]
 mod webgpu_lines_fat_raycasting;
+#[path = "../../examples/webgpu_lines_fat_wireframe.rs"]
+#[allow(dead_code)]
+mod webgpu_lines_fat_wireframe;
 #[path = "../../examples/webgpu_mesh_batch.rs"]
 #[allow(dead_code)]
 mod webgpu_mesh_batch;
@@ -2932,6 +2935,33 @@ fn webgpu_lines_fat_raycasting() {
         webgpu_lines_fat_raycasting::animate,
         |app| app.renderer.device(),
     );
+}
+
+/// Screen-space WireframeGeometry2 with a second, scissored camera.
+#[test]
+fn webgpu_lines_fat_wireframe() {
+    let name = "webgpu_lines_fat_wireframe";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_lines_fat_wireframe::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+
+    webgpu_lines_fat_wireframe::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, webgpu_lines_fat_wireframe::animate, |app| {
+        app.renderer.device()
+    });
 }
 
 #[test]
@@ -6991,6 +7021,7 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_compute_points);
     rung!(webgpu_lines_fat);
     rung!(webgpu_lines_fat_raycasting);
+    rung!(webgpu_lines_fat_wireframe);
     rung!(webgpu_loader_gltf);
     rung!(webgpu_loader_gltf_sheen);
     rung!(webgpu_mrt);
