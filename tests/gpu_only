@@ -76,3 +76,5 @@ three-rs/renderer_lights_dynamic
 three-rs/renderer_compute_attractors
 three-rs/renderer_compute_birds
 three-rs/renderer_precipitation
+three-rs/renderer_compute_cloth
+three-rs/renderer_compute_reduce
