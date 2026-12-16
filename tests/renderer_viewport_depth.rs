@@ -29,8 +29,20 @@ fn quad(material: MeshBasicNodeMaterial, z: f64) -> ObjectRef {
 /// is the depth the red one left: every pixel is that grey, not red.
 #[test]
 fn viewport_depth_reads_a_depth_stencil_buffer() {
+    check_depth(false, true);
+}
+
+/// The multisample path must copy the current depth buffer and sample its
+/// first sample. An unfilled copy would keep returning zero for both frames.
+#[test]
+fn viewport_depth_reads_updated_multisample_depth() {
+    check_depth(true, false);
+}
+
+fn check_depth(antialias: bool, stencil: bool) {
     let mut parameters = RendererParameters::default();
-    parameters.stencil = true;
+    parameters.antialias = antialias;
+    parameters.stencil = stencil;
     let mut renderer = Renderer::new(parameters).expect("a wgpu adapter and device");
     renderer.set_pixel_ratio(1.0);
     renderer.set_size(W as f64, H as f64);
@@ -40,10 +52,8 @@ fn viewport_depth_reads_a_depth_stencil_buffer() {
     camera.update_matrix_world();
 
     let scene = Scene::new();
-    scene.add(&quad(
-        MeshBasicNodeMaterial::line(Color::from_hex(0xff0000)),
-        0.0,
-    ));
+    let red = quad(MeshBasicNodeMaterial::line(Color::from_hex(0xff0000)), 0.0);
+    scene.add(&red);
     let mut depth = MeshBasicNodeMaterial::new();
     let d = viewport_depth_texture();
     depth.color_node = Some(vec3_join(vec![d.clone(), d.clone(), d]));
@@ -58,5 +68,15 @@ fn viewport_depth_reads_a_depth_stencil_buffer() {
         r == g && g == b && r > 0 && r < 255,
         "pixel 0 is {:?}",
         [r, g, b]
+    );
+
+    red.borrow_mut().position.z = -40.;
+    renderer.render(&scene, &mut camera);
+    let (_, _, farther) = renderer.read_canvas_pixels().expect("second frame");
+    assert!(
+        farther[0] > r && farther[0] == farther[1] && farther[1] == farther[2],
+        "moving the opaque surface away must lighten the copied depth, got {:?} then {:?}",
+        &pixels[..3],
+        &farther[..3],
     );
 }

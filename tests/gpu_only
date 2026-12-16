@@ -70,3 +70,4 @@ three-rs/renderer_bitonic_demo
 three-rs/renderer_centroid_sampling
 three-rs/renderer_shadow_contact
 three-rs/renderer_shadowmap_csm
+three-rs/renderer_shadowmap_array
