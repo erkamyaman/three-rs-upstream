@@ -139,9 +139,16 @@
   "webgpu_lights_pointlights": [
     "examples/models/obj/walt/WaltHead.obj"
   ],
+  "webgpu_lights_projector": [
+    "examples/models/ply/binary/Lucy100k.ply"
+  ],
   "webgpu_lights_selective": [
     "examples/textures/roughness_map.jpg",
     "examples/textures/water/Water_1_M_Normal.jpg"
+  ],
+  "webgpu_lights_spotlight": [
+    "examples/models/ply/binary/Lucy100k.ply",
+    "examples/textures/disturb.jpg"
   ],
   "webgpu_lines_fat": [],
   "webgpu_lines_fat_raycasting": [],
@@ -464,6 +471,19 @@
     "examples/textures/transition/transition6.png"
   ],
   "webgpu_procedural_texture": [],
+  "webgpu_reflection": [
+    "examples/textures/floors/FloorsCheckerboard_S_Diffuse.jpg",
+    "examples/textures/floors/FloorsCheckerboard_S_Normal.jpg"
+  ],
+  "webgpu_reflection_blurred": [
+    "examples/models/gltf/Michelle.glb",
+    "examples/textures/uv_grid_directx.jpg"
+  ],
+  "webgpu_reflection_roughness": [
+    "examples/textures/equirectangular/spruit_sunrise_2k.hdr.jpg",
+    "examples/textures/noises/perlin/rgb-256x256.png",
+    "examples/textures/uv_grid_directx.jpg"
+  ],
   "webgpu_rtt": [
     "examples/textures/uv_grid_opengl.jpg"
   ],
@@ -472,7 +492,9 @@
     "examples/textures/transition/transition1.png",
     "examples/textures/uv_grid_opengl.jpg"
   ],
+  "webgpu_shadow_contact": [],
   "webgpu_shadowmap": [],
+  "webgpu_shadowmap_csm": [],
   "webgpu_shadowmap_opacity": [
     "examples/models/gltf/DragonAttenuation.glb"
   ],
