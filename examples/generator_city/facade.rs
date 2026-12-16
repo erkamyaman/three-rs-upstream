@@ -1,5 +1,5 @@
-//! Facade shading shared by the single building and generated streets.
-//! Flat room centres keep the interior random seed identical across a pane.
+// Facade shading shared by the single building and generated streets.
+// Flat room centres keep the interior random seed identical across a pane.
 use three_rs::nodes::materialx::mx_fractal_noise_float;
 use three_rs::nodes::tsl::{
     attribute, call, call_wgsl, camera_position, color, dpdx, dpdy, float, fwidth, hash, length,

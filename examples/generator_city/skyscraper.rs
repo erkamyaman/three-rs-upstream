@@ -1,6 +1,6 @@
-//! SkyscraperGenerator.js. All transforms are authored in the local frame
-//! of each facade, then baked into a single unindexed mesh. Room attributes
-//! group adjacent windows into one parallax interior.
+// SkyscraperGenerator.js. All transforms are authored in the local frame
+// of each facade, then baked into a single unindexed mesh. Room attributes
+// group adjacent windows into one parallax interior.
 use std::f64::consts::FRAC_PI_2;
 use three_rs::core::BufferAttribute;
 use three_rs::extras::{Path, Shape};
