@@ -458,6 +458,9 @@ mod webgpu_centroid_sampling;
 #[path = "../../examples/webgpu_compute_birds.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_birds;
+#[path = "../../examples/webgpu_compute_cloth.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_cloth;
 #[path = "../../examples/webgpu_compute_geometry.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_geometry;
@@ -473,6 +476,9 @@ mod webgpu_compute_particles_snow;
 #[path = "../../examples/webgpu_compute_points.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_points;
+#[path = "../../examples/webgpu_compute_reduce.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_reduce;
 #[path = "../../examples/webgpu_compute_sort_bitonic.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_sort_bitonic;
@@ -488,6 +494,12 @@ mod webgpu_compute_texture_pingpong;
 #[path = "../../examples/webgpu_instance_points.rs"]
 #[allow(dead_code)]
 mod webgpu_instance_points;
+#[path = "../../examples/webgpu_lightprobes.rs"]
+#[allow(dead_code)]
+mod webgpu_lightprobes;
+#[path = "../../examples/webgpu_lightprobes_complex.rs"]
+#[allow(dead_code)]
+mod webgpu_lightprobes_complex;
 #[path = "../../examples/webgpu_lights_dynamic.rs"]
 #[allow(dead_code)]
 mod webgpu_lights_dynamic;
@@ -509,6 +521,9 @@ mod webgpu_lights_rectarealight;
 #[path = "../../examples/webgpu_lights_spotlight.rs"]
 #[allow(dead_code)]
 mod webgpu_lights_spotlight;
+#[path = "../../examples/webgpu_lights_sunlight.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_sunlight;
 #[path = "../../examples/webgpu_lines_fat.rs"]
 #[allow(dead_code)]
 mod webgpu_lines_fat;
@@ -521,6 +536,9 @@ mod webgpu_lines_fat_wireframe;
 #[path = "../../examples/webgpu_materials_envmaps_bpcem.rs"]
 #[allow(dead_code)]
 mod webgpu_materials_envmaps_bpcem;
+#[path = "../../examples/webgpu_materials_matcap.rs"]
+#[allow(dead_code)]
+mod webgpu_materials_matcap;
 #[path = "../../examples/webgpu_mesh_batch.rs"]
 #[allow(dead_code)]
 mod webgpu_mesh_batch;
@@ -578,9 +596,15 @@ mod webgpu_tsl_galaxy;
 #[path = "../../examples/webgpu_tsl_interoperability.rs"]
 #[allow(dead_code)]
 mod webgpu_tsl_interoperability;
+#[path = "../../examples/webgpu_tsl_procedural_terrain.rs"]
+#[allow(dead_code)]
+mod webgpu_tsl_procedural_terrain;
 #[path = "../../examples/webgpu_tsl_vfx_flames.rs"]
 #[allow(dead_code)]
 mod webgpu_tsl_vfx_flames;
+#[path = "../../examples/webgpu_tsl_vfx_linkedparticles.rs"]
+#[allow(dead_code)]
+mod webgpu_tsl_vfx_linkedparticles;
 #[path = "../../examples/webgpu_tsl_vfx_tornado.rs"]
 #[allow(dead_code)]
 mod webgpu_tsl_vfx_tornado;
@@ -6178,6 +6202,336 @@ fn webgpu_tsl_compute_attractors_particles() {
     );
 }
 
+#[test]
+fn webgpu_lights_sunlight() {
+    use webgpu_lights_sunlight::{animate, init};
+    let name = "webgpu_lights_sunlight";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn sunlight_cascades_respond_to_resize_and_shadow_controls() {
+    use three_rs::addons::sun_shadow::SunShadowNode;
+    use webgpu_lights_sunlight::{animate, init, set_show_cascades, update_sun};
+    let _gpu = gpu();
+    let mut app = init();
+    animate(&mut app);
+    let (_, _, lit) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!(app.shadow.atlas().size(), (4096, 2048));
+    app.light.borrow_mut().cast_shadow = false;
+    animate(&mut app);
+    let (_, _, unshadowed) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(lit != unshadowed, "posts and towers must cast shadows");
+    {
+        let mut object = app.light.borrow_mut();
+        object.cast_shadow = true;
+        let source = object.light_mut().unwrap().shadow.as_mut().unwrap();
+        source.camera.set_far(400.);
+        SunShadowNode::set_resolution(source, 512);
+    }
+    animate(&mut app);
+    assert_eq!(app.shadow.atlas().size(), (1024, 512));
+    let (_, _, resized) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(resized != lit && resized != unshadowed);
+    set_show_cascades(&mut app, true);
+    animate(&mut app);
+    let (_, _, tinted) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(resized != tinted);
+    app.elevation = 60.;
+    update_sun(&mut app);
+    animate(&mut app);
+    let (_, _, noon) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(noon != tinted);
+}
+
+#[test]
+#[ignore = "M4 JPEG differences: Rust 25246, Three 25246. See docs/parity.md for the direct comparison."]
+fn webgpu_tsl_vfx_linkedparticles() {
+    let name = "webgpu_tsl_vfx_linkedparticles";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_tsl_vfx_linkedparticles::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_tsl_vfx_linkedparticles::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(
+        name,
+        &mut app,
+        webgpu_tsl_vfx_linkedparticles::animate,
+        |app| app.renderer.device(),
+    );
+}
+
+#[test]
+#[ignore = "M4 JPEG differences: Rust 1864, Three 1609. See docs/parity.md for the direct comparison."]
+fn webgpu_compute_reduce() {
+    use webgpu_compute_reduce::{animate, init};
+    let name = "webgpu_compute_reduce";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn matcap_replacement_changes_the_surface_and_restores_it() {
+    use three_rs::{Color, Texture};
+    use webgpu_materials_matcap::{animate, init, set_matcap};
+    let _gpu = gpu();
+    let mut app = init();
+    let pixels = |app: &mut webgpu_materials_matcap::App| {
+        animate(app);
+        app.renderer.read_canvas_pixels().unwrap().2
+    };
+    let original = pixels(&mut app);
+    let white = Color::from_hex(0xffffff);
+    set_matcap(
+        &mut app,
+        &Texture::data_rgba8(1, 1, vec![255, 0, 0, 255]),
+        white,
+    );
+    let changed = pixels(&mut app);
+    assert!(
+        original
+            .iter()
+            .zip(&changed)
+            .filter(|(a, b)| a != b)
+            .count()
+            > 10000
+    );
+    let map = three_rs::loaders::ExrLoader
+        .load(three_rs::testing::three_js_dir().join("examples/textures/matcaps/040full.exr"))
+        .unwrap();
+    set_matcap(&mut app, &map, white);
+    assert!(pixels(&mut app) == original);
+}
+
+#[test]
+#[ignore = "M4 JPEG differences: Rust 126, Three 126. See docs/parity.md for the direct comparison."]
+fn webgpu_materials_matcap() {
+    use webgpu_materials_matcap::{animate, init};
+    let name = "webgpu_materials_matcap";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn webgpu_tsl_procedural_terrain() {
+    let name = "webgpu_tsl_procedural_terrain";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_tsl_procedural_terrain::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_tsl_procedural_terrain::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(
+        name,
+        &mut app,
+        webgpu_tsl_procedural_terrain::animate,
+        |app| app.renderer.device(),
+    );
+}
+
+#[test]
+fn webgpu_lightprobes() {
+    use webgpu_lightprobes::{animate, init};
+    let name = "webgpu_lightprobes";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn lightprobes_cornell_box_gi_and_rebake() {
+    use webgpu_lightprobes::{animate, bake, init, set_enabled, set_show_probes};
+    let _gpu = gpu();
+    let mut app = init();
+    animate(&mut app);
+    let (_, _, gi) = app.renderer.read_canvas_pixels().unwrap();
+    set_enabled(&mut app, false);
+    animate(&mut app);
+    let (_, _, direct) = app.renderer.read_canvas_pixels().unwrap();
+    let energy = |p: &[u8]| p.iter().map(|&x| u64::from(x)).sum::<u64>();
+    assert!(energy(&gi) > energy(&direct));
+    set_show_probes(&mut app, true);
+    animate(&mut app);
+    let (_, _, markers) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(markers != direct);
+    bake(&mut app, 3);
+    assert_eq!(app.grids[0].resolution(), [3; 3]);
+    set_enabled(&mut app, true);
+    set_show_probes(&mut app, false);
+    animate(&mut app);
+    let (_, _, rebaked) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(rebaked != gi && energy(&rebaked) > energy(&direct));
+}
+
+#[test]
+fn webgpu_lightprobes_complex() {
+    use webgpu_lightprobes_complex::{animate, init};
+    let name = "webgpu_lightprobes_complex";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn lightprobes_independent_room_falloff() {
+    use webgpu_lightprobes_complex::{animate, init};
+    let _gpu = gpu();
+    let mut app = init();
+    animate(&mut app);
+    let (w, _, both) = app.renderer.read_canvas_pixels().unwrap();
+    for i in 0..2 {
+        app.grids[i].light.borrow_mut().visible = false;
+        animate(&mut app);
+        let (_, _, disabled) = app.renderer.read_canvas_pixels().unwrap();
+        let mut delta = [0u64; 2];
+        for (index, (before, after)) in both.iter().zip(&disabled).enumerate() {
+            let x = (index / 4) % (w as usize);
+            let side = usize::from(x >= w as usize / 2);
+            delta[side] += u64::from(before.abs_diff(*after));
+        }
+        assert!(
+            delta[i] > delta[1 - i] * 10,
+            "disabling room {i} leaked across the doorway: {delta:?}"
+        );
+        app.grids[i].light.borrow_mut().visible = true;
+    }
+}
+
+#[test]
+#[ignore = "M4 JPEG differences: Rust 60121, Three 60477. See docs/parity.md for the direct comparison."]
+fn webgpu_compute_cloth() {
+    use webgpu_compute_cloth::{animate, init};
+    let name = "webgpu_compute_cloth";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
 /// Exercise a compute-written 3D texture, including the second dispatch row.
 #[test]
 fn webgpu_compute_texture_3d() {
@@ -9239,6 +9593,14 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_lights_dynamic);
     rung!(webgpu_compute_birds);
     rung!(webgpu_tsl_compute_attractors_particles);
+    rung!(webgpu_lights_sunlight);
+    rung!(webgpu_tsl_procedural_terrain);
+    rung!(webgpu_lightprobes);
+    rung!(webgpu_lightprobes_complex);
+    rung!(webgpu_compute_reduce);
+    rung!(webgpu_compute_cloth);
+    rung!(webgpu_tsl_vfx_linkedparticles);
+    rung!(webgpu_materials_matcap);
     rung!(webgpu_shadowmap);
     rung!(webgpu_shadowmap_vsm);
     rung!(webgpu_shadowmap_pointlight);

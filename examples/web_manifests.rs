@@ -332,6 +332,12 @@ mod webgpu_instance_points;
 #[path = "webgpu_layers.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_layers;
+#[path = "webgpu_lightprobes.rs"]
+#[allow(dead_code)]
+mod webgpu_lightprobes;
+#[path = "webgpu_lightprobes_complex.rs"]
+#[allow(dead_code)]
+mod webgpu_lightprobes_complex;
 #[path = "webgpu_lights_dynamic.rs"]
 #[allow(dead_code)]
 mod webgpu_lights_dynamic;
@@ -341,6 +347,9 @@ mod webgpu_lights_ies_spotlight;
 #[path = "webgpu_lights_selective.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_lights_selective;
+#[path = "webgpu_lights_sunlight.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_sunlight;
 #[path = "webgpu_loader_gltf_compressed.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_loader_gltf_compressed;
@@ -395,6 +404,9 @@ mod webgpu_texturegrad;
 #[path = "webgpu_textures_partialupdate.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_textures_partialupdate;
+#[path = "webgpu_tsl_procedural_terrain.rs"]
+#[allow(dead_code)]
+mod webgpu_tsl_procedural_terrain;
 
 #[path = "webgpu_loader_gltf_diffuse_roughness.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -826,6 +838,16 @@ const GRADED: &[(&str, fn())] = &[
     }),
     ("webgpu_lights_ies_spotlight", || {
         drop(webgpu_lights_ies_spotlight::init())
+    }),
+    ("webgpu_lights_sunlight", || {
+        drop(webgpu_lights_sunlight::init())
+    }),
+    ("webgpu_tsl_procedural_terrain", || {
+        drop(webgpu_tsl_procedural_terrain::init())
+    }),
+    ("webgpu_lightprobes", || drop(webgpu_lightprobes::init())),
+    ("webgpu_lightprobes_complex", || {
+        drop(webgpu_lightprobes_complex::init())
     }),
 ];
 
