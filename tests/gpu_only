@@ -78,3 +78,5 @@ three-rs/renderer_compute_birds
 three-rs/renderer_precipitation
 three-rs/renderer_compute_cloth
 three-rs/renderer_compute_reduce
+three-rs/renderer_linked_particles
+three-rs/renderer_procedural_terrain
