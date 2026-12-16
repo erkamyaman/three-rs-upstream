@@ -33,6 +33,39 @@ fn fnv1a64(bytes: &[u8]) -> String {
     format!("{h:016x}")
 }
 
+// The malformed face's cross product computes -∞ - -∞ for normal.z.
+// Only the sign of that operation's default quiet NaN varies across CPUs.
+// Use the same words for the prefix and the full hash, as in obj/gen.mjs.
+fn attribute_bits(case: &str, name: &str, index: usize, bits: u32) -> u32 {
+    if case == "malformed_numbers" && name == "normal" && index % 3 == 2 && bits == 0xffc0_0000 {
+        0x7fc0_0000
+    } else {
+        bits
+    }
+}
+
+#[test]
+fn only_the_cross_product_nan_sign_is_portable() {
+    let word = |i, bits| attribute_bits("malformed_numbers", "normal", i, bits);
+    assert_eq!(word(2, 0xffc0_0000), 0x7fc0_0000);
+    for bits in [
+        0x8000_0000,
+        0xbf80_0000,
+        0xff80_0000,
+        0xffc0_0001,
+        0xff80_0001,
+    ] {
+        assert_eq!(word(2, bits), bits);
+    }
+    let nan = 0xffc0_0000;
+    assert_eq!(word(1, nan), nan);
+    assert_eq!(attribute_bits("malformed_numbers", "position", 2, nan), nan);
+    assert_eq!(
+        attribute_bits("negative_and_missing", "normal", 2, nan),
+        nan
+    );
+}
+
 fn check_mesh(case: &str, mesh: &ObjectRef, want: &Value) {
     let object = mesh.borrow();
     assert_eq!(
@@ -56,17 +89,17 @@ fn check_mesh(case: &str, mesh: &ObjectRef, want: &Value) {
     for (name, want) in attributes {
         let attribute = m.geometry.get_attribute(name).unwrap();
         let array = attribute.array();
-        let bytes: Vec<u8> = array.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let words = array
+            .iter()
+            .enumerate()
+            .map(|(i, v)| attribute_bits(case, name, i, v.to_bits()));
+        let bytes: Vec<u8> = words.clone().flat_map(u32::to_le_bytes).collect();
         assert_eq!(
             attribute.count() as u64,
             want["count"].as_u64().unwrap(),
             "{case}: {name} count"
         );
-        let head: Vec<u64> = array
-            .iter()
-            .take(18)
-            .map(|v| u64::from(v.to_bits()))
-            .collect();
+        let head: Vec<u64> = words.take(18).map(u64::from).collect();
         let want_head: Vec<u64> = want["head"]
             .as_array()
             .unwrap()
