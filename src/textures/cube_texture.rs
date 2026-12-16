@@ -95,6 +95,8 @@ pub struct CubeTextureInner {
     pub mipmaps: Vec<Vec<Image>>,
     /// `Texture.generateMipmaps`, `true` by default.
     pub generate_mipmaps: bool,
+    /// Increments once after a complete CubeCamera capture.
+    pub pmrem_version: u64,
     /// `Texture.anisotropy`.
     pub anisotropy: u16,
     /// `texture.magFilter`.
@@ -138,6 +140,7 @@ impl CubeTexture {
                 flip_y: false,
                 mipmaps: Vec::new(),
                 generate_mipmaps: true,
+                pmrem_version: 0,
                 anisotropy: 1,
                 mag_filter: TextureFilter::Linear,
                 min_filter: MinFilter::LinearMipmapLinear,
@@ -240,6 +243,17 @@ impl CubeTexture {
         self.0.borrow().texture_type
     }
 
+    /// Current source revision shared by all handles to this cube.
+    pub fn pmrem_version(&self) -> u64 {
+        self.0.borrow().pmrem_version
+    }
+
+    /// Mark all prefiltered environments derived from this cube as stale.
+    pub fn set_needs_pmrem_update(&self) {
+        let mut inner = self.0.borrow_mut();
+        inner.pmrem_version = inner.pmrem_version.wrapping_add(1);
+    }
+
     /// `texture.generateMipmaps = value`.
     pub fn set_generate_mipmaps(&self, generate_mipmaps: bool) {
         self.0.borrow_mut().generate_mipmaps = generate_mipmaps;
@@ -274,6 +288,7 @@ impl CubeTexture {
                 flip_y: inner.flip_y,
                 mipmaps: inner.mipmaps.clone(),
                 generate_mipmaps: inner.generate_mipmaps,
+                pmrem_version: inner.pmrem_version,
                 anisotropy: inner.anisotropy,
                 mag_filter: inner.mag_filter,
                 min_filter: inner.min_filter,

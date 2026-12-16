@@ -96,5 +96,6 @@ impl CubeCamera {
         if mips > 1 {
             renderer.generate_cube_mipmaps(&self.render_target.texture);
         }
+        self.render_target.texture.set_needs_pmrem_update();
     }
 }

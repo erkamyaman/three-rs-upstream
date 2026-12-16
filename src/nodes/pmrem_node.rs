@@ -20,7 +20,7 @@
 //! renderer, so a node cannot start a nested render of its own; and the
 //! renderer takes `&mut self`, so it cannot be handed to a node mid-build.
 //!
-//! `update` is idempotent and cheap after the first call, so "call it before
+//! `update` is cheap until the source changes, so "call it before
 //! you render" is the whole rule, and it keeps three's guarantee that the
 //! PMREM chain completes and submits before the scene pass. Listed in
 //! `docs/nodes.md` §8.
@@ -55,7 +55,7 @@ pub struct PmremEnvironment {
     texture: CubeTexture,
     /// `this._maxLod` — `mipmaps.length - 1`.
     max_lod: NodeRef,
-    built: bool,
+    built_version: Option<u64>,
 }
 
 impl PmremEnvironment {
@@ -93,7 +93,7 @@ impl PmremEnvironment {
         environment
             .generator
             .from_scene(renderer, scene, sigma, Some(texture))?;
-        environment.built = true;
+        environment.built_version = Some(0);
         Ok(environment)
     }
 
@@ -109,26 +109,29 @@ impl PmremEnvironment {
             generator: PmremGenerator::new(),
             texture,
             max_lod: uniform_value(Type::F32, vec![max_lod_for(size) as f64]),
-            built: false,
+            built_version: None,
         }
     }
 
     /// `PMREMNode.updateBefore( frame )` — build the PMREM if it is not there
     /// yet.
     ///
-    /// Idempotent: three re-runs only when `texture.pmremVersion` moves, and
-    /// this port's environments are immutable once loaded, so the second call
-    /// is a no-op.
+    /// A cube capture invalidates its filtered environment once all six
+    /// faces are ready. Multiple consumers track their revisions separately.
     pub fn update(&mut self, renderer: &mut Renderer) -> Result<(), crate::error::Error> {
-        if self.built {
-            return Ok(());
-        }
-        let Some(source) = self.source.clone() else {
+        let Some(source) = self.source.as_ref() else {
             return Ok(());
         };
+        let version = match source {
+            PmremSource::Cube(texture) => texture.pmrem_version(),
+            PmremSource::Equirectangular(_) => 0,
+        };
+        if self.built_version == Some(version) {
+            return Ok(());
+        }
         self.generator
-            .from_texture(renderer, &source, Some(self.texture.clone()))?;
-        self.built = true;
+            .from_texture(renderer, source, Some(self.texture.clone()))?;
+        self.built_version = Some(version);
         Ok(())
     }
 
