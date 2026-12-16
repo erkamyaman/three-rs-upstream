@@ -28,6 +28,8 @@ have their own sections after the release they ship with. The format follows [Ke
 
 ### Changed
 
+- The README opens with native scene recordings, a galaxy quick start and links to the coverage report.
+
 - **One `Renderer::render`, whatever holds the camera** (#356): `render`
   takes `&Scene` and any `IntoSceneCamera` — `&mut camera` as before, or
   `&camera` for the `Rc<RefCell<_>>` a page gave to `pass( scene, camera )`.

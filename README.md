@@ -1,35 +1,70 @@
-# three-rs
+<h1 align="center">three-rs</h1>
 
-[![CI](https://github.com/oneilltomhq/three-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/oneilltomhq/three-rs/actions/workflows/ci.yml)
+<p align="center"><b>Build three.js scenes in Rust. Check them against the original frames.</b></p>
 
-A port of [three.js](https://github.com/mrdoob/three.js) core and its
-`WebGPURenderer` to Rust on [wgpu](https://github.com/gfx-rs/wgpu), graded by
-Three's own end-to-end pixel comparison: each ported example renders headless
-and is diffed against the reference screenshot Three ships for that example,
-using Three's unmodified `test/e2e/image.js` comparator.
+<p align="center">
+  <a href="https://github.com/oneilltomhq/three-rs/actions/workflows/ci.yml"><img src="https://github.com/oneilltomhq/three-rs/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/oneilltomhq/three-rs/stargazers"><img src="https://img.shields.io/github/stars/oneilltomhq/three-rs?style=flat&amp;color=ffc778" alt="GitHub stars"></a>
+  <a href="#building"><img src="https://img.shields.io/badge/Rust-1.90%2B-f49d76" alt="Rust 1.90 or newer"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/license-MIT-73d9ba" alt="MIT license"></a>
+</p>
 
-Two things distinguish it from other three.js-shaped Rust crates (including
-the similarly named `threers`): the shaders are not hand-written but generated
-from Three's node graph (TSL) by a port of Three's `NodeBuilder`, the way
-`WebGPURenderer` does it, so Three's own WGSL dumps are the reference; and
-correctness is judged by Three's own examples and reference screenshots, not
-by scenes written for the port.
+<p align="center">
+  <a href="https://oneilltomhq.github.io/three-rs/?example=webgpu_tsl_galaxy"><img src="docs/showcase/galaxy.gif" width="800" alt="A spiral of 20,000 lavender and peach particles rendered by three-rs"></a>
+  <br><sub>20,000 particles · Native Metal capture · <a href="examples/webgpu_tsl_galaxy.rs">Rust source</a> · <a href="https://oneilltomhq.github.io/three-rs/?example=webgpu_tsl_galaxy">Run in your browser</a></sub>
+</p>
 
-**Status: 100 of 215 gradeable three.js WebGPU pages graded (16 N.A.).** Early,
-working, incomplete. Three ships 231 `webgpu_*` pages; 16 cannot grade against
-a reference frame (XR sessions, editor UIs, benchmarks, video and DOM layout:
-the page table in [`docs/parity.md`](docs/parity.md) says which and why),
-a few more are ported but ignored because Three fails its own reference on
-the grading machine (the same table lists them), and the `webgpu_*` examples
-in the gallery below pass the grader. The rest (and Three's 600-odd examples
-overall) have not been attempted. The API follows Three's object model but is
-not stable. Vulkan on Linux is the reference backend; Metal on macOS has
-been run once (Apple M4: 97 of the 100 graded examples pass, three miss
-by 116 to 240 pixels).
+<p align="center">
+  <b><a href="#quick-start">Quick start</a></b> ·
+  <a href="#examples-graded-green">Gallery</a> ·
+  <a href="#benchmarks">Benchmarks</a> ·
+  <a href="docs/parity.md">API coverage</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-[`docs/parity.md`](docs/parity.md) judges every three.js export, row by row,
-as present, partial or absent in the port, with the test or graded example
-that verifies each present row.
+[Thomas O’Neill](https://github.com/oneilltomhq) and [contributors](https://github.com/oneilltomhq/three-rs/graphs/contributors) are porting [three.js](https://github.com/mrdoob/three.js) core and its WebGPU renderer to Rust using [wgpu](https://github.com/gfx-rs/wgpu). The Rust node builder translates Three’s shading language (TSL) into WGSL. Tests compare the generated shaders and rendered scenes with three.js.
+
+**Status: 100 of 215 gradeable three.js WebGPU pages graded (16 N.A.).**
+
+The API is still evolving. Linux Vulkan is the reference backend. An earlier Apple M4 run passed 97 of those 100 examples. [See the gaps and the 16 pages without a comparable reference frame.](docs/parity.md)
+
+## Quick start
+
+With Rust 1.90+ and Metal or Vulkan, render the galaxy to a PNG.
+
+~~~sh
+git clone https://github.com/oneilltomhq/three-rs.git
+cd three-rs
+cargo run --release --locked --example webgpu_tsl_galaxy -- target/galaxy.png
+~~~
+
+For an interactive window, [open the viewer](#the-viewer). Examples with external assets need a [three.js checkout](#running-the-examples-and-the-e2e-grader).
+
+| [Moving shadows](examples/webgpu_shadowmap.rs) | [100,000 objects](https://github.com/oneilltomhq/three-rs/pull/383) | [Physical lighting](examples/webgpu_lights_physical.rs) |
+| :---: | :---: | :---: |
+| ![A moving character casting shadows](docs/showcase/shadowmap.gif) | ![Rotating batched geometry in the scaled benchmark](docs/showcase/batch.gif) | ![A moving light over wood and metal](docs/showcase/lights_physical.gif) |
+
+## Benchmarks
+
+On one Apple M4, the native Rust batch scene took less time in **32 of 32 paired blocks**, including all 16 that ran JavaScript first. The largest differences were in CPU work.
+
+| Workload | three.js | three-rs | What the timer includes |
+| :--- | ---: | ---: | :--- |
+| 100,000 moving objects | 34.30 ms | **30.43 ms** | Animate through GPU queue completion |
+| 50,000 leaves | 4.17 ms | **3.48 ms** | Update transforms, traverse and cull |
+| 16,384 cloth particles | 2.31 ms | **1.13 ms** | One custom solver step with six passes |
+| 180,000 triangles | 162.39 ms | **83.19 ms** | Parse a 12.95 MB OBJ already in memory |
+| Scene startup | 122.55 ms | **17.23 ms** | Launch through the first visibility pass |
+
+These are pooled medians. The rendering test compares Chrome WebGPU with native offscreen Metal, waiting after every frame. CPU tests compare Node 24 with release Rust. Startup includes the runtimes. These numbers do not predict browser FPS.
+
+[Erkam Yaman](https://github.com/erkamyaman) ran the benchmarks and used [Rust Anything](https://github.com/erkamyaman/rust-anything) to replay four CPU output checks against Rust. All four matched. The batch scene separately passed eight sampled image comparisons with three.js’s own comparator.
+
+[Inspect the timings, memory use and checks](https://github.com/oneilltomhq/three-rs/pull/383) · [Reproduce the run](https://github.com/erkamyaman/three-rs-upstream/tree/46780c9e50f4a1fbd66427e8df9e907deef38d9a/docs/m4#reproduce)
+
+## How a scene earns a pass
+
+Each port renders headlessly. The grader compares its output with the reference screenshot shipped by three.js using Three’s unmodified `test/e2e/image.js`. A passing screenshot covers that frame. In [the Phong lights example](https://github.com/oneilltomhq/three-rs/pull/382), the starting positions matched even though the lights moved twice as fast. Checking the orbit two seconds later exposed the error.
 
 ## What is ported
 
