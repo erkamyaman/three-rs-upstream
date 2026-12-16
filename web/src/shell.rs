@@ -340,6 +340,10 @@ LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../example
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
 CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
+LightsClustered, webgpu_lights_clustered, "../../examples/webgpu_lights_clustered.rs";
+Lensflares, webgpu_lensflares, "../../examples/webgpu_lensflares.rs";
+GeometryLoft, webgpu_geometry_loft, "../../examples/webgpu_geometry_loft.rs";
+AnimationRetargetingReadyplayer, webgpu_animation_retargeting_readyplayer, "../../examples/webgpu_animation_retargeting_readyplayer.rs";
 VolumeCaustics, webgpu_volume_caustics, "../../examples/webgpu_volume_caustics.rs";
 Caustics, webgpu_caustics, "../../examples/webgpu_caustics.rs";
 AnimationRetargeting, webgpu_animation_retargeting, "../../examples/webgpu_animation_retargeting.rs";
@@ -460,7 +464,7 @@ impl Page {
     }
 
     fn has_controls(&mut self) -> bool {
-        self.example.controls().is_some()
+        matches!(self.example, Example::Lensflares(_)) || self.example.controls().is_some()
     }
 
     /// The window changed size: the example's own `onWindowResize()`, the
@@ -947,6 +951,9 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
                 if let Some((controls, mut camera)) = page.example.controls_and_camera() {
                     controls.pointer_down(&mut camera, &pointer_event(&event));
                 };
+                if let Example::Lensflares(app) = &mut page.example {
+                    app.controls.pointer_down(pointer_event(&event).button);
+                };
             },
         );
     }
@@ -960,6 +967,10 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
             move |event: web_sys::PointerEvent| {
                 event.prevent_default();
                 let mut page = page.borrow_mut();
+                if let Example::Lensflares(app) = &mut page.example {
+                    app.controls
+                        .pointer_move(f64::from(event.offset_x()), f64::from(event.offset_y()));
+                }
                 if event.buttons() == 0 {
                     let (x, y) = (f64::from(event.offset_x()), f64::from(event.offset_y()));
                     let (w, h) = page.size;
@@ -989,6 +1000,13 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
         listen(canvas, name, true, move |event: web_sys::PointerEvent| {
             let _ = canvas_for_release.release_pointer_capture(event.pointer_id());
             let mut page = page.borrow_mut();
+            if let Example::Lensflares(app) = &mut page.example {
+                if name == "pointercancel" {
+                    app.controls.pointer_cancel();
+                } else {
+                    app.controls.pointer_up(pointer_event(&event).button);
+                }
+            }
             if let Some(controls) = page.example.controls() {
                 controls.pointer_up(&pointer_event(&event));
             }
@@ -1014,6 +1032,44 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
             event.prevent_default();
         },
     );
+
+    for down in [true, false] {
+        let page = page.clone();
+        listen(
+            canvas,
+            if down { "keydown" } else { "keyup" },
+            false,
+            move |event: web_sys::KeyboardEvent| {
+                use three_rs::addons::controls::KeyCode;
+                let mut page = page.borrow_mut();
+                if let Example::Lensflares(app) = &mut page.example {
+                    let key = match event.code().as_str() {
+                        "KeyW" => KeyCode::KeyW,
+                        "KeyA" => KeyCode::KeyA,
+                        "KeyS" => KeyCode::KeyS,
+                        "KeyD" => KeyCode::KeyD,
+                        "KeyR" => KeyCode::KeyR,
+                        "KeyF" => KeyCode::KeyF,
+                        "KeyQ" => KeyCode::KeyQ,
+                        "KeyE" => KeyCode::KeyE,
+                        "ArrowUp" => KeyCode::ArrowUp,
+                        "ArrowDown" => KeyCode::ArrowDown,
+                        "ArrowLeft" => KeyCode::ArrowLeft,
+                        "ArrowRight" => KeyCode::ArrowRight,
+                        "ShiftLeft" => KeyCode::ShiftLeft,
+                        "ShiftRight" => KeyCode::ShiftRight,
+                        _ => return,
+                    };
+                    event.prevent_default();
+                    if down {
+                        app.controls.key_down(key, event.alt_key());
+                    } else {
+                        app.controls.key_up(key);
+                    }
+                }
+            },
+        );
+    }
 
     {
         let page = page.clone();

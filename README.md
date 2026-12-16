@@ -42,13 +42,13 @@ and prints its position at five points in the loop.
 
 ## Coverage
 
-**Status: 147 of 215 gradeable three.js WebGPU pages graded (16 N.A.).**
+**Status: 151 of 215 gradeable three.js WebGPU pages graded (16 N.A.).**
 
 Three ships 231 WebGPU pages at the pinned revision. The [inventory](docs/parity.md)
 identifies the 16 that need a live session, a benchmark or another test
-outside the image grader. Another 44 ports have ignored reference tests.
-Among the other 24 pages, four have Rust examples without a screenshot
-test and 20 lack a matching example file. The [page inventory](docs/verification.md#count-the-pages)
+outside the image grader. Another 46 ports have ignored reference tests.
+Among the other 18 pages, four have Rust examples without a screenshot
+test and 14 lack a matching example file. The [page inventory](docs/verification.md#count-the-pages)
 lists all five categories. The
 [GPU blur test](docs/verification.md#check-the-gpu-blur) exercises five
 frames independently of the ignored screenshot.
@@ -274,8 +274,10 @@ a port of d3-hierarchy 3.1.2 that began in this repository.
 | [`webgpu_lightprobes`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_lightprobes.rs) | [`webgpu_lightprobes_complex`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_lightprobes_complex.rs) | [`webgpu_compute_water`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_compute_water.rs) | [`webgpu_tsl_wood`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_tsl_wood.rs) |
 | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_custom_fog_scattering.jpg" alt="webgpu_custom_fog_scattering" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_custom_fog_scattering) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_cubemap_dynamic.jpg" alt="webgpu_cubemap_dynamic" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_cubemap_dynamic) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_skinning_instancing.jpg" alt="webgpu_skinning_instancing" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_skinning_instancing) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_generator_building.jpg" alt="webgpu_generator_building" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_generator_building) |
 | [`webgpu_custom_fog_scattering`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_custom_fog_scattering.rs) | [`webgpu_cubemap_dynamic`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_cubemap_dynamic.rs) | [`webgpu_skinning_instancing`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_skinning_instancing.rs) | [`webgpu_generator_building`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_generator_building.rs) |
-| [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_animation_retargeting.jpg" alt="webgpu_animation_retargeting" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_animation_retargeting) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_caustics.jpg" alt="webgpu_caustics" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_caustics) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_volume_caustics.jpg" alt="webgpu_volume_caustics" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_volume_caustics) |  |
-| [`webgpu_animation_retargeting`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_animation_retargeting.rs) | [`webgpu_caustics`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_caustics.rs) | [`webgpu_volume_caustics`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_volume_caustics.rs) |  |
+| [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_animation_retargeting.jpg" alt="webgpu_animation_retargeting" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_animation_retargeting) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_caustics.jpg" alt="webgpu_caustics" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_caustics) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_volume_caustics.jpg" alt="webgpu_volume_caustics" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_volume_caustics) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_animation_retargeting_readyplayer.jpg" alt="webgpu_animation_retargeting_readyplayer" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_animation_retargeting_readyplayer) |
+| [`webgpu_animation_retargeting`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_animation_retargeting.rs) | [`webgpu_caustics`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_caustics.rs) | [`webgpu_volume_caustics`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_volume_caustics.rs) | [`webgpu_animation_retargeting_readyplayer`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_animation_retargeting_readyplayer.rs) |
+| [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_geometry_loft.jpg" alt="webgpu_geometry_loft" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_geometry_loft) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_lensflares.jpg" alt="webgpu_lensflares" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_lensflares) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_lights_clustered.jpg" alt="webgpu_lights_clustered" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_lights_clustered) |  |
+| [`webgpu_geometry_loft`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_geometry_loft.rs) | [`webgpu_lensflares`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_lensflares.rs) | [`webgpu_lights_clustered`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_lights_clustered.rs) |  |
 
 <sub>Our own rendered frames, one per graded example. Each thumbnail opens the example running in your browser on WebGPU ([all of them](https://oneilltomhq.github.io/three-rs/)); the caption links the ported source. See [`docs/gallery.md`](https://github.com/oneilltomhq/three-rs/blob/main/docs/gallery.md).</sub>
 <!-- gallery:end -->
@@ -290,7 +292,7 @@ the same example in headless Chrome on software WebGPU, graded against the
 same screenshots at the same threshold (see
 [Grading in the browser](https://github.com/oneilltomhq/three-rs/blob/main/web/README.md#grading-in-the-browser)).
 
-The last 41 rows were measured on Apple M4 Metal in a development
+The last 45 rows were measured on Apple M4 Metal in a development
 build. Their frame times are local observations and use a different GPU
 and build profile from the earlier rows. The
 [verification notes](docs/verification.md#four-webgpu-scenes) describe
@@ -445,6 +447,10 @@ the controls for the new material and animation tests.
 | webgpu_animation_retargeting | 12 | 2.5 | 10 | 82945 | yes |
 | webgpu_caustics | 0 | 4.4 | 5 | 12639 | yes |
 | webgpu_volume_caustics | 14 | 8.4 | 19 | 16875 | yes |
+| webgpu_animation_retargeting_readyplayer | 5 | 4.8 | 23 | 130593 | yes |
+| webgpu_geometry_loft | 0 | 11.9 | 106 | 449749 | yes |
+| webgpu_lensflares | 15 | 11.3 | 126 | 1501 | yes |
+| webgpu_lights_clustered | 76 | 4.5 | 8 | 856836 | yes |
 
 `webgpu_compute_points` is graded like the rest and its 4 pixels mean less
 than the rest: its frame is black apart from a 2x2 block at the centre, so
@@ -466,7 +472,7 @@ for an indirect draw, as three's does, not what the GPU was told to draw.
 The native viewer also includes pages outside the browser suite. Four
 examples have no reference test yet. Others have opt-in comparisons where
 the original JavaScript also misses the stored image. The [full list of
-44 opt-in tests](docs/parity.md#pages) records each discrepancy. The
+46 opt-in tests](docs/parity.md#pages) records each discrepancy. The
 [device comparison](docs/verification.md#six-graded-scenes-and-two-controls)
 shows how a visually identical result can miss the JPEG.
 
@@ -583,7 +589,7 @@ measured; add `--screenshot out.png` to keep the last frame. It also writes
 the count ladder sits beside the time one. The e2e harness writes the same
 strip per rung (`steady-strip.png`) and one for the geometry-mutation case.
 
-The viewer embeds an asset list for all 184 viewer scenes so it can report a missing
+The viewer embeds an asset list for all 190 viewer scenes so it can report a missing
 file before opening the GPU. After changing a scene, refresh the browser
 manifests first for graded examples. The following command reuses those
 manifests and traces the remaining examples on the GPU.

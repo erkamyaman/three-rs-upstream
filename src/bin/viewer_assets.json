@@ -3,6 +3,10 @@
     "examples/models/gltf/Michelle.glb",
     "examples/models/gltf/Soldier.glb"
   ],
+  "webgpu_animation_retargeting_readyplayer": [
+    "examples/models/fbx/mixamo.fbx",
+    "examples/models/gltf/readyplayer.me.glb"
+  ],
   "webgpu_backdrop": [
     "examples/models/gltf/Michelle.glb"
   ],
@@ -137,6 +141,8 @@
   "webgpu_fog_height": [],
   "webgpu_furnace_test": [],
   "webgpu_generator_building": [],
+  "webgpu_generator_city": [],
+  "webgpu_geometry_loft": [],
   "webgpu_hdr": [
     "examples/fonts/droid/droid_sans_mono_regular.typeface.json"
   ],
@@ -161,6 +167,10 @@
   "webgpu_layers": [
     "examples/textures/sprites/blossom.png"
   ],
+  "webgpu_lensflares": [
+    "examples/textures/lensflare/lensflare0.png",
+    "examples/textures/lensflare/lensflare3.png"
+  ],
   "webgpu_lightprobe": [
     "examples/textures/cube/pisa/nx.png",
     "examples/textures/cube/pisa/ny.png",
@@ -179,6 +189,7 @@
   ],
   "webgpu_lightprobes": [],
   "webgpu_lightprobes_complex": [],
+  "webgpu_lights_clustered": [],
   "webgpu_lights_dynamic": [],
   "webgpu_lights_ies_spotlight": [
     "examples/ies/007cfb11e343e2f42e3b476be4ab684e.ies",
@@ -611,6 +622,7 @@
     "examples/textures/transition/transition1.png",
     "examples/textures/uv_grid_opengl.jpg"
   ],
+  "webgpu_shadertoy": [],
   "webgpu_shadow_contact": [],
   "webgpu_shadowmap": [],
   "webgpu_shadowmap_array": [],

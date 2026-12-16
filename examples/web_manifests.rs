@@ -308,6 +308,9 @@ mod webgpu_struct_drawindirect;
 #[path = "webgpu_animation_retargeting.rs"]
 #[allow(dead_code)]
 mod webgpu_animation_retargeting;
+#[path = "webgpu_animation_retargeting_readyplayer.rs"]
+#[allow(dead_code)]
+mod webgpu_animation_retargeting_readyplayer;
 #[path = "webgpu_backdrop_water.rs"]
 #[allow(dead_code)]
 mod webgpu_backdrop_water;
@@ -344,18 +347,27 @@ mod webgpu_fog_height;
 #[path = "webgpu_generator_building.rs"]
 #[allow(dead_code)]
 mod webgpu_generator_building;
+#[path = "webgpu_geometry_loft.rs"]
+#[allow(dead_code)]
+mod webgpu_geometry_loft;
 #[path = "webgpu_instance_points.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_instance_points;
 #[path = "webgpu_layers.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_layers;
+#[path = "webgpu_lensflares.rs"]
+#[allow(dead_code)]
+mod webgpu_lensflares;
 #[path = "webgpu_lightprobes.rs"]
 #[allow(dead_code)]
 mod webgpu_lightprobes;
 #[path = "webgpu_lightprobes_complex.rs"]
 #[allow(dead_code)]
 mod webgpu_lightprobes_complex;
+#[path = "webgpu_lights_clustered.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_clustered;
 #[path = "webgpu_lights_dynamic.rs"]
 #[allow(dead_code)]
 mod webgpu_lights_dynamic;
@@ -899,6 +911,17 @@ const GRADED: &[(&str, fn())] = &[
     ("webgpu_caustics", || drop(webgpu_caustics::init())),
     ("webgpu_volume_caustics", || {
         drop(webgpu_volume_caustics::init())
+    }),
+    ("webgpu_animation_retargeting_readyplayer", || {
+        drop(webgpu_animation_retargeting_readyplayer::init())
+    }),
+    (
+        "webgpu_geometry_loft",
+        || drop(webgpu_geometry_loft::init()),
+    ),
+    ("webgpu_lensflares", || drop(webgpu_lensflares::init())),
+    ("webgpu_lights_clustered", || {
+        drop(webgpu_lights_clustered::init())
     }),
 ];
 
