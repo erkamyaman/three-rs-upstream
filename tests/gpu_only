@@ -94,3 +94,4 @@ three-rs/renderer_hdr_brush
 three-rs/renderer_shadow_mask
 three-rs/renderer_animation_retargeting
 three-rs/renderer_skinning_instancing_individual
+three-rs/renderer_generator_building
