@@ -38,6 +38,9 @@ mod texturegather;
 #[path = "../examples/webgpu_texturegrad.rs"]
 #[allow(dead_code)]
 mod texturegrad;
+#[path = "../examples/webgpu_volume_cloud.rs"]
+#[allow(dead_code)]
+mod volume_cloud;
 #[path = "../examples/webgpu_volume_perlin.rs"]
 #[allow(dead_code)]
 mod volume_perlin;
@@ -251,6 +254,49 @@ fn volume_data_matches_three() {
         sum.wrapping_mul(31).wrapping_add(u32::from(b))
     });
     assert_eq!(checksum, 2_534_957_684);
+}
+
+/// Same checksum as the perlin test, from running the actual cloud page's
+/// Uint8Array fill against Vector3 and ImprovedNoise at 5f610f5.
+#[test]
+fn cloud_volume_data_matches_three() {
+    let data = volume_cloud::volume_data();
+    assert_eq!(data.len(), 128 * 128 * 128);
+    assert_eq!(data[0], 2);
+    assert_eq!(data[12345], 29);
+    assert_eq!(data[64 * (128 * 128 + 128 + 1)], 161);
+    assert_eq!(data[2_000_000], 5);
+    assert_eq!(*data.last().unwrap(), 3);
+    let checksum = data.iter().fold(0u32, |sum, &b| {
+        sum.wrapping_mul(31).wrapping_add(u32::from(b))
+    });
+    assert_eq!(checksum, 2_649_864_333);
+}
+
+/// One density tap and two shading taps per step. The two 0.25 defaults
+/// must still address distinct uniforms when edited independently.
+#[test]
+fn cloud_raymarch_binds_each_control_and_validates() {
+    use three_rs::nodes::node::UniformSource;
+    let texture = three_rs::Data3DTexture::new(vec![0; 8], 2, 2, 2, wgpu::TextureFormat::R8Unorm);
+    texture.set_min_filter(three_rs::MinFilter::Linear);
+    texture.set_mag_filter(three_rs::TextureFilter::Linear);
+    let (material, params) = volume_cloud::material(&texture);
+    let flow = setup(&material, &SetupContext::default(), None);
+    let program = NodeBuilder::new().build(&flow);
+    validate(&program.fragment_wgsl, "cloud raymarch");
+    validate(&program.vertex_wgsl, "cloud ray");
+    let wgsl = &program.fragment_wgsl;
+    assert_eq!(wgsl.matches("textureSampleLevel(").count(), 3);
+    assert!(wgsl.contains("smoothstep(") && wgsl.contains("break;"));
+    assert_ne!(params.opacity, params.threshold);
+    for value in [params.range, params.threshold, params.opacity, params.steps] {
+        let source = UniformSource::Settable(value);
+        assert!(program.groups.iter().flatten().any(|binding| {
+            matches!(binding, BindingDesc::Uniforms { members, .. }
+                if members.iter().any(|member| member.source == source))
+        }));
+    }
 }
 
 /// Parse and validate a generated module the way wgpu will, so a binding or
