@@ -26,10 +26,15 @@
   ],
   "webgpu_clipping": [],
   "webgpu_clipping_stencil": [],
+  "webgpu_compute_birds": [],
   "webgpu_compute_geometry": [
     "examples/models/gltf/LeePerrySmith/LeePerrySmith.glb"
   ],
   "webgpu_compute_particles": [],
+  "webgpu_compute_particles_rain": [
+    "examples/models/json/suzanne_buffergeometry.json"
+  ],
+  "webgpu_compute_particles_snow": [],
   "webgpu_compute_points": [],
   "webgpu_compute_sort_bitonic": [],
   "webgpu_compute_texture": [],
@@ -126,6 +131,13 @@
     "examples/textures/cube/pisa/px.png",
     "examples/textures/cube/pisa/py.png",
     "examples/textures/cube/pisa/pz.png"
+  ],
+  "webgpu_lights_dynamic": [],
+  "webgpu_lights_ies_spotlight": [
+    "examples/ies/007cfb11e343e2f42e3b476be4ab684e.ies",
+    "examples/ies/02a7562c650498ebb301153dbbf59207.ies",
+    "examples/ies/06b4cfdc8805709e767b5e2e904be8ad.ies",
+    "examples/ies/1a936937a49c63374e6d4fbed9252b29.ies"
   ],
   "webgpu_lights_phong": [
     "examples/textures/roughness_map.jpg",
@@ -554,6 +566,7 @@
     "examples/models/gltf/gears.glb",
     "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
   ],
+  "webgpu_tsl_compute_attractors_particles": [],
   "webgpu_tsl_earth": [
     "examples/textures/planets/earth_bump_roughness_clouds_4096.jpg",
     "examples/textures/planets/earth_day_4096.jpg",

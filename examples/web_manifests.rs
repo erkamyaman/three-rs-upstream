@@ -314,6 +314,12 @@ mod webgpu_camera_array;
 #[path = "webgpu_clearcoat.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_clearcoat;
+#[path = "webgpu_compute_particles_rain.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_particles_rain;
+#[path = "webgpu_compute_particles_snow.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_particles_snow;
 #[path = "webgpu_equirectangular.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_equirectangular;
@@ -326,6 +332,12 @@ mod webgpu_instance_points;
 #[path = "webgpu_layers.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_layers;
+#[path = "webgpu_lights_dynamic.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_dynamic;
+#[path = "webgpu_lights_ies_spotlight.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_ies_spotlight;
 #[path = "webgpu_lights_selective.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_lights_selective;
@@ -802,6 +814,18 @@ const GRADED: &[(&str, fn())] = &[
     }),
     ("webgpu_postprocessing_fog", || {
         drop(webgpu_postprocessing_fog::init())
+    }),
+    ("webgpu_compute_particles_snow", || {
+        drop(webgpu_compute_particles_snow::init())
+    }),
+    ("webgpu_compute_particles_rain", || {
+        drop(webgpu_compute_particles_rain::init())
+    }),
+    ("webgpu_lights_dynamic", || {
+        drop(webgpu_lights_dynamic::init())
+    }),
+    ("webgpu_lights_ies_spotlight", || {
+        drop(webgpu_lights_ies_spotlight::init())
     }),
 ];
 

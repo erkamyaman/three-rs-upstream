@@ -42,13 +42,13 @@ and prints its position at five points in the loop.
 
 ## Coverage
 
-**Status: 130 of 215 gradeable three.js WebGPU pages graded (16 N.A.).**
+**Status: 134 of 215 gradeable three.js WebGPU pages graded (16 N.A.).**
 
 Three ships 231 WebGPU pages at the pinned revision. The [inventory](docs/parity.md)
 identifies the 16 that need a live session, a benchmark or another test
-outside the image grader. Another 24 ports have ignored reference tests.
-Among the other 61 pages, four have Rust examples without a screenshot
-test and 57 lack a matching example file. The [page inventory](docs/verification.md#count-the-pages)
+outside the image grader. Another 26 ports have ignored reference tests.
+Among the other 55 pages, four have Rust examples without a screenshot
+test and 51 lack a matching example file. The [page inventory](docs/verification.md#count-the-pages)
 lists all five categories. The
 [GPU blur test](docs/verification.md#check-the-gpu-blur) exercises five
 frames independently of the ignored screenshot.
@@ -266,8 +266,10 @@ a port of d3-hierarchy 3.1.2 that began in this repository.
 | [`webgpu_shadow_contact`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_shadow_contact.rs) | [`webgpu_lights_spotlight`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_lights_spotlight.rs) | [`webgpu_reflection_roughness`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_reflection_roughness.rs) | [`webgpu_reflection_blurred`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_reflection_blurred.rs) |
 | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_shadowmap_csm.jpg" alt="webgpu_shadowmap_csm" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_shadowmap_csm) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_reflection.jpg" alt="webgpu_reflection" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_reflection) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_shadowmap_array.jpg" alt="webgpu_shadowmap_array" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_shadowmap_array) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_backdrop_water.jpg" alt="webgpu_backdrop_water" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_backdrop_water) |
 | [`webgpu_shadowmap_csm`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_shadowmap_csm.rs) | [`webgpu_reflection`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_reflection.rs) | [`webgpu_shadowmap_array`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_shadowmap_array.rs) | [`webgpu_backdrop_water`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_backdrop_water.rs) |
-| [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_particles_soft.jpg" alt="webgpu_particles_soft" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_particles_soft) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_postprocessing_fog.jpg" alt="webgpu_postprocessing_fog" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_postprocessing_fog) |  |  |
-| [`webgpu_particles_soft`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_particles_soft.rs) | [`webgpu_postprocessing_fog`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_postprocessing_fog.rs) |  |  |
+| [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_particles_soft.jpg" alt="webgpu_particles_soft" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_particles_soft) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_postprocessing_fog.jpg" alt="webgpu_postprocessing_fog" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_postprocessing_fog) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_compute_particles_snow.jpg" alt="webgpu_compute_particles_snow" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_compute_particles_snow) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_compute_particles_rain.jpg" alt="webgpu_compute_particles_rain" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_compute_particles_rain) |
+| [`webgpu_particles_soft`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_particles_soft.rs) | [`webgpu_postprocessing_fog`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_postprocessing_fog.rs) | [`webgpu_compute_particles_snow`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_compute_particles_snow.rs) | [`webgpu_compute_particles_rain`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_compute_particles_rain.rs) |
+| [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_lights_dynamic.jpg" alt="webgpu_lights_dynamic" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_lights_dynamic) | [<img src="https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery/webgpu_lights_ies_spotlight.jpg" alt="webgpu_lights_ies_spotlight" width="200">](https://oneilltomhq.github.io/three-rs/?example=webgpu_lights_ies_spotlight) |  |  |
+| [`webgpu_lights_dynamic`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_lights_dynamic.rs) | [`webgpu_lights_ies_spotlight`](https://github.com/oneilltomhq/three-rs/blob/main/examples/webgpu_lights_ies_spotlight.rs) |  |  |
 
 <sub>Our own rendered frames, one per graded example. Each thumbnail opens the example running in your browser on WebGPU ([all of them](https://oneilltomhq.github.io/three-rs/)); the caption links the ported source. See [`docs/gallery.md`](https://github.com/oneilltomhq/three-rs/blob/main/docs/gallery.md).</sub>
 <!-- gallery:end -->
@@ -282,7 +284,7 @@ the same example in headless Chrome on software WebGPU, graded against the
 same screenshots at the same threshold (see
 [Grading in the browser](https://github.com/oneilltomhq/three-rs/blob/main/web/README.md#grading-in-the-browser)).
 
-The last 24 rows were measured on Apple M4 Metal in a development
+The last 28 rows were measured on Apple M4 Metal in a development
 build. Their frame times are local observations and use a different GPU
 and build profile from the earlier rows. The
 [verification notes](docs/verification.md#four-webgpu-scenes) describe
@@ -420,6 +422,10 @@ the controls for the new material and animation tests.
 | webgpu_backdrop_water | 10 | 7.3 | 43 | 69539 | yes |
 | webgpu_particles_soft | 0 | 3.0 | 4 | 100103 | yes |
 | webgpu_postprocessing_fog | 0 | 1.9 | 5 | 200004 | yes |
+| webgpu_compute_particles_snow | 6 | 6.5 | 4 | 20595 | yes |
+| webgpu_compute_particles_rain | 8 | 3.7 | 6 | 200982 | yes |
+| webgpu_lights_dynamic | 0 | 10.9 | 71 | 1917411 | yes |
+| webgpu_lights_ies_spotlight | 0 | 2.3 | 6 | 51 | yes |
 
 `webgpu_compute_points` is graded like the rest and its 4 pixels mean less
 than the rest: its frame is black apart from a 2x2 block at the centre, so
@@ -441,7 +447,7 @@ for an indirect draw, as three's does, not what the GPU was told to draw.
 The native viewer also includes pages outside the browser suite. Four
 examples have no reference test yet. Others have opt-in comparisons where
 the original JavaScript also misses the stored image. The [full list of
-24 opt-in tests](docs/parity.md#pages) records each discrepancy. The
+26 opt-in tests](docs/parity.md#pages) records each discrepancy. The
 [device comparison](docs/verification.md#six-graded-scenes-and-two-controls)
 shows how a visually identical result can miss the JPEG.
 
@@ -558,7 +564,7 @@ measured; add `--screenshot out.png` to keep the last frame. It also writes
 the count ladder sits beside the time one. The e2e harness writes the same
 strip per rung (`steady-strip.png`) and one for the geometry-mutation case.
 
-The viewer embeds an asset list for all 147 viewer scenes so it can report a missing
+The viewer embeds an asset list for all 153 viewer scenes so it can report a missing
 file before opening the GPU. After changing a scene, refresh the browser
 manifests first for graded examples. The following command reuses those
 manifests and traces the remaining examples on the GPU.
