@@ -75,3 +75,4 @@ three-rs/renderer_compute_uniform_array
 three-rs/renderer_lights_dynamic
 three-rs/renderer_compute_attractors
 three-rs/renderer_compute_birds
+three-rs/renderer_precipitation
