@@ -106,3 +106,4 @@ three-rs/renderer_materials_sss
 three-rs/renderer_gaussian_splat
 three-rs/renderer_postprocessing_ssgi_ballpool
 three-rs/renderer_sculpt
+three-rs/renderer_shadowmap_progressive
