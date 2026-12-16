@@ -257,6 +257,9 @@ mod webgpu_loader_gltf_transmission;
 #[path = "webgpu_compute_texture.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_compute_texture;
+#[path = "webgpu_compute_texture_3d.rs"]
+#[allow(dead_code)] // only `init()` is called here
+mod webgpu_compute_texture_3d;
 #[path = "webgpu_materials_texture_manualmipmap.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_materials_texture_manualmipmap;
@@ -737,6 +740,9 @@ const GRADED: &[(&str, fn())] = &[
     }),
     ("webgpu_tsl_vfx_tornado", || {
         drop(webgpu_tsl_vfx_tornado::init())
+    }),
+    ("webgpu_compute_texture_3d", || {
+        drop(webgpu_compute_texture_3d::init())
     }),
 ];
 

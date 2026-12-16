@@ -268,6 +268,7 @@ TslRagingSea, webgpu_tsl_raging_sea, "../../examples/webgpu_tsl_raging_sea.rs";
 TslAngularSlicing, webgpu_tsl_angular_slicing, "../../examples/webgpu_tsl_angular_slicing.rs";
 Textures2dArrayCompressed, webgpu_textures_2d_array_compressed, "../../examples/webgpu_textures_2d-array_compressed.rs", "webgpu_textures_2d-array_compressed";
 Textures2dArray, webgpu_textures_2d_array, "../../examples/webgpu_textures_2d-array.rs", "webgpu_textures_2d-array";
+ComputeTexture3d, webgpu_compute_texture_3d, "../../examples/webgpu_compute_texture_3d.rs";
 ComputeTexture, webgpu_compute_texture, "../../examples/webgpu_compute_texture.rs";
 VolumePerlin, webgpu_volume_perlin, "../../examples/webgpu_volume_perlin.rs";
 VolumeCloud, webgpu_volume_cloud, "../../examples/webgpu_volume_cloud.rs";
@@ -421,25 +422,13 @@ impl Which {
 }
 
 impl Example {
-    /// Builds the example through its own `init()`, then — if the caller has
-    /// an instance of its own — moves the renderer onto it.
-    ///
-    /// `init()` is the graded example's code verbatim, so its `Renderer` is on
-    /// an instance of its own making, with no display handle and hence no
-    /// surface support. [`Renderer::rebuilt_on`] swaps in one on the viewer's
-    /// instance, carrying over everything `init()` set; the scene holds no GPU
-    /// state yet, because every buffer and texture is uploaded lazily on the
-    /// first render.
+    /// Initialize on the display instance from the start. A scene may
+    /// have already allocated and written textures by the time init returns.
     fn build(which: Which, instance: Option<wgpu::Instance>) -> Self {
-        let mut scene = Self::build_raw(which);
-        if let Some(instance) = instance {
-            let renderer = scene
-                .renderer()
-                .rebuilt_on(instance)
-                .expect("three-rs viewer: cannot create the renderer");
-            *scene.renderer() = renderer;
+        match instance {
+            Some(instance) => Renderer::with_default_instance(instance, || Self::build_raw(which)),
+            None => Self::build_raw(which),
         }
-        scene
     }
 
     /// A window resize: the example's own `onWindowResize()`, and then the
@@ -1386,6 +1375,24 @@ mod asset_tests {
     use super::{Direction, Example, Which};
     use std::collections::{BTreeMap, BTreeSet};
     use std::path::Path;
+
+    #[test]
+    fn viewer_instance_keeps_the_cloud_computed_during_init() {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends: three_rs::BACKENDS,
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
+        });
+        three_rs::testing::pin_time(Some(0.));
+        let mut scene = Example::build(Which::ComputeTexture3d, Some(instance));
+        assert_eq!(scene.renderer().info().compute.calls, 1);
+        three_rs::testing::pin_time(Some(500.));
+        scene.animate();
+        assert_eq!(scene.renderer().info().compute.calls, 2);
+        assert_eq!(scene.renderer().node_frame().time, 0.5);
+        let (w, h, pixels) = scene.renderer().read_canvas_pixels().unwrap();
+        assert_eq!((w, h, pixels.len()), (800, 500, 800 * 500 * 4));
+        three_rs::testing::pin_time(Some(0.));
+    }
 
     fn web_assets(name: &str) -> Option<Vec<String>> {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))

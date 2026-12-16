@@ -305,6 +305,7 @@ TslAngularSlicing, webgpu_tsl_angular_slicing, "../../examples/webgpu_tsl_angula
 Textures2dArrayCompressed, webgpu_textures_2d_array_compressed, "../../examples/webgpu_textures_2d-array_compressed.rs", "webgpu_textures_2d-array_compressed";
 Textures2dArray, webgpu_textures_2d_array, "../../examples/webgpu_textures_2d-array.rs", "webgpu_textures_2d-array";
 ComputeTexture, webgpu_compute_texture, "../../examples/webgpu_compute_texture.rs";
+ComputeTexture3d, webgpu_compute_texture_3d, "../../examples/webgpu_compute_texture_3d.rs";
 VolumePerlin, webgpu_volume_perlin, "../../examples/webgpu_volume_perlin.rs";
 VolumeCloud, webgpu_volume_cloud, "../../examples/webgpu_volume_cloud.rs";
 ShadowmapVsm, webgpu_shadowmap_vsm, "../../examples/webgpu_shadowmap_vsm.rs";

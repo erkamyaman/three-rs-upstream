@@ -108,7 +108,7 @@ rather than the hardware, so the desk and CI grade the same renderer;
 GPU instead.
 
 The browser and native runs share Three's reference images. In a local run
-with Chrome 159 on SwiftShader, all 119 scenes passed without skips or
+with Chrome 159 on SwiftShader, all 120 scenes passed without skips or
 console errors. The largest difference was 76 of 100,000 pixels on
 `webgpu_loader_gltf_anisotropy`. A match requires fewer than 100. Device
 results vary, as shown in the [Metal comparison](../docs/metal.md).

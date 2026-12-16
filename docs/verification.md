@@ -14,11 +14,11 @@ and the graded and ignored pages against the native test names.
 
 | Category | Pages | Meaning |
 | --- | ---: | --- |
-| Graded | 119 | In the default image tests. A particular device can still fail. |
+| Graded | 120 | In the default image tests. A particular device can still fail. |
 | Ignored | 21 | An opt-in reference comparison exists. |
 | Excluded | 16 | The page needs a different test, for example XR or a benchmark. |
 | Ungraded | 4 | A matching Rust example exists without a reference test. |
-| Missing | 71 | No Rust example file of that name. Individual APIs may already work. |
+| Missing | 70 | No Rust example file of that name. Individual APIs may already work. |
 
 ### What the four ungraded scenes show
 
@@ -90,12 +90,17 @@ tools/verify/native/run.sh
 
 This adapter reads the pinned sources from Git. It records calls before
 building the native bridge against the full crate. A local Rust Anything
-6.1.0 build matched 5,836 calls across 15
-probes on the M4, including 1,065 explicit
+6.1.0 build matched 6,383 calls across 16
+probes on the M4, including 1,185 explicit
 inputs. The earlier 4,812 calls use a separate recording. Keep both reports
 when comparing revisions. A Rust edit during a build can invalidate a
 replay. Rebuild the bridge after the edit and retain the original digest.
 
+- The dispatch probe captures the command Three's WebGPU backend sends
+  to a recording pass encoder. The 120 explicit cases cover five workgroup
+  shapes and two device limits. They include the last invocation in a row
+  and the first invocation in the next row. The [cloud test](#compute-generated-clouds)
+  separately reads back data from the GPU.
 - The varying probe sends all 25 ordered pairs of sampling modes to
   Three's WGSL builder and the Rust node builder. It compares both
   fragment input declarations, including locations and types, after
@@ -128,7 +133,7 @@ with the directory printed by the script. The controls use temporary copies.
 When using a Rust Anything build that supports `contract --expect-cases`,
 set `THREE_EXPECT_CASES` to the reviewed 64-character lowercase portable
 digest. For this recording the value was
-`bf2381a21bc2932006503bbe95d7ba52497c814175edf67df3099c9b11cc4322`.
+`e5fc489818d7f6d5cfc444249a184c038479bce6799bf79ef39213dbb336519d`.
 An empty or malformed pin fails before recording. Leave the variable
 unset for 6.1.0. In both modes the full digest stays mandatory.
 
@@ -492,3 +497,37 @@ changed pixels were in the 24 rows of captions. Rust draws the labels
 with strokes, while Chrome uses the system monospace font. All
 380,800 pixels below that band matched exactly. The official comparison
 includes the labels, so the page stays outside the default grading set.
+
+## Compute-generated clouds
+
+The 200 × 200 × 200 volume in `webgpu_compute_texture_3d` needs 125,000
+workgroups of 64. A dispatch that puts them all in X exceeds the limit
+on the M4. Three issues a 65,535 × 2 grid and discards the unused tail.
+Rust now uses the device limit too. An indirect dispatch still uses the
+dimensions in its argument buffer. Kernels with barriers must guard
+their own memory accesses because they cannot return early. Direct grids
+that exceed the Y limit or could wrap the flattened 32-bit index return
+`Error::ComputeDispatch` before the renderer submits any work.
+
+```sh
+cargo test --test nodes_compute_wgsl --test renderer_compute_subgroups
+cargo test --test e2e -- --exact webgpu_compute_texture_3d cloud_reaches_the_second_row_and_tracks_frame_time
+node tools/metal-parity.mjs webgpu_compute_texture_3d
+```
+
+The native viewer now initializes each scene on the display instance.
+Replacing a renderer after initialization discarded the device that owned
+the texture. The first draw then failed with a stale texture view. Run
+`cargo test --bin viewer viewer_instance_keeps` to exercise this startup
+path on a second instance without opening a window.
+
+The readback test samples 256 voxels at depth 120, beyond the first row.
+It checks that the volume varies across the slice, stays fixed at zero
+time and changes when the clock advances to 500 ms. The rendered cloud
+must change with it. With opacity set to zero, the frame must match the
+sky alone. A separate GPU test dispatches 16,777,217 invocations to catch
+a count rounded down through a 32-bit float.
+
+On the M4 both frames passed against the stored JPEG, with zero pixels
+above threshold. Comparing Rust directly with Three also gave zero above
+threshold. At zero tolerance 41,822 of 100,000 scaled pixels differed.

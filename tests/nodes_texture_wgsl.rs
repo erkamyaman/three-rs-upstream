@@ -314,9 +314,8 @@ fn validate(wgsl: &str, what: &str) {
     .unwrap_or_else(|e| panic!("{what}: {e:?}\n{wgsl}"));
 }
 
-/// `Storage3DTexture`, which no graded rung reaches yet (three's
-/// `webgpu_compute_texture_3d` also needs `CanvasTexture` and MaterialX noise,
-/// see `docs/nodes.md` §31): a kernel that `textureStore`s into it through a
+/// Isolate the storage and sampling paths exercised together by
+/// `webgpu_compute_texture_3d`. A kernel writes the volume through a
 /// `vec3<u32>` coordinate, and a material that samples the same texture with
 /// `texture3D( t, null, 0 )`. Both modules must validate, the kernel's binding
 /// must be a write-only 3D storage texture of the texture's format, and the

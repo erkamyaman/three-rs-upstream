@@ -467,6 +467,9 @@ mod webgpu_compute_sort_bitonic;
 #[path = "../../examples/webgpu_compute_texture.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_texture;
+#[path = "../../examples/webgpu_compute_texture_3d.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_texture_3d;
 #[path = "../../examples/webgpu_compute_texture_pingpong.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_texture_pingpong;
@@ -5191,6 +5194,98 @@ fn webgpu_volume_cloud() {
     assert!(clear == sky, "a zero-opacity cloud changed the sky");
 }
 
+/// Exercise a compute-written 3D texture, including the second dispatch row.
+#[test]
+fn webgpu_compute_texture_3d() {
+    use webgpu_compute_texture_3d::{animate, init};
+    let name = "webgpu_compute_texture_3d";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    assert_eq!(app.renderer.info().compute.calls, 1);
+    animate(&mut app);
+    assert_eq!(app.renderer.info().compute.calls, 2);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn cloud_reaches_the_second_row_and_tracks_frame_time() {
+    use three_rs::nodes::tsl::{instance_index, join, storage_f32, storage_texture_3d, uint};
+    use three_rs::nodes::{ComputeFlow, StorageAccess, Type};
+    use webgpu_compute_texture_3d::{animate, init, App};
+
+    // Every voxel at z=120 lies beyond 65,535 groups of 64. Sample a grid across the slice
+    // through a second kernel, independent of the raymarch and its sky.
+    const N: usize = 16;
+    fn tile(app: &mut App) -> Vec<f32> {
+        let out = storage_f32(&[0.; 4 * N * N], Type::Vec4);
+        let volume = storage_texture_3d(&app.storage_texture).set_access(StorageAccess::ReadOnly);
+        let x = instance_index()
+            .modulo(uint(N as u32))
+            .mul(uint(10))
+            .add(uint(25));
+        let y = instance_index()
+            .div(uint(N as u32))
+            .mul(uint(10))
+            .add(uint(25));
+        let coord = join(Type::UVec3, vec![x, y, uint(120)]);
+        let store = out.element(instance_index()).assign(volume.load(coord));
+        app.renderer
+            .compute(&ComputeFlow::new(vec![store], N * N))
+            .unwrap();
+        let data = app.renderer.read_storage_buffer(&out).unwrap();
+        assert_eq!(data.len(), 4 * N * N);
+        let (voxels, _) = data.as_chunks::<4>();
+        assert!(voxels
+            .iter()
+            .all(|v| v[3] == 1. && v[0] == v[1] && v[1] == v[2]));
+        assert!(
+            voxels.iter().any(|v| v[0] != data[0]),
+            "constant cloud slice"
+        );
+        data
+    }
+
+    let _gpu = gpu();
+    let mut app = init();
+    let initial = tile(&mut app);
+    animate(&mut app);
+    let (_, _, cloud) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!(initial, tile(&mut app), "frozen clock changed the volume");
+    three_rs::testing::pin_time(Some(500.));
+    animate(&mut app);
+    assert_ne!(
+        initial,
+        tile(&mut app),
+        "the kernel missed the current frame time"
+    );
+    let (_, _, moved) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(moved != cloud, "the render did not sample the new volume");
+
+    app.parameters.opacity.set(vec![0.]);
+    animate(&mut app);
+    let (_, _, clear) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(clear != moved, "the cloud never covered the sky");
+    app.mesh.borrow_mut().visible = false;
+    animate(&mut app);
+    let (_, _, sky) = app.renderer.read_canvas_pixels().unwrap();
+    assert!(clear == sky, "a transparent cloud changed the sky");
+    three_rs::testing::pin_time(Some(0.));
+}
+
 /// The gate on storage textures (issue #166): a kernel `textureStore`s the
 /// plasma into a 512² `StorageTexture` once, in `init()`, and the plane
 /// samples it through the mip chain the renderer rebuilds after the store. A
@@ -8211,6 +8306,7 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_volume_perlin);
     rung!(webgpu_volume_cloud);
     rung!(webgpu_compute_texture);
+    rung!(webgpu_compute_texture_3d);
     rung!(webgpu_textures_2d_array);
     rung!(webgpu_textures_2d_array_compressed);
     rung!(webgpu_tsl_angular_slicing);
