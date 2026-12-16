@@ -41,3 +41,6 @@ for (const hex of [0xff0000, 0x0000ff, 0, 0xffffff]) emit('sandboxRgba', hex);
 for (let n = 0; n < 15; ++n) {
   for (let w = 0; w < 8; ++w) emit('bitonicTrace', n, w);
 }
+for (let a = 0; a < 5; ++a) {
+  for (let b = 0; b < 5; ++b) emit('varyingPair', a, b);
+}
