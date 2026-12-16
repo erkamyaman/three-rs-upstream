@@ -969,7 +969,7 @@ pub struct Renderer {
     /// (`passNode.contextNode = builtinAOContext( ao )`). Every scene draw
     /// built while it is set carries it in its `SetupContext`. `None` outside
     /// such a pass.
-    pub(crate) context_ao: Option<crate::nodes::NodeRef>,
+    pub(crate) context_ao: Option<materials::AoContext>,
     /// `renderer.setRenderObjectFunction()` as `ToonOutlinePassNode` sets it
     /// for the duration of its own render: the outline material every
     /// `MeshToonNodeMaterial` draw is preceded by. `None` is three's default
@@ -2303,9 +2303,7 @@ impl Renderer {
             if material.transmission > 0.0 {
                 transmits = true;
                 transmits_back |= material.side == Side::Back
-                    || (material.transparent
-                        && material.side == Side::Double
-                        && !material.force_single_pass);
+                    || (material.side == Side::Double && !material.force_single_pass);
             }
         }
         let (width, height) = self.drawing_buffer_size();
@@ -2316,17 +2314,17 @@ impl Renderer {
             texture: self.opaque_frame_texture(true, width, height),
         });
 
-        // `Renderer._renderScene()`'s two gated calls, plus
-        // `_renderObjectDirect()`'s split of a transparent `DoubleSide`
-        // material into a `BackSide` draw (pass id `'backSide'`) and a
-        // `FrontSide` one, per object and in list order. Note this is *not*
-        // `RenderList.transparentDoublePass`, which needs `transmission > 0`
-        // and draws the whole back-side list before the whole front-side one.
+        // Renderer._renderTransparents() draws all transmissive back faces
+        // first. Their front faces share one viewport copy, which must
+        // already include the backs of glass objects later in the list.
+        // Other transparent DoubleSide materials split locally per object.
         let mut draws: Vec<(&RenderItem, Option<Side>)> = Vec::new();
         if self.opaque {
             draws.extend(render_list.opaque.iter().map(|item| (item, None)));
         }
         if self.transparent {
+            let first_transparent = draws.len();
+            let mut transmission_backs = Vec::new();
             for item in &render_list.transparent {
                 let object = item.node.borrow();
                 let material = match &self.outline_selection {
@@ -2340,18 +2338,19 @@ impl Renderer {
                         .or(item.material(&object))
                         .unwrap_or(&self.default_material),
                 };
-                // `material.transparent === true && material.side ===
-                // DoubleSide && material.forceSinglePass === false`.
-                let split = material.transparent
-                    && material.side == Side::Double
-                    && !material.force_single_pass;
-                drop(object);
-                if split {
+                let double = material.side == Side::Double && !material.force_single_pass;
+                if double && material.transmission > 0.0 {
+                    transmission_backs.push((item, Some(Side::Back)));
+                    draws.push((item, Some(Side::Front)));
+                } else if double && material.transparent {
                     draws.push((item, Some(Side::Back)));
                     draws.push((item, Some(Side::Front)));
                 } else {
                     draws.push((item, None));
                 }
+            }
+            if !transmission_backs.is_empty() {
+                draws.splice(first_transparent..first_transparent, transmission_backs);
             }
         }
 
@@ -2371,10 +2370,10 @@ impl Renderer {
         }
 
         // `object.onBeforeRender( ... )`, which `renderObject()` calls once
-        // per item that the render-object function passes on — before the
-        // `DoubleSide` split, so once for both halves. The port records the
-        // whole pass after this, so every item's hook runs before any draw.
-        let hooked = self.hooked_items(&draws);
+        // per item that the render-object function passes on, including the
+        // separate transmission prepass. The port records the whole pass
+        // after this, so every item's hook runs before any draw.
+        let hooked = self.hooked_items(&draws, scene);
         self.call_object_hooks(&hooked, scene, camera, false);
 
         for (item, side) in draws {
@@ -2615,10 +2614,7 @@ impl Renderer {
                     // `builder.context.getAO` from the pass's
                     // `builtinAOContext`; `setupAmbientOcclusion()` applies
                     // it (and skips transparent materials).
-                    ambient_occlusion: self
-                        .context_ao
-                        .clone()
-                        .map(|node| materials::AoContext { node }),
+                    ambient_occlusion: self.context_ao.clone(),
                     viewport_opaque_mip: item_opaque_frame,
                     // `InstanceNode.setup()` branches on
                     // `instanceMatrix.count * 16 * 4` against
@@ -2873,21 +2869,28 @@ impl Renderer {
     }
 
     /// The items of this pass whose object has an `on_before_render` or
-    /// `on_after_render`, once each (a split `DoubleSide` item is two draws
-    /// but one `renderObject()` call), with the group the draw uses. Skips
-    /// what the outline pass's render-object function does not draw.
+    /// `on_after_render`, once per `renderObject()`. The transmission prepass
+    /// invokes it separately, while an ordinary DoubleSide split is local
+    /// to a single invocation. Keep the group the draw uses.
     #[inline(never)]
     fn hooked_items(
         &self,
         draws: &[(&RenderItem, Option<Side>)],
+        scene: &Scene,
     ) -> Vec<(ObjectRef, Option<Group>)> {
         let mut hooked = Vec::new();
         for (item, side) in draws {
-            if *side == Some(Side::Front) {
-                continue;
-            }
             let object = item.node.borrow();
             if object.on_before_render.is_none() && object.on_after_render.is_none() {
+                continue;
+            }
+            if *side == Some(Side::Front)
+                && !scene
+                    .override_material
+                    .as_ref()
+                    .or(item.material(&object))
+                    .is_some_and(|material| material.transmission > 0.0)
+            {
                 continue;
             }
             if let Some(selection) = &self.outline_selection {
@@ -2953,6 +2956,15 @@ impl Renderer {
             self.render_target.clone()
         };
         hook(self, scene, camera, target.as_ref());
+    }
+
+    /// Raw depth for a lighting pass sampling a rendered PCF shadow.
+    pub(crate) fn shadow_depth(&self, index: usize) -> Option<wgpu::Texture> {
+        match self.shadow_maps.get(&index)? {
+            ShadowMap::Planar(map) => map.inner().borrow().gpu.clone(),
+            ShadowMap::Cube(map) => map.inner().borrow().gpu.clone(),
+            _ => None,
+        }
     }
 
     /// `ShadowNode.updateShadow()` for every shadow-casting light in the list:

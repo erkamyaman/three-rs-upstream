@@ -181,11 +181,26 @@ impl SetupContext {
 #[doc(hidden)]
 pub struct AoContext {
     pub node: NodeRef,
+    /// Indirect diffuse irradiance, already divided by the pass AO.
+    pub gi: Option<NodeRef>,
+}
+
+impl AoContext {
+    pub(crate) fn with_gi(ao: NodeRef, gi: NodeRef) -> Self {
+        // builtinGIContext: the lighting model multiplies the whole indirect
+        // term by AO later. Cancel out this factor only for the new light.
+        let node = ao.max(0.001);
+        Self {
+            gi: Some(gi.div(node.clone())),
+            node,
+        }
+    }
 }
 
 impl std::hash::Hash for AoContext {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         self.node.key().hash(state);
+        self.gi.as_ref().map(NodeRef::key).hash(state);
     }
 }
 
@@ -1460,6 +1475,7 @@ fn setup_phong(
 
         // NodeMaterial.setupLightMap adds an IrradianceNode after the scene
         // lights. It contributes to indirect diffuse before the AO multiply.
+        setup_irradiance(material, ctx, fragment);
         if specular && material.light_map.is_some() && !ctx.lighting_disabled {
             fragment.push(irradiance().assign(irradiance().add(material_light_map(material))));
         }
@@ -1580,6 +1596,19 @@ fn setup_ambient_occlusion(
 
     fragment.push(ambient_occlusion_property().assign(ao_node));
     true
+}
+
+/// The irradiance light added by NodeMaterial.setupMaterialLightings.
+fn setup_irradiance(
+    material: &MeshBasicNodeMaterial,
+    ctx: &SetupContext,
+    fragment: &mut Vec<NodeRef>,
+) {
+    if !material.transparent && !ctx.lighting_disabled {
+        if let Some(gi) = ctx.ambient_occlusion.as_ref().and_then(|ao| ao.gi.clone()) {
+            fragment.push(irradiance().assign(irradiance().add(gi)));
+        }
+    }
 }
 
 /// `AONode( context.ambientOcclusion )` — the last of
@@ -1930,6 +1959,7 @@ fn setup_standard(
             fragment
                 .push(grid.direct(|direction, color, body| model.direct(direction, color, body)));
         }
+        setup_irradiance(material, ctx, fragment);
         model.indirect_diffuse(fragment);
         // `EnvironmentNode` is a lighting node, so its two `addAssign`s land
         // between `indirectDiffuse()` and `indirectSpecular()` — and with them
@@ -1989,6 +2019,7 @@ mod tests {
         target.texture().set_format(wgpu::TextureFormat::R8Unorm);
         AoContext {
             node: texture_uv(&target.texture(), screen_uv()).x(),
+            gi: None,
         }
     }
 
@@ -2113,6 +2144,22 @@ mod tests {
         );
         assert!(ao < indirect, "{wgsl}");
         assert_eq!(wgsl.matches("ambientOcclusion = 1.0;").count(), 1, "{wgsl}");
+    }
+
+    #[test]
+    fn builtin_gi_context_adds_irradiance_only_to_opaque_materials() {
+        let ao = ao_context();
+        let gi = AoContext::with_gi(ao.node, crate::nodes::tsl::vec3(0.25, 0.5, 0.75));
+        let ctx = lit(Some(gi));
+        let mut material = standard();
+        let wgsl = fragment(&material, &ctx);
+        assert!(
+            wgsl.contains("0.001") && wgsl.contains("irradiance = ( irradiance +"),
+            "{wgsl}"
+        );
+        assert!(wgsl.contains("vec3<f32>( 0.25, 0.5, 0.75 ) /"), "{wgsl}");
+        material.transparent = true;
+        assert_eq!(fragment(&material, &ctx), fragment(&material, &lit(None)));
     }
 
     #[test]
