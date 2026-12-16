@@ -36,3 +36,8 @@ for (const height of [-2, -1, 0, 1, 2]) {
 // Exercise every sRGB component before the sandbox writes its linear byte texture.
 for (let i = 0; i < 256; ++i) emit('sandboxRgba', (i << 16) | ((255 - i) << 8) | ((i * 73) & 255));
 for (const hex of [0xff0000, 0x0000ff, 0, 0xffffff]) emit('sandboxRgba', hex);
+// All powers of two from 2 to 32768, with 1 to 128 threads per group.
+// Groups wider than half the input exercise Three's workgroup clamp.
+for (let n = 0; n < 15; ++n) {
+  for (let w = 0; w < 8; ++w) emit('bitonicTrace', n, w);
+}

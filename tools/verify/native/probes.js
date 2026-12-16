@@ -172,3 +172,34 @@ export function sandboxRgba(hex) {
   return [Math.floor(color.r * 255), Math.floor(color.g * 255),
     Math.floor(color.b * 255), 255].join(',');
 }
+
+import { instancedArray } from 'three/tsl';
+import { BitonicSort } from '../../examples/jsm/gpgpu/BitonicSort.js';
+
+/**
+ * Capture the dispatches made by Three itself, including the final copy
+ * when the last operation left the sorted keys in temporary storage.
+ * @param {number} size
+ * @param {number} group
+ * @returns {string}
+ */
+export function bitonicTrace(size, group) {
+  const count = 2 << ((size >>> 0) % 15);
+  const workgroupSize = 1 << (group & 7);
+  const sort = new BitonicSort(null, instancedArray(count, 'uint'), { workgroupSize });
+  const names = new Map([
+    [sort.swapLocalFn, 'swap'], [sort.setAlgoFn, 'next'],
+    [sort.alignFn, 'align'], [sort.resetFn, 'reset'],
+  ]);
+  for (const buffer of ['Data', 'Temp']) {
+    names.set(sort.flipGlobalNodes[buffer], 'flip' + buffer);
+    names.set(sort.disperseGlobalNodes[buffer], 'disperse' + buffer);
+    names.set(sort.disperseLocalNodes[buffer], 'local' + buffer);
+  }
+  const trace = [sort.dispatchSize, sort.workgroupSize, sort.swapOpCount, sort.stepCount];
+  sort.compute({ compute(node) {
+    if (!names.has(node)) throw new Error('unexpected bitonic dispatch');
+    trace.push(names.get(node));
+  } });
+  return trace.join(',');
+}

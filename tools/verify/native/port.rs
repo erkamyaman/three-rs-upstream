@@ -132,3 +132,37 @@ pub fn sandbox_rgba(hex: f64) -> Result<String, String> {
         byte(color.b)
     ))
 }
+
+pub fn bitonic_trace(size: f64, group: f64) -> Result<String, String> {
+    use three_rs::addons::bitonic_sort::{plan, Dispatch::*};
+    let plan =
+        plan(2 << (word(size) % 15), 1 << (word(group) & 7)).ok_or("invalid bitonic plan")?;
+    let mut trace = format!(
+        "{},{},{},{}",
+        plan.dispatch_size, plan.workgroup_size, plan.swap_op_count, plan.step_count
+    );
+    for dispatch in plan.dispatches {
+        trace.push(',');
+        trace.push_str(match dispatch {
+            SwapLocal => "swap",
+            FlipGlobal {
+                from_temp: false, ..
+            } => "flipData",
+            FlipGlobal {
+                from_temp: true, ..
+            } => "flipTemp",
+            DisperseGlobal {
+                from_temp: false, ..
+            } => "disperseData",
+            DisperseGlobal {
+                from_temp: true, ..
+            } => "disperseTemp",
+            DisperseLocal { from_temp: false } => "localData",
+            DisperseLocal { from_temp: true } => "localTemp",
+            SetAlgo => "next",
+            Align => "align",
+            Reset => "reset",
+        });
+    }
+    Ok(trace)
+}
