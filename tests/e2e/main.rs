@@ -476,6 +476,9 @@ mod webgpu_compute_particles_snow;
 #[path = "../../examples/webgpu_compute_points.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_points;
+#[path = "../../examples/webgpu_compute_rasterizer.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_rasterizer;
 #[path = "../../examples/webgpu_compute_reduce.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_reduce;
@@ -494,6 +497,12 @@ mod webgpu_compute_texture_pingpong;
 #[path = "../../examples/webgpu_compute_water.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_water;
+#[path = "../../examples/webgpu_cubemap_dynamic.rs"]
+#[allow(dead_code)]
+mod webgpu_cubemap_dynamic;
+#[path = "../../examples/webgpu_custom_fog.rs"]
+#[allow(dead_code)]
+mod webgpu_custom_fog;
 #[path = "../../examples/webgpu_custom_fog_scattering.rs"]
 #[allow(dead_code)]
 mod webgpu_custom_fog_scattering;
@@ -6680,6 +6689,84 @@ fn webgpu_custom_fog_scattering() {
     );
 }
 
+#[test]
+#[ignore = "M4 JPEG differences: Rust 290, Three 291. See docs/parity.md for the direct comparison."]
+fn webgpu_compute_rasterizer() {
+    use webgpu_compute_rasterizer::{animate, init};
+    let name = "webgpu_compute_rasterizer";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+fn webgpu_cubemap_dynamic() {
+    use webgpu_cubemap_dynamic::{animate, init};
+    let name = "webgpu_cubemap_dynamic";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, animate, |app| app.renderer.device());
+}
+
+#[test]
+#[ignore = "M4 JPEG differences: Rust 202, Three 202. See docs/parity.md for the direct comparison."]
+fn webgpu_custom_fog() {
+    let name = "webgpu_custom_fog";
+    let out = out_dir(name);
+    let _gpu = gpu();
+    let mut app = webgpu_custom_fog::init();
+    println!("adapter: {:?}", app.renderer.adapter_info());
+    webgpu_custom_fog::animate(&mut app);
+    let (width, height, pixels) = app.renderer.read_canvas_pixels().unwrap();
+    assert_eq!((width, height), (800, 500));
+    let actual = out.join("actual.png");
+    three_rs::testing::write_png(actual.to_str().unwrap(), width, height, &pixels);
+    let result = compare(name, &actual, &out);
+    assert!(
+        result.pass,
+        "diff wrong in {:.1}% of pixels ({} pixels); see {}",
+        result.different_pixels,
+        result.num_different_pixels,
+        out.display()
+    );
+    println!("{name}: info {:?}", app.renderer.info());
+    steady_frame(name, &mut app, webgpu_custom_fog::animate, |app| {
+        app.renderer.device()
+    });
+}
+
 /// Exercise a compute-written 3D texture, including the second dispatch row.
 #[test]
 fn webgpu_compute_texture_3d() {
@@ -9754,6 +9841,9 @@ fn steady_frame_builds_nothing() {
     rung!(webgpu_custom_fog_scattering);
     rung!(webgpu_loader_texture_ktx2);
     rung!(webgpu_materialx_noise);
+    rung!(webgpu_cubemap_dynamic);
+    rung!(webgpu_compute_rasterizer);
+    rung!(webgpu_custom_fog);
     rung!(webgpu_shadowmap);
     rung!(webgpu_shadowmap_vsm);
     rung!(webgpu_shadowmap_pointlight);

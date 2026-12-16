@@ -229,6 +229,8 @@ TslVfxLinkedparticles, webgpu_tsl_vfx_linkedparticles, "../../examples/webgpu_ts
 MaterialsMatcap, webgpu_materials_matcap, "../../examples/webgpu_materials_matcap.rs";
 LoaderTextureKtx2, webgpu_loader_texture_ktx2, "../../examples/webgpu_loader_texture_ktx2.rs";
 MaterialxNoise, webgpu_materialx_noise, "../../examples/webgpu_materialx_noise.rs";
+ComputeRasterizer, webgpu_compute_rasterizer, "../../examples/webgpu_compute_rasterizer.rs";
+CustomFog, webgpu_custom_fog, "../../examples/webgpu_custom_fog.rs";
 LightsProjector, webgpu_lights_projector, "../../examples/webgpu_lights_projector.rs";
 LightsSpotlight, webgpu_lights_spotlight, "../../examples/webgpu_lights_spotlight.rs";
 PostprocessingMasking, webgpu_postprocessing_masking, "../../examples/webgpu_postprocessing_masking.rs";
@@ -316,6 +318,7 @@ LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../example
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
 CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
+CubemapDynamic, webgpu_cubemap_dynamic, "../../examples/webgpu_cubemap_dynamic.rs";
 CustomFogScattering, webgpu_custom_fog_scattering, "../../examples/webgpu_custom_fog_scattering.rs";
 TslWood, webgpu_tsl_wood, "../../examples/webgpu_tsl_wood.rs";
 ComputeWater, webgpu_compute_water, "../../examples/webgpu_compute_water.rs";

@@ -323,6 +323,9 @@ mod webgpu_compute_particles_snow;
 #[path = "webgpu_compute_water.rs"]
 #[allow(dead_code)]
 mod webgpu_compute_water;
+#[path = "webgpu_cubemap_dynamic.rs"]
+#[allow(dead_code)]
+mod webgpu_cubemap_dynamic;
 #[path = "webgpu_custom_fog_scattering.rs"]
 #[allow(dead_code)]
 mod webgpu_custom_fog_scattering;
@@ -865,6 +868,9 @@ const GRADED: &[(&str, fn())] = &[
     ("webgpu_tsl_wood", || drop(webgpu_tsl_wood::init())),
     ("webgpu_custom_fog_scattering", || {
         drop(webgpu_custom_fog_scattering::init())
+    }),
+    ("webgpu_cubemap_dynamic", || {
+        drop(webgpu_cubemap_dynamic::init())
     }),
 ];
 
