@@ -305,6 +305,9 @@ mod webgpu_shadowmap_pointlight;
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_struct_drawindirect;
 
+#[path = "webgpu_animation_retargeting.rs"]
+#[allow(dead_code)]
+mod webgpu_animation_retargeting;
 #[path = "webgpu_backdrop_water.rs"]
 #[allow(dead_code)]
 mod webgpu_backdrop_water;
@@ -335,6 +338,9 @@ mod webgpu_equirectangular;
 #[path = "webgpu_fog_height.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_fog_height;
+#[path = "webgpu_generator_building.rs"]
+#[allow(dead_code)]
+mod webgpu_generator_building;
 #[path = "webgpu_instance_points.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_instance_points;
@@ -877,6 +883,12 @@ const GRADED: &[(&str, fn())] = &[
     }),
     ("webgpu_skinning_instancing", || {
         drop(webgpu_skinning_instancing::init())
+    }),
+    ("webgpu_generator_building", || {
+        drop(webgpu_generator_building::init())
+    }),
+    ("webgpu_animation_retargeting", || {
+        drop(webgpu_animation_retargeting::init())
     }),
 ];
 

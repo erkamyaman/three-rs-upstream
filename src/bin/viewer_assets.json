@@ -1,4 +1,8 @@
 {
+  "webgpu_animation_retargeting": [
+    "examples/models/gltf/Michelle.glb",
+    "examples/models/gltf/Soldier.glb"
+  ],
   "webgpu_backdrop": [
     "examples/models/gltf/Michelle.glb"
   ],
@@ -122,6 +126,7 @@
   ],
   "webgpu_fog_height": [],
   "webgpu_furnace_test": [],
+  "webgpu_generator_building": [],
   "webgpu_hdr": [
     "examples/fonts/droid/droid_sans_mono_regular.typeface.json"
   ],
@@ -605,6 +610,9 @@
   "webgpu_skinning_instancing": [
     "examples/models/gltf/Michelle.glb"
   ],
+  "webgpu_skinning_instancing_individual": [
+    "examples/models/gltf/Michelle.glb"
+  ],
   "webgpu_skinning_points": [
     "examples/models/gltf/Michelle.glb"
   ],
@@ -671,6 +679,7 @@
     "examples/models/gltf/LittlestTokyo.glb"
   ],
   "webgpu_volume_cloud": [],
+  "webgpu_volume_fire": [],
   "webgpu_volume_lighting": [
     "examples/textures/colors.png"
   ],
