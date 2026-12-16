@@ -83,3 +83,5 @@ three-rs/renderer_procedural_terrain
 three-rs/renderer_texture_gallery
 three-rs/renderer_compute_water
 three-rs/renderer_fog_scattering
+three-rs/renderer_materialx_noise
+three-rs/renderer_tsl_wood
