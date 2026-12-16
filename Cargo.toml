@@ -44,6 +44,8 @@ exclude = [
 ]
 
 [dependencies]
+# FBX binary array compression.
+flate2 = "1"
 # The backend is not in this table: the grader's Vulkan backend has no meaning
 # in a browser and the WebGPU one has none on a desktop, so each is requested
 # from its own target table below. Feature sets are additive across tables, so

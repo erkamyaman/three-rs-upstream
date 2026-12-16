@@ -617,7 +617,16 @@ pub(crate) fn direct_light(
     else {
         return;
     };
+    direct(light_direction, light_color, specular_strength, out);
+}
 
+/// Shared by analytic and clustered point lights.
+pub(crate) fn direct(
+    light_direction: NodeRef,
+    light_color: NodeRef,
+    specular_strength: Option<NodeRef>,
+    out: &mut Vec<NodeRef>,
+) {
     // `irradiance = dotNL * lightColor`, clamped — `getLightingIrradiance`.
     let dot_nl = normal_view().dot(light_direction.clone()).clamp(0.0, 1.0);
     let irr = dot_nl.mul(light_color);

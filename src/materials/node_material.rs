@@ -51,6 +51,8 @@ pub struct SetupContext {
     pub lights: Vec<LightDesc>,
     /// Optional live point-light arrays for the physical lighting model.
     pub dynamic_point_lights: Option<crate::addons::dynamic_lighting::DynamicPointLights>,
+    /// Forward+ grid shared by all participating materials in this render.
+    pub clustered_lighting: Option<crate::addons::clustered_lighting::ClusteredLighting>,
     /// `getEntry( geometry )` when the geometry has morph attributes: what
     /// `NodeMaterial.setupPosition()` needs to emit `morphReference()`.
     pub morph: Option<crate::nodes::morph::MorphEntry>,
@@ -1442,6 +1444,20 @@ fn setup_phong(
             }
         }
 
+        if let Some(grid) = &ctx.clustered_lighting {
+            // Hoist zero initializers outside the per-fragment light loop.
+            fragment.push(direct_diffuse());
+            fragment.push(direct_specular());
+            fragment.push(grid.direct(|direction, color, body| {
+                phong::direct(
+                    direction,
+                    color,
+                    specular.then(|| material_specular_strength(material)),
+                    body,
+                );
+            }));
+        }
+
         // NodeMaterial.setupLightMap adds an IrradianceNode after the scene
         // lights. It contributes to indirect diffuse before the AO multiply.
         if specular && material.light_map.is_some() && !ctx.lighting_disabled {
@@ -1861,7 +1877,8 @@ fn setup_standard(
         && (environment.is_some()
             || has_ao
             || !lights.is_empty()
-            || ctx.dynamic_point_lights.is_some())
+            || ctx.dynamic_point_lights.is_some()
+            || ctx.clustered_lighting.is_some())
     {
         let model = Physical::start(
             use_sheen,
@@ -1897,6 +1914,10 @@ fn setup_standard(
 
         if let Some(batch) = &ctx.dynamic_point_lights {
             fragment.push(batch.direct(&model));
+        }
+        if let Some(grid) = &ctx.clustered_lighting {
+            fragment
+                .push(grid.direct(|direction, color, body| model.direct(direction, color, body)));
         }
         model.indirect_diffuse(fragment);
         // `EnvironmentNode` is a lighting node, so its two `addAssign`s land

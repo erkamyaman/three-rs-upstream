@@ -18,6 +18,7 @@
 
 pub mod bitonic_sort;
 pub mod camera_utils;
+pub mod clustered_lighting;
 pub mod controls;
 pub mod csm;
 pub mod curve_modifier_gpu;
@@ -29,6 +30,7 @@ pub mod improved_noise;
 pub mod light_probe_grid;
 pub mod lights;
 pub mod lines;
+pub mod loft_geometry;
 pub mod objects;
 pub mod raymarching;
 pub mod simplex_noise;
