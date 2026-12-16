@@ -227,3 +227,31 @@ export function varyingPair(first, second) {
   });
   return builder.getVaryings('fragment').replace(/\s+/g, '');
 }
+
+import WebGPUBackend from '../renderers/webgpu/WebGPUBackend.js';
+
+// Capture the actual command issued by Three without creating a GPU device.
+// Shapes fit WebGPU's 256-lane limit. Leave room for the padded final row
+// when a generated count is close to the end of the u32 index range.
+const groups = [[64, 1, 1], [8, 8, 1], [4, 4, 4], [3, 5, 7], [16, 16, 1]];
+
+/**
+ * @param {number} count
+ * @param {number} shape
+ * @param {number} limit
+ * @returns {string}
+ */
+export function computeDispatch(count, shape, limit) {
+  const backend = new WebGPUBackend();
+  backend.device = { limits: { maxComputeWorkgroupsPerDimension: limit === 131072 ? 131072 : 65535 } };
+  const node = { count: count & 0x7fffffff, workgroupSize: groups[(shape >>> 0) % groups.length] };
+  const group = {}, pipeline = {}, calls = [];
+  backend.get(pipeline).pipeline = {};
+  backend.get(group).passEncoderGPU = {
+    setPipeline() {},
+    dispatchWorkgroups(x, y, z) { calls.push([x, y, z]); },
+  };
+  backend.compute(group, node, [], pipeline);
+  if (calls.length !== 1) throw new Error('expected exactly one dispatch');
+  return calls[0].join(',');
+}

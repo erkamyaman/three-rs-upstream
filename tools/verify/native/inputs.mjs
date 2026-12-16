@@ -44,3 +44,14 @@ for (let n = 0; n < 15; ++n) {
 for (let a = 0; a < 5; ++a) {
   for (let b = 0; b < 5; ++b) emit('varyingPair', a, b);
 }
+// Cross the first and second workgroup rows at two device limits. Include
+// the real 200³ texture and an integer that would lose precision as f32.
+for (const [shape, lanes] of [64, 64, 64, 105, 256].entries()) {
+  for (const limit of [65535, 131072]) {
+    const row = lanes * limit;
+    for (const count of [0, 1, lanes - 1, lanes, lanes + 1, row - 1, row, row + 1,
+      2 * row, 2 * row + 1, 200 ** 3, 2 ** 24 + 1]) {
+      emit('computeDispatch', count, shape, limit);
+    }
+  }
+}
