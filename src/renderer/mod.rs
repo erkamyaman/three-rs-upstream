@@ -381,7 +381,7 @@ struct Renderable {
     /// as the reflector left it when the item came up in the render list:
     /// (the reflector's default texture id, the texture to bind instead). See
     /// `nodes::reflector_node` and `docs/nodes.md` §55.
-    texture_overrides: Vec<(usize, Texture)>,
+    texture_overrides: Vec<(usize, TextureSource)>,
     /// `renderObject.group` — the `geometry.groups` entry of a multi-material
     /// mesh's render item, whose `start` / `count` `getDrawParameters()`
     /// intersects with `geometry.drawRange`. `None` for every other draw.
@@ -1074,7 +1074,7 @@ pub struct Renderer {
     /// The draw being bound's reflector textures; see
     /// [`Renderable::texture_overrides`]. Empty outside `draw()`'s binding
     /// build.
-    texture_overrides: Vec<(usize, Texture)>,
+    texture_overrides: Vec<(usize, TextureSource)>,
     /// `ReflectorNode.js`' module-level `_inReflector`.
     in_reflector: bool,
     /// `new Mesh( geometry )`'s implicit `MeshBasicMaterial`, and the shadow
@@ -2154,7 +2154,7 @@ impl Renderer {
         // `AnalyticLightNode` subclass generates, and the shadow map (present
         // only for a light that casts and an object that receives) decides
         // whether a shadow factor multiplies the light colour.
-        let light_descs: Vec<(LightKind, bool)> = render_list
+        let light_descs: Vec<_> = render_list
             .lights
             .iter()
             .map(|node| {
@@ -2162,7 +2162,12 @@ impl Renderer {
                 let light = object
                     .light()
                     .expect("three-rs: the light list only holds lights");
-                (light.kind, object.cast_shadow && light.shadow.is_some())
+                (
+                    light.kind,
+                    object.cast_shadow && light.shadow.is_some(),
+                    light.projection.clone(),
+                    light.color_node.clone(),
+                )
             })
             .collect();
 
@@ -2533,26 +2538,29 @@ impl Renderer {
                     lights: light_descs
                         .iter()
                         .enumerate()
-                        .map(|(index, (kind, casts))| LightDesc {
-                            index,
-                            kind: *kind,
-                            shadow_map: (*casts
-                                && object.receive_shadow
-                                && self.shadow_map_enabled)
-                                .then(|| self.shadow_maps.get(&index).cloned())
-                                .flatten()
-                                // `AnalyticLightNode.setupShadow()`'s
-                                // `builder.context.getShadow( this, builder )`,
-                                // which runs only where the shadow does.
-                                .map(|map| match &context_shadow {
-                                    Some((light, shadow)) if *light == index => {
-                                        ShadowMap::Context {
-                                            map: Box::new(map),
-                                            shadow: shadow.clone(),
+                        .map(|(index, (kind, casts, projection, color))| {
+                            LightDesc {
+                                index,
+                                kind: *kind,
+                                shadow_map: (*casts
+                                    && object.receive_shadow
+                                    && self.shadow_map_enabled)
+                                    .then(|| self.shadow_maps.get(&index).cloned())
+                                    .flatten()
+                                    // `AnalyticLightNode.setupShadow()`'s
+                                    // `builder.context.getShadow( this, builder )`,
+                                    // which runs only where the shadow does.
+                                    .map(|map| match &context_shadow {
+                                        Some((light, shadow)) if *light == index => {
+                                            ShadowMap::Context {
+                                                map: Box::new(map),
+                                                shadow: shadow.clone(),
+                                            }
                                         }
-                                    }
-                                    _ => map,
-                                }),
+                                        _ => map,
+                                    }),
+                            }
+                            .with_light_nodes(projection.as_ref(), color.as_ref())
                         })
                         .collect(),
                     morph: morph.clone(),
@@ -6150,11 +6158,14 @@ impl Renderer {
     /// [`Renderable::texture_overrides`]).
     fn texture_override(&self, source: &TextureSource) -> Option<TextureSource> {
         match source {
-            TextureSource::Texture2D(texture) if !self.texture_overrides.is_empty() => self
-                .texture_overrides
-                .iter()
-                .find(|(id, _)| *id == texture.id())
-                .map(|(_, value)| TextureSource::Texture2D(value.clone())),
+            TextureSource::Texture2D(_) | TextureSource::Depth(_)
+                if !self.texture_overrides.is_empty() =>
+            {
+                self.texture_overrides
+                    .iter()
+                    .find(|(id, _)| *id == source.id())
+                    .map(|(_, value)| value.clone())
+            }
             _ => None,
         }
     }

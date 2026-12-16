@@ -321,8 +321,9 @@ pub fn shadow_material_for(
     // material.alphaMap`: a cut-away texel casts no shadow.
     material.alpha_test = source.alpha_test;
     material.alpha_map = source.alpha_map.clone();
-    // Renderer.renderObject carries the same vertex displacement to the
-    // override material, so the shadow and the visible surface coincide.
+    // Renderer._getShadowNodes carries the source's position graph into
+    // the override. Procedural instancing can place every box in that graph.
+    material.position_node = source.position_node.clone();
     material.copy_displacement_from(source);
     // `Fn( ( [ color ] ) => { maskNode.not().discard(); return color; } )`.
     material.mask_node = source.mask_node.clone();
@@ -419,7 +420,9 @@ fn setup_diffuse_color(
     // materialOpacity` — a node *replaces* the uniform rather than scaling it,
     // so a material with an `opacityNode` never reads `material.opacity`.
     let opacity = match &material.opacity_node {
-        Some(node) => to_float(node.clone()),
+        // Resolve Fn() in the same context as colorNode. A sprite's
+        // positionView is the billboarded vec4 shared with its fog.
+        Some(node) => to_float(resolve_fn_call(node)),
         None => material_opacity_for(material),
     };
     fragment.push(diffuse_color().w().assign(diffuse_color().w().mul(opacity)));
@@ -1207,7 +1210,7 @@ fn setup_normal_flow(
     // that is where `sRGBTransferEOTF` comes from, and it is the only
     // material on the ladder that emits the EOTF rather than the OETF.
     let opacity = match &material.opacity_node {
-        Some(node) => to_float(node.clone()),
+        Some(node) => to_float(resolve_fn_call(node)),
         None => material_opacity_for(material),
     };
     fragment.push(diffuse_color().assign(srgb_to_working(vec4_join(vec![
@@ -1956,6 +1959,22 @@ mod tests {
 
     fn standard() -> MeshBasicNodeMaterial {
         MeshBasicNodeMaterial::standard(Color::from_hex(0xe0d8d0), 0.9, 0.0)
+    }
+
+    #[test]
+    fn procedural_position_is_preserved_in_shadows() {
+        use crate::nodes::tsl::{position_local, vec3};
+
+        let mut material = standard();
+        let position = position_local().add(vec3(0., 3.25, 0.));
+        material.position_node = Some(position.clone());
+        let shadow = shadow_material(&material);
+        assert_eq!(shadow.position_node.as_ref().unwrap().key(), position.key());
+        let ctx = SetupContext::default();
+        for m in [&material, &shadow] {
+            let vertex = NodeBuilder::new().build(&setup(m, &ctx, None)).vertex_wgsl;
+            assert!(vertex.contains("3.25"), "{vertex}");
+        }
     }
 
     #[test]
