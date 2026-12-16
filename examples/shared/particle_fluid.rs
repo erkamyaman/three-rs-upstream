@@ -349,3 +349,9 @@ impl Fluid {
             .unwrap();
     }
 }
+
+impl Default for Fluid {
+    fn default() -> Self {
+        Self::new()
+    }
+}
