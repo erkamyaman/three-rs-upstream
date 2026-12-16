@@ -65,3 +65,4 @@ three-rs/e2e                        the pixel ladder, graded on real hardware; l
 sdf-text/d3_treemap_labels          326 of 100000 pixels off d3-three's own render on lavapipe (Mesa 25.3), over its 250 ceiling
 three-rs/renderer_storage_buffer
 three-rs/tsl_vfx_tornado
+three-rs/renderer_bitonic_sort
