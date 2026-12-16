@@ -460,7 +460,6 @@ impl<M: GroupMember> AnimationObjectGroup<M> {
     /// `remove( ...objects )`.
     #[allow(clippy::needless_range_loop)]
     pub fn remove(&mut self, members: &[MemberRef<M>]) {
-        let n_bindings = self.bindings.len();
         let mut n_cached_objects = self.n_cached_objects.get();
 
         for member in members {
@@ -483,13 +482,8 @@ impl<M: GroupMember> AnimationObjectGroup<M> {
 
                     // accounting is done, now do the same for all bindings
                     if index != last_cached_index {
-                        for j in 0..n_bindings {
-                            let mut bindings_for_path = self.bindings[j].borrow_mut();
-                            let first_active = bindings_for_path[last_cached_index].take();
-                            let binding = bindings_for_path[index].take();
-
-                            bindings_for_path[index] = first_active;
-                            bindings_for_path[last_cached_index] = binding;
+                        for bindings in &self.bindings {
+                            bindings.borrow_mut().swap(index, last_cached_index);
                         }
                     }
                     // `index == lastCachedIndex` is JS's self-swap: a no-op.
@@ -508,7 +502,6 @@ impl<M: GroupMember> AnimationObjectGroup<M> {
     /// `uncache( ...objects )`.
     #[allow(clippy::needless_range_loop)]
     pub fn uncache(&mut self, members: &[MemberRef<M>]) {
-        let n_bindings = self.bindings.len();
         let mut n_cached_objects = self.n_cached_objects.get();
         let mut n_objects = self.objects.len();
 
@@ -546,8 +539,8 @@ impl<M: GroupMember> AnimationObjectGroup<M> {
                     self.objects.pop();
 
                     // accounting is done, now do the same for all bindings
-                    for j in 0..n_bindings {
-                        let mut bindings_for_path = self.bindings[j].borrow_mut();
+                    for bindings in &self.bindings {
+                        let mut bindings_for_path = bindings.borrow_mut();
 
                         if first_active_index == last_index {
                             // JS puts the same binding in both slots and then
@@ -584,8 +577,8 @@ impl<M: GroupMember> AnimationObjectGroup<M> {
                     self.objects.pop();
 
                     // accounting is done, now do the same for all bindings
-                    for j in 0..n_bindings {
-                        let mut bindings_for_path = self.bindings[j].borrow_mut();
+                    for bindings in &self.bindings {
+                        let mut bindings_for_path = bindings.borrow_mut();
                         let last = bindings_for_path[last_index].take();
                         bindings_for_path[index] = last;
                         bindings_for_path.pop();
