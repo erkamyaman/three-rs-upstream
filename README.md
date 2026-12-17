@@ -1,28 +1,20 @@
-<h1 align="center">three-rs</h1>
+# three-rs
 
-<p align="center"><b>Build three.js scenes in Rust. Check them against the original frames.</b></p>
+[![CI](https://github.com/oneilltomhq/three-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/oneilltomhq/three-rs/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/three-rs)](https://crates.io/crates/three-rs)
+[![MSRV](https://img.shields.io/crates/msrv/three-rs)](#building)
+[![License](https://img.shields.io/crates/l/three-rs)](#license)
 
-<p align="center">
-  <a href="https://github.com/oneilltomhq/three-rs/actions/workflows/ci.yml"><img src="https://github.com/oneilltomhq/three-rs/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/oneilltomhq/three-rs/stargazers"><img src="https://img.shields.io/github/stars/oneilltomhq/three-rs?style=flat&amp;color=ffc778" alt="GitHub stars"></a>
-  <a href="#building"><img src="https://img.shields.io/badge/Rust-1.90%2B-f49d76" alt="Rust 1.90 or newer"></a>
-  <a href="#license"><img src="https://img.shields.io/badge/license-MIT-73d9ba" alt="MIT license"></a>
-</p>
+#### Rust port of three.js
 
-<p align="center">
-  <a href="https://oneilltomhq.github.io/three-rs/?example=webgpu_tsl_galaxy"><img src="docs/showcase/galaxy.gif" width="800" alt="A spiral of 20,000 lavender and peach particles rendered by three-rs"></a>
-  <br><sub>20,000 particles · Native Metal capture · <a href="examples/webgpu_tsl_galaxy.rs">Rust source</a> · <a href="https://oneilltomhq.github.io/three-rs/?example=webgpu_tsl_galaxy">Run in your browser</a></sub>
-</p>
+three-rs is a port of [three.js](https://github.com/mrdoob/three.js) core and its WebGPU renderer to Rust on [wgpu](https://github.com/gfx-rs/wgpu). The Rust node builder translates Three’s shading language (TSL) into WGSL. Tests compare the generated shaders and rendered scenes with three.js.
 
-<p align="center">
-  <b><a href="#quick-start">Quick start</a></b> ·
-  <a href="#examples-graded-green">Gallery</a> ·
-  <a href="#benchmarks">Benchmarks</a> ·
-  <a href="docs/parity.md">API coverage</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
-</p>
-
-[Thomas O’Neill](https://github.com/oneilltomhq) and [contributors](https://github.com/oneilltomhq/three-rs/graphs/contributors) are porting [three.js](https://github.com/mrdoob/three.js) core and its WebGPU renderer to Rust using [wgpu](https://github.com/gfx-rs/wgpu). The Rust node builder translates Three’s shading language (TSL) into WGSL. Tests compare the generated shaders and rendered scenes with three.js.
+[Examples](https://oneilltomhq.github.io/three-rs/) &mdash;
+[Quick start](#quick-start) &mdash;
+[Gallery](#examples-graded-green) &mdash;
+[Benchmarks](#benchmarks) &mdash;
+[API coverage](docs/parity.md) &mdash;
+[Contribute](CONTRIBUTING.md)
 
 **Status: 100 of 215 gradeable three.js WebGPU pages graded (16 N.A.).**
 
@@ -37,6 +29,10 @@ git clone https://github.com/oneilltomhq/three-rs.git
 cd three-rs
 cargo run --release --locked --example webgpu_tsl_galaxy -- target/galaxy.png
 ~~~
+
+<a href="https://oneilltomhq.github.io/three-rs/?example=webgpu_tsl_galaxy"><img src="docs/showcase/galaxy.png" width="480" alt="A spiral of 20,000 lavender and peach particles on a dark background"></a>
+
+That is the frame it writes: 20,000 particles from [`examples/webgpu_tsl_galaxy.rs`](examples/webgpu_tsl_galaxy.rs), which also [runs in your browser](https://oneilltomhq.github.io/three-rs/?example=webgpu_tsl_galaxy).
 
 For an interactive window, [open the viewer](#the-viewer). Examples with external assets need a [three.js checkout](#running-the-examples-and-the-e2e-grader).
 
@@ -60,7 +56,7 @@ These are pooled medians. The rendering test compares Chrome WebGPU with native 
 
 [![Verified with Rust Anything, 4 of 4 CPU checks matched](docs/showcase/rust-anything.svg)](https://github.com/erkamyaman/rust-anything)
 
-[Erkam Yaman](https://github.com/erkamyaman) ran the benchmarks and used Rust Anything to [replay four CPU checks](https://github.com/erkamyaman/three-rs-upstream/blob/46780c9e50f4a1fbd66427e8df9e907deef38d9a/docs/m4/stress/validation/rust/app-cases/replay-report.md) covering scene visibility, cloth motion and two OBJ loads. The batch scene separately passed eight sampled image comparisons with three.js’s own comparator.
+[Rust Anything](https://github.com/erkamyaman/rust-anything) [replayed four CPU checks](https://github.com/erkamyaman/three-rs-upstream/blob/46780c9e50f4a1fbd66427e8df9e907deef38d9a/docs/m4/stress/validation/rust/app-cases/replay-report.md) covering scene visibility, cloth motion and two OBJ loads. The batch scene separately passed eight sampled image comparisons with three.js’s own comparator.
 
 [Inspect the timings, memory use and checks](https://github.com/oneilltomhq/three-rs/pull/383) · [Reproduce the run](https://github.com/erkamyaman/three-rs-upstream/tree/46780c9e50f4a1fbd66427e8df9e907deef38d9a/docs/m4#reproduce)
 
